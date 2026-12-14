@@ -3606,21 +3606,21 @@ footer{background:#20252e}
 .drop{background:#20252e}
 .drop.on{background:#1b293c}
 [style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"]{background:#20252e!important}
-[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
-[style*="background:#fbfcfe"],[style*="background: #fbfcfe"],[style*="background-color:#fbfcfe"]{background:#20252e!important}
-[style*="background:#fafbfc"],[style*="background: #fafbfc"],[style*="background-color:#fafbfc"]{background:#20252e!important}
-[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
-[style*="background:#e3edfb"],[style*="background: #e3edfb"],[style*="background-color:#e3edfb"]{background:#1b293c!important}
-[style*="background:#f4f8fd"],[style*="background: #f4f8fd"],[style*="background-color:#f4f8fd"]{background:#1b2a3c!important}
-[style*="background:#eef4fc"],[style*="background: #eef4fc"],[style*="background-color:#eef4fc"]{background:#1b293c!important}
+[style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
 [style*="background:#d9dee5"],[style*="background: #d9dee5"],[style*="background-color:#d9dee5"]{background:#262c37!important}
-[style*="background:#fde7e5"],[style*="background: #fde7e5"],[style*="background-color:#fde7e5"]{background:#3c1e1b!important}
-[style*="background:#eef2f7"],[style*="background: #eef2f7"],[style*="background-color:#eef2f7"]{background:#1b2a3c!important}
-[style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
+[style*="background:#eef4fc"],[style*="background: #eef4fc"],[style*="background-color:#eef4fc"]{background:#1b293c!important}
+[style*="background:#e3edfb"],[style*="background: #e3edfb"],[style*="background-color:#e3edfb"]{background:#1b293c!important}
 [style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
 [style*="background:#eef0f4"],[style*="background: #eef0f4"],[style*="background-color:#eef0f4"]{background:#262c37!important}
-[style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
+[style*="background:#f4f8fd"],[style*="background: #f4f8fd"],[style*="background-color:#f4f8fd"]{background:#1b2a3c!important}
+[style*="background:#fafbfc"],[style*="background: #fafbfc"],[style*="background-color:#fafbfc"]{background:#20252e!important}
+[style*="background:#eef2f7"],[style*="background: #eef2f7"],[style*="background-color:#eef2f7"]{background:#1b2a3c!important}
+[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
 [style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
+[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
+[style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
+[style*="background:#fbfcfe"],[style*="background: #fbfcfe"],[style*="background-color:#fbfcfe"]{background:#20252e!important}
+[style*="background:#fde7e5"],[style*="background: #fde7e5"],[style*="background-color:#fde7e5"]{background:#3c1e1b!important}
 [style*="background:white"],[style*="background: white"]{background:#20252e!important}
 </style>
 
@@ -3725,9 +3725,9 @@ footer{background:#20252e}
   }
   function fixName(n) { n = String(n || '').trim().replace(/[\\/:*?"<>|]+/g, '_'); if (n && !/\.json$/i.test(n)) n += '.json'; return n; }
 
-  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if ((cap || pdfOn()) && o instanceof Blob) { blobs.set(u, o); setTimeout(function () { blobs.delete(u); }, 120000); } return u; };
+  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if (o instanceof Blob && (cap || (T && isPdfBlob(o)))) { blobs.set(u, o); setTimeout(function () { blobs.delete(u); }, 120000); } return u; };
   HTMLAnchorElement.prototype.click = function () {
-    if (pdfOn() && this.download && /\.pdf$/i.test(this.download) && blobs.has(this.href)) addPdf(blobs.get(this.href), this.download, pdfCap.job).catch(function (e) { toast('Không lưu PDF vào Job: ' + e.message, true); });
+    if (T && this.download && /\.pdf$/i.test(this.download) && blobs.has(this.href)) onPdfExport(blobs.get(this.href), this.download);
     if (cap && this.download && /\.json$/i.test(this.download) && blobs.has(this.href)) {
       var b = blobs.get(this.href), self = this, c = cap;
       recFor(c.job, c.name || self.download).then(function (rec) { c.rec = rec; return storeRec(rec, b); }).then(function () { if (cap === c) disarmSave(); }).catch(function (e) { toast('Không lưu được vào Job: ' + e.message, true); disarmSave(); });
@@ -3746,11 +3746,11 @@ footer{background:#20252e}
   if (nativeSave) window.showSaveFilePicker = nativeSave = (function (orig) {
     return async function (opts) {
       var h = await orig.apply(window, arguments);
-      if (!pdfOn() || !h || !/\.pdf$/i.test(h.name || '')) return h;
-      var job = pdfCap.job, cw = h.createWritable.bind(h);
+      if (!T || !h || !/\.pdf$/i.test(h.name || '')) return h;
+      var cw = h.createWritable.bind(h);
       h.createWritable = async function () { var w = await cw.apply(null, arguments), parts = [], wr = w.write.bind(w), cl = w.close.bind(w);
         w.write = function (d) { parts.push(d && typeof d === 'object' && d.type === 'write' ? d.data : d); return wr(d); };
-        w.close = async function () { var r = await cl(); try { await addPdf(new Blob(parts), h.name, job); } catch (e) {} return r; }; return w; };
+        w.close = async function () { var r = await cl(); onPdfExport(new Blob(parts, { type: 'application/pdf' }), h.name); return r; }; return w; };
       return h;
     };
   })(nativeSave);
@@ -4026,9 +4026,27 @@ footer{background:#20252e}
     try { await ensureData(r); } catch (e) { if (w) w.close(); return toast('Không tải được: ' + e.message, true); }
     var u = origURL.call(URL, r.data); if (w) w.location.href = u; else window.open(u, '_blank');
   }
-  var pdfCap = null;
-  function armPdf(job) { pdfCap = { job: job, until: Date.now() + 15 * 60000 }; toast('📎 PDF công cụ xuất ra trong 15 phút tới sẽ được lưu thêm một bản vào Job'); refresh(); }
-  function pdfOn() { if (pdfCap && Date.now() > pdfCap.until) pdfCap = null; return !!pdfCap; }
+  var PAUTO = 'fabtools-pdfauto';
+  function pdfAuto() { return localStorage.getItem(PAUTO) === '1'; }
+  async function onPdfExport(blob, name) {
+    if (!T) return;
+    if (pdfAuto()) { try { await addPdf(blob, name); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); } return; }
+    var old = $('fjxOffer'); if (old) old.remove();
+    var js = await jobs(), cj = curJob();
+    var d = document.createElement('div'); d.id = 'fjxOffer';
+    d.innerHTML = '<span>📎 Lưu <b>' + esc(name) + '</b> vào Kho Job:</span><select>' + (js.length ? js.map(function (j) { return '<option value="' + j.id + '"' + (j.id === cj ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') : '<option value="">(tạo Job mới)</option>') + '</select>' +
+      '<button class="p" data-ok>Lưu vào Job</button><label title="Từ giờ mọi PDF xuất ra đều tự lưu vào Job đang chọn"><input type="checkbox" data-auto> Luôn tự lưu</label><button data-x title="Bỏ qua">✕</button>';
+    document.body.appendChild(d);
+    var tm = setTimeout(function () { d.remove(); }, 45000);
+    d.querySelector('[data-x]').onclick = function () { clearTimeout(tm); d.remove(); };
+    d.querySelector('[data-ok]').onclick = async function () {
+      clearTimeout(tm); var jid = d.querySelector('select').value;
+      if (d.querySelector('[data-auto]').checked) localStorage.setItem(PAUTO, '1');
+      d.remove();
+      try { if (jid) setCur(jid); await addPdf(blob, name, jid || null); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); }
+    };
+  }
+  function isPdfBlob(o) { return o instanceof Blob && /pdf/i.test(o.type || ''); }
 
   /* ---------- nhận biết file thuộc công cụ nào ---------- */
   function detect(text, name) {
@@ -4087,6 +4105,8 @@ footer{background:#20252e}
     '#fjx .tg{display:inline-block;font-size:11px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:4px;padding:0 6px;margin-right:6px}' +
     '#fjx a{color:#7fb0ff}' +
     '#fjxHome{display:inline-flex;align-items:center;gap:4px;flex:none;background:#2a313c;color:#d6dce5!important;border:1px solid #404a59;border-radius:5px;padding:3px 10px;margin-right:10px;font:600 12.5px "Segoe UI",Arial,sans-serif;text-decoration:none;white-space:nowrap}#fjxHome:hover{border-color:#5b8fd6;background:#2d4466}#fjxHome.fix{position:fixed;left:8px;top:8px;z-index:2147483000}' +
+    '#fjxOffer{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:2147483002;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:92vw;background:#1d2735;border:1px solid #3f7fd1;color:#d6dce5;border-radius:8px;padding:8px 12px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6)}' +
+    '#fjxOffer select{background:#181d25;color:#d6dce5;border:1px solid #3c4553;border-radius:5px;padding:4px 6px;font:inherit}#fjxOffer button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:4px 10px;font:inherit;cursor:pointer}#fjxOffer button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#fjxOffer label{display:flex;align-items:center;gap:4px;font-size:12px;color:#a9b4c6}' +
     '#jobsHub .tg.pdf{color:#ff9b8f;border-color:#c0504a}' +
     '.fjx-cl{display:flex;align-items:center;gap:6px;font-size:12px;color:#b5c6de;background:#1d2735;border:1px solid #2e4260;border-radius:6px;padding:4px 8px;margin-bottom:6px;flex-wrap:wrap}.fjx-cl b{color:#d6dce5}.fjx-sync{flex:1;color:#8d98aa;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fjx-sync.bad{color:#ff7b72;white-space:normal}' +
     '.fjx-cl button.ib{background:none;border:none;color:#9fb0c6;cursor:pointer;font-size:14px;padding:0 4px}.fjx-cl button.ib:hover{color:#fff}' +
@@ -4150,7 +4170,7 @@ footer{background:#20252e}
         (mine.length ? '<table><tr><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + mine.map(function (f) {
           return '<tr><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + (f.by ? ' · ' + esc(f.by) : '') + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
         }).join('') + '</table>' : '<div class="mu">Chưa có file nào của công cụ này trong Job.</div>') +
-        '<h4>📎 PDF của Job (' + others.filter(isPdf).length + ')</h4><div class="row"><button data-a="addpdf">📎 Thêm PDF từ máy…</button><button data-a="cappdf"' + (pdfOn() ? ' class="g"' : '') + ' title="Bấm rồi xuất PDF trong công cụ như bình thường: một bản sẽ được lưu thêm vào Job">' + (pdfOn() ? '✔ Đang bắt PDF xuất ra' : '⤵ Lưu PDF công cụ xuất ra vào Job') + '</button></div>' +
+        '<h4>📎 PDF của Job (' + others.filter(isPdf).length + ')</h4><div class="row"><button data-a="addpdf">📎 Thêm PDF từ máy…</button><label class="mu" style="display:flex;align-items:center;gap:5px" title="Bật: mọi PDF công cụ xuất ra tự lưu thêm 1 bản vào Job đang chọn. Tắt: sau khi xuất PDF sẽ hỏi có lưu vào Job không"><input type="checkbox" id="fjxAuto"' + (pdfAuto() ? ' checked' : '') + '> Tự lưu mọi PDF xuất ra vào Job này</label></div>' +
         (others.filter(isPdf).length ? '<table>' + others.filter(isPdf).map(function (f) { return '<tr><td><a href="#" data-a="viewpdf" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="viewpdf" data-id="' + f.id + '">Xem</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>'; }).join('') + '</table>' : '') +
         (others.filter(function (f) { return !isPdf(f); }).length ? '<h4>File của công cụ khác trong Job (' + others.filter(function (f) { return !isPdf(f); }).length + ')</h4><table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th></th></tr>' + others.filter(function (f) { return !isPdf(f); }).map(function (f) {
           return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
@@ -4190,6 +4210,7 @@ footer{background:#20252e}
   }
   function wire(root, cur) {
     var sel = root.querySelector('#fjxSel'); if (sel) sel.onchange = function () { setCur(sel.value); refresh(); };
+    var au = root.querySelector('#fjxAuto'); if (au) au.onchange = function () { localStorage.setItem(PAUTO, au.checked ? '1' : '0'); toast(au.checked ? 'Mọi PDF xuất ra sẽ tự lưu vào Job đang chọn' : 'Sau khi xuất PDF sẽ hỏi có lưu vào Job không'); };
     root.querySelectorAll('[data-a]').forEach(function (b) {
       b.onclick = async function (e) {
         e.preventDefault(); var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), jid = b.getAttribute('data-j') || (cur && cur.id);
@@ -4205,7 +4226,6 @@ footer{background:#20252e}
           else if (a === 'dl') { var r = await get('files', id); if (r) { await ensureData(r); dl(r.data, r.name); } }
           else if (a === 'viewpdf') { var pw = window.open('', '_blank'); if (pw) pw.document.write('<p style="font:14px sans-serif;color:#888">Đang mở PDF…</p>'); await viewPdf(id, pw); }
           else if (a === 'addpdf') { $('fjxIn').__mode = 'pdf'; $('fjxIn').accept = '.pdf'; origInClick.call($('fjxIn')); }
-          else if (a === 'cappdf') { if (pdfOn()) { pdfCap = null; refresh(); } else armPdf(await ensureJob()); }
           else if (a === 'sync') { lastPull = 0; await pull(true); refresh(); }
           else if (a === 'ghset') settings();
           else if (a === 'delf') { var rf = await get('files', id); if (rf && confirm('Xóa file "' + rf.name + '" khỏi Job?' + (ghCfg() ? ' (xóa cả trên GitHub, mọi người sẽ không thấy nữa)' : ''))) { await del('files', id); refresh(); cloudDelFile(rf).then(refresh); } }
