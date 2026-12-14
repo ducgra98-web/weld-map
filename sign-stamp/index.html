@@ -178,7 +178,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <label>Job No.</label><input id="st_job" placeholder="AL-5571">
       <label>Màu dấu</label><div class="row" style="margin:0"><input type="color" id="st_col"><span class="mu">chữ ghi:</span><input type="color" id="st_vcol"></div>
     </div>
-    <div class="row"><button class="g grow" id="bStampAll" title="Đóng dấu APPROVED (kèm chữ ký trong dấu) lên mọi trang, cùng vị trí">✔ Đóng dấu TẤT CẢ trang</button></div>
+    <div class="row"><button class="g grow" id="bStampAll" title="Đóng dấu APPROVED (kèm chữ ký trong dấu) lên mọi trang, tự tìm chỗ trống không đè lên hình vẽ">✔ Đóng dấu TẤT CẢ trang (tự tìm chỗ trống)</button></div>
     <div class="row"><button class="grow" id="bStamp" title="Chèn dấu vào trang đang xem (chỉ khi bạn bấm)">＋ Chỉ trang này</button></div>
     <div class="row"><span class="mu">Ký vào ô Signature:</span><select id="st_sig" class="grow"></select></div>
   </div>
@@ -703,9 +703,15 @@ function syncFrom(o) {
   const vpA = S.vps[root.page], kids = S.objs.filter(k => k.inStamp === root.id); let n = 0;
   S.objs.filter(x => x !== root && x.page !== root.page && g(x)).forEach(t => {
     const m = mapTo(root, vpA, S.vps[t.page], t.page);
+    const keepPos = root.kind === 'stamp' && t.autoPos, tcx = t.x + t.w / 2, tcy = t.y + t.h / 2;   // dấu đã đặt vào chỗ trống riêng từng trang: giữ vị trí
     ['x', 'y', 'w', 'h', 'rot', 'op', 'asset', 'st', 'boxW', 'boxH'].forEach(k => { if (m[k] !== undefined) t[k] = m[k]; else delete t[k]; });
+    if (keepPos) { t.x = tcx - t.w / 2; t.y = tcy - t.h / 2; }
     t.auto = false;
-    if (root.kind === 'stamp') { S.objs = S.objs.filter(k => k.inStamp !== t.id); kids.forEach(k => { const nk = mapTo(k, vpA, S.vps[t.page], t.page); nk.inStamp = t.id; S.objs.push(nk); }); }
+    if (root.kind === 'stamp') {
+      S.objs = S.objs.filter(k => k.inStamp !== t.id);
+      const sc = t.w / root.w, rcx = root.x + root.w / 2, rcy = root.y + root.h / 2, ncx = t.x + t.w / 2, ncy = t.y + t.h / 2;
+      kids.forEach(k => { const nk = mapTo(k, vpA, S.vps[t.page], t.page); nk.w = k.w * sc; nk.h = k.h * sc; nk.x = ncx + (k.x + k.w / 2 - rcx) * sc - nk.w / 2; nk.y = ncy + (k.y + k.h / 2 - rcy) * sc - nk.h / 2; nk.inStamp = t.id; S.objs.push(nk); });
+    }
     n++;
   });
   return n;
@@ -715,17 +721,68 @@ function edited(o) {
   const n = syncFrom(o); if (n) stat('Đã sửa theo ở ' + n + ' trang khác (🔗 đồng bộ đang bật).');
   refreshObjs();
 }
+/* ---------- tìm chỗ trống để đóng dấu ----------
+   Vẽ trang ở độ phân giải thấp, đánh dấu điểm có nét (bản vẽ + chữ ký đã đặt),
+   rồi dùng ảnh tích phân tìm khung chữ nhật không có nét nào, nằm trong khung bản vẽ.
+   Ưu tiên phía trên – bên phải (như vị trí dấu thường đóng). */
+async function inkMap(i) {
+  const pg = await S.doc.getPage(i + 1), vp1_ = S.vps[i], k = Math.min(0.8, 900 / Math.max(vp1_.width, vp1_.height));
+  const vp = pg.getViewport({ scale: k }), W = Math.ceil(vp.width), H = Math.ceil(vp.height);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); await pg.render({ canvasContext: x, viewport: vp }).promise;
+  // chữ ký / ảnh đã đặt (không tính dấu và chữ ký trong dấu) cũng coi là nét
+  x.fillStyle = '#000'; S.objs.filter(o => o.page === i && o.kind === 'img' && !o.inStamp).forEach(o => x.fillRect(o.x * k, o.y * k, o.w * k, o.h * k));
+  const d = x.getImageData(0, 0, W, H).data, I = new Int32Array((W + 1) * (H + 1));
+  let bx0 = W, by0 = H, bx1 = -1, by1 = -1;
+  for (let yy = 0; yy < H; yy++) { let row = 0; for (let xx = 0; xx < W; xx++) { const p = (yy * W + xx) * 4, ink = Math.min(d[p], d[p + 1], d[p + 2]) < 215 ? 1 : 0; if (ink) { if (xx < bx0) bx0 = xx; if (xx > bx1) bx1 = xx; if (yy < by0) by0 = yy; if (yy > by1) by1 = yy; } row += ink; I[(yy + 1) * (W + 1) + xx + 1] = I[yy * (W + 1) + xx + 1] + row; } }
+  if (bx1 < 0) { bx0 = 0; by0 = 0; bx1 = W - 1; by1 = H - 1; }
+  return { k, W, H, I, bx0, by0, bx1, by1 };
+}
+function inkSum(m, x0, y0, x1, y1) { const W1 = m.W + 1; return m.I[y1 * W1 + x1] - m.I[y0 * W1 + x1] - m.I[y1 * W1 + x0] + m.I[y0 * W1 + x0]; }
+function findEmpty(m, wpt, hpt) {
+  const pad = Math.max(3, Math.round(6 * m.k));   // khoảng hở quanh dấu
+  let best = null;
+  for (const f of [1, 0.85, 0.7, 0.55]) {
+    const w = Math.ceil(wpt * f * m.k), h = Math.ceil(hpt * f * m.k), step = Math.max(1, Math.round(Math.min(w, h) / 12));
+    const X0 = m.bx0 + pad + 2, Y0 = m.by0 + pad + 2, X1 = m.bx1 - pad - 2 - w, Y1 = m.by1 - pad - 2 - h;
+    let cand = null;
+    for (let y = Y0; y <= Y1; y += step) for (let x = X0; x <= X1; x += step) {
+      const ink = inkSum(m, x - pad, y - pad, x + w + pad, y + h + pad);
+      const cost = ink * 1e6 + (y - Y0) + 0.6 * (X1 - x);
+      if (!cand || cost < cand.cost) cand = { x, y, w, h, f, ink, cost };
+    }
+    if (cand && cand.ink === 0) return { cx: (cand.x + cand.w / 2) / m.k, cy: (cand.y + cand.h / 2) / m.k, f, ok: true };
+    if (cand && (!best || cand.ink < best.ink) && f === 1) best = cand;
+  }
+  return best ? { cx: (best.x + best.w / 2) / m.k, cy: (best.y + best.h / 2) / m.k, f: 1, ok: false } : null;
+}
+function placeStampAt(st, cx, cy, f) {   // đặt dấu (và chữ ký trong dấu) theo tâm mới, cỡ nhân f
+  const kids = S.objs.filter(k => k.inStamp === st.id), ocx = st.x + st.w / 2, ocy = st.y + st.h / 2;
+  st.w *= f; st.h *= f; st.x = cx - st.w / 2; st.y = cy - st.h / 2;
+  kids.forEach(k => { k.w *= f; k.h *= f; const kx = cx + (k.x + k.w / f / 2 - ocx) * f, ky = cy + (k.y + k.h / f / 2 - ocy) * f; k.x = kx - k.w / 2; k.y = ky - k.h / 2; });
+}
 async function stampAll() {
   if (!S.doc) return toast('Mở bản vẽ PDF trước', true);
-  let st = S.objs.find(o => o.kind === 'stamp' && o.page === S.page) || S.objs.find(o => o.kind === 'stamp');
-  if (!st) {
-    const tpl = lsGet(LS.tpl, null), ts = tpl && tpl.items.find(t => t.kind === 'stamp'), vp = S.vps[S.page];
-    const at = ts ? { x: (ts.x + ts.w / 2) / tpl.w * vp.width, y: (ts.y + ts.h / 2) / tpl.h * vp.height } : { x: vp.width * 0.62, y: vp.height * 0.13 };
-    st = insertStamp(at);
+  let src = S.objs.find(o => o.kind === 'stamp' && o.page === S.page) || S.objs.find(o => o.kind === 'stamp');
+  if (!src) src = insertStamp(); else pushUndo();
+  const vp0 = S.vps[src.page], kids0 = S.objs.filter(k => k.inStamp === src.id), rep = { ok: [], small: [], over: [] };
+  for (let i = 0; i < S.n; i++) {
+    prog('Đang tìm chỗ trống để đóng dấu… trang ' + (i + 1) + '/' + S.n);
+    let st = src;
+    if (i !== src.page) {
+      const old = S.objs.filter(x => x.page === i && x.kind === 'stamp'), oldIds = new Set(old.map(x => x.id));
+      S.objs = S.objs.filter(x => !oldIds.has(x.id) && !oldIds.has(x.inStamp));
+      st = mapTo(src, vp0, S.vps[i], i); S.objs.push(st);
+      kids0.forEach(k => { const nk = mapTo(k, vp0, S.vps[i], i); nk.inStamp = st.id; S.objs.push(nk); });
+    }
+    try {
+      const m = await inkMap(i), r = findEmpty(m, st.w * 1.08, st.h * 1.12);
+      if (r) { placeStampAt(st, r.cx, r.cy, r.f); st.autoPos = true; (r.ok ? (r.f < 1 ? rep.small : rep.ok) : rep.over).push(i + 1); }
+    } catch (e) { console.error(e); rep.over.push(i + 1); }
   }
-  if (S.n > 1) { await copyToAllPages(st, true); }
-  setPage(st.page); select(st.id);
-  toast('Đã đóng dấu APPROVED trên ' + S.n + ' trang. Kéo dấu ở 1 trang, các trang khác tự theo.');
+  prog(); refreshObjs(); setPage(S.page);
+  const msg = 'Đã đóng dấu ' + S.n + ' trang vào chỗ trống' + (rep.small.length ? ' · thu nhỏ dấu ở trang ' + rep.small.join(', ') : '') + (rep.over.length ? ' · KHÔNG có chỗ trống đủ lớn ở trang ' + rep.over.join(', ') + ' (đặt chỗ ít đè nhất, kiểm tra lại)' : '');
+  toast(msg, !!rep.over.length); stat(msg);
 }
 function delSel() { const o = selObj(); if (!o) return; pushUndo(); S.objs = S.objs.filter(x => x !== o && x.inStamp !== o.id); S.sel = null; refreshObjs(); }
 function dupSel() { const o = selObj(); if (!o) return; pushUndo(); const n = JSON.parse(JSON.stringify(o)); n.id = uid(); n.x += 8; n.y += 8; n.auto = false; S.objs.push(n); S.sel = n.id; refreshObjs(); }
@@ -1072,7 +1129,7 @@ $('bHelp').onclick = () => dialog('Hướng dẫn nhanh', '<ol>' +
   '<li>Ở mục ①, mỗi dòng là chữ in trong ô tên (N.T.P.D, V.M.C, N.T.D…): chọn chữ ký tương ứng. Thiết lập này được nhớ cho lần sau.</li>' +
   '<li><b>📄 Mở PDF</b> bản vẽ → bấm <b>🎯 Tự động ký TẤT CẢ trang</b>. Công cụ đọc chữ trên bản vẽ, tìm ô tên và đặt chữ ký vào ô ngay phía trên, giữa cột, không tràn ô. Bảng kết quả cho biết trang nào không tìm thấy (✗).</li>' +
   '<li><b>🔗 Sửa 1 trang = sửa mọi trang</b> (trên thanh công cụ, mặc định bật): kéo, đổi cỡ, xoay, đổi chữ ký hay sửa Date/Job No. của dấu ở 1 trang thì mọi trang khác tự sửa theo. Tắt nó nếu chỉ muốn chỉnh riêng 1 trang.</li>' +
-  '<li>Dấu: điền Date / Job No. ở mục ③ → <b>✔ Đóng dấu TẤT CẢ trang</b>, rồi kéo dấu tới chỗ cần đóng ở 1 trang (mọi trang theo). Chọn chữ ký ở “Ký vào ô Signature” để ký luôn vào dấu. Dùng <b>📑 Chép sang mọi trang</b> để đóng dấu cả bộ.</li>' +
+  '<li>Dấu: điền Date / Job No. ở mục ③ → <b>✔ Đóng dấu TẤT CẢ trang</b>, công cụ tự tìm chỗ trống trên từng trang (không đè lên hình vẽ, chữ, khung tên). Đổi cỡ / sửa Date ở 1 trang thì mọi trang theo; dấu nào cần dời thì kéo riêng. Chọn chữ ký ở “Ký vào ô Signature” để ký luôn vào dấu. Dùng <b>📑 Chép sang mọi trang</b> để đóng dấu cả bộ.</li>' +
   '<li>Chỉnh: kéo để di chuyển, kéo góc để đổi cỡ (giữ tỉ lệ; Shift = tự do), chấm tròn phía trên để xoay. Bảng bên phải chỉnh số chính xác (mm), độ đậm nhạt, đổi chữ ký.</li>' +
   '<li><b>📌 Lưu bố cục trang này</b> để nhớ vị trí dấu + chữ ký. Bản vẽ sau chỉ cần mở PDF → <b>⚡ Ký nhanh cả bộ</b> (tự tìm ô ký, trang không đọc được chữ thì dùng mẫu, dấu theo mẫu).</li>' +
   '<li><b>⬇ Xuất PDF</b>: hiện bảng xác nhận, rồi tải file <i>_SIGNED.pdf</i>. Bản vẽ gốc giữ nguyên vector, khổ giấy và số trang. <b>💾 Lưu dự án</b> để mở lại chỉnh sửa sau.</li></ol>' +
