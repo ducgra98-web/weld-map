@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bộ công cụ chế tạo</title>
 <style>
-:root{--bg:#0f1720;--card:#17212d;--line:#2a3746;--ink:#e6edf5;--muted:#8a99ab;--acc:#2f8cff}
+:root{color-scheme:dark;--bg:#171b22;--card:#20252e;--line:#353d4a;--ink:#d6dce5;--muted:#8d98aa;--acc:#3f7fd1;--head:#0d1117}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
-header{padding:28px 32px 8px;max-width:1100px;width:100%;margin:0 auto}
+header{background:var(--head);border-bottom:1px solid var(--line);padding:22px max(32px,calc((100% - 1100px)/2 + 32px)) 16px;max-width:none;width:100%;margin:0}
 h1{margin:0;font-size:24px;letter-spacing:.5px}
 header p{margin:6px 0 0;color:var(--muted)}
 main{flex:1;max-width:1100px;width:100%;margin:0 auto;padding:20px 32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;align-content:start}
@@ -29,6 +29,7 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
 <a class="tool" href="weld-map/"><span class="tag">WELD MAP</span><h2>Weld Map Generator</h2><p>Tạo Weld Map từ bản vẽ PDF: ô W, bảng Weld Map, WPS, NDT, xuất PDF, Excel, DXF.</p></a>
 <a class="tool" href="pipe-cutting/"><span class="tag">PIPE</span><h2>Pipe Cutting Tool</h2><p>Bóc tách ống, cắt ống và MTO từ bản vẽ ISO.</p></a>
 <a class="tool" href="steel-cutting/"><span class="tag">PLATE / STEEL</span><h2>Steel Plate Cutting &amp; MTO</h2><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
+<a class="tool" href="bolt-tightening/"><span class="tag">BOLT</span><h2>Bolt Tightening Tool</h2><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
 <a class="tool" href="grating/"><span class="tag">GRATING</span><h2>Grating Tool</h2><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
 </main>
 <footer>Dữ liệu dự án chỉ lưu trên máy của bạn, không gửi đi đâu. Nếu thấy bản cũ, bấm Ctrl+F5.</footer>

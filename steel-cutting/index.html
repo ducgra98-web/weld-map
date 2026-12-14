@@ -3371,5 +3371,58 @@ UI.importProjectFile = async f => { if (!f) return; try { await loadSnapshot(JSO
   renderNav(); UI.go('dashboard');
 })();
 </script>
+
+<style id="darkTheme">
+/* Giao diện tối giống Weld Map (chỉ đổi màu, không đổi chức năng) */
+:root{color-scheme:dark;--bg:#171b22;--panel:#20252e;--ink:#d6dce5;--muted:#8d98aa;--mut:#8d98aa;--mute:#8d98aa;--line:#353d4a;--pri:#3f7fd1;--acc:#3f7fd1;--acc2:#13917e;--head:#0d1117;
+--pass:#4cc26e;--ok:#4cc26e;--warn:#e0a23a;--err:#ff7b72;--need:#b18cf0;--nv:#b18cf0;--pend:#9aa3b5;--rel:#5b9be8;--navy:#5b9be8;--blue:#5b9be8;--errbg:#3b1f1d;--warnbg:#3a2f17;--draft:#1d2735;--sel:#2a3a55}
+body{background:var(--bg);color:var(--ink)}
+input,select,textarea{background:#181d25;color:var(--ink);border-color:#3c4553}
+button{background:#2a313c;color:var(--ink);border-color:#404a59}
+a{color:#7fb0ff}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#171b22}::-webkit-scrollbar-thumb{background:#3a4352;border-radius:5px}
+#side{background:#20252e}
+#side a:hover{background:#1b273c}
+#side a.on{background:#1b293c}
+#side a .n{background:#262c37}
+button,.btn{background:#20252e}
+input,select,textarea{background:#20252e}
+.hint{background:#1b2a3c;border:1px solid #314e72;color:#93b1dc}
+footer.ft0{background:#20252e}
+.prog{background:#1b273c}
+.flog{background:#20252e}
+.badge0{background:#262c37}
+.badge0.ok{background:#1b3c24}
+table.t th{background:#1d222a}
+table.t tr:hover td{background:#20252e}
+.drop{background:#1b2b3c}
+.drop.hov{background:#1b2a3c}
+.tree .it:hover{background:#1d222a}
+.geo{background:#20252e}
+.chk div{border-bottom:1px dotted #353d4a}
+.note{background:#3c331b;border:1px solid #725e31}
+.note.err{background:#3c1b1b;border-color:#723131}
+.note.info{background:#1b2a3c;border-color:#314f72}
+[style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"]{background:#20252e!important}
+[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
+[style*="background:#fff4d6"],[style*="background: #fff4d6"],[style*="background-color:#fff4d6"]{background:#3c331b!important}
+[style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
+[style*="background:#e5e7eb"],[style*="background: #e5e7eb"],[style*="background-color:#e5e7eb"]{background:#262c37!important}
+[style*="background:#f9fbfd"],[style*="background: #f9fbfd"],[style*="background-color:#f9fbfd"]{background:#1b2b3c!important}
+[style*="background:#eef0f4"],[style*="background: #eef0f4"],[style*="background-color:#eef0f4"]{background:#262c37!important}
+[style*="background:#eef5fd"],[style*="background: #eef5fd"],[style*="background-color:#eef5fd"]{background:#1b2a3c!important}
+[style*="background:#fff8e6"],[style*="background: #fff8e6"],[style*="background-color:#fff8e6"]{background:#3c331b!important}
+[style*="background:#fdecec"],[style*="background: #fdecec"],[style*="background-color:#fdecec"]{background:#3c1b1b!important}
+[style*="background:#f4f8fd"],[style*="background: #f4f8fd"],[style*="background-color:#f4f8fd"]{background:#1b2a3c!important}
+[style*="background:#f7f8fa"],[style*="background: #f7f8fa"],[style*="background-color:#f7f8fa"]{background:#1d222a!important}
+[style*="background:#fafbfc"],[style*="background: #fafbfc"],[style*="background-color:#fafbfc"]{background:#20252e!important}
+[style*="background:#eef1f4"],[style*="background: #eef1f4"],[style*="background-color:#eef1f4"]{background:#262c37!important}
+[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
+[style*="background:#f0f3f6"],[style*="background: #f0f3f6"],[style*="background-color:#f0f3f6"]{background:#1d222a!important}
+[style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
+[style*="background:#e8f1fc"],[style*="background: #e8f1fc"],[style*="background-color:#e8f1fc"]{background:#1b2a3c!important}
+[style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
+[style*="background:white"],[style*="background: white"]{background:#20252e!important}
+</style>
 </body>
 </html>
