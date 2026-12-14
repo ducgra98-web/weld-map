@@ -33,7 +33,8 @@ aside{background:var(--panel);display:flex;flex-direction:column;overflow:auto}
 .li{display:flex;align-items:center;gap:6px;padding:3px 5px;border:1px solid #2d3440;border-radius:5px;background:#1b2029}
 .li .th{width:64px;height:32px;flex:none;background:#fff;border-radius:3px;display:flex;align-items:center;justify-content:center;overflow:hidden}.li .th img{max-width:100%;max-height:100%}
 .li input{flex:1;padding:2px 5px;font-size:12.5px;background:transparent;border-color:transparent}.li input:focus{border-color:#3c4553;background:#181d25}
-.slot{display:grid;grid-template-columns:92px 1fr 22px;gap:5px;align-items:center;margin:4px 0}.slot input,.slot select{font-size:12.5px;padding:3px 5px}
+.slot{display:grid;grid-template-columns:84px 1fr 54px 20px;gap:5px;align-items:center;margin:4px 0}.slot input,.slot select{font-size:12.5px;padding:3px 5px}
+.szb{background:#1b2333;border:1px solid #2e4260;border-radius:6px;padding:6px 8px;margin:6px 0}.szb .row{margin:2px 0}.szb b{color:#cfe0ff}.szv{width:58px;text-align:center}
 .rep{font-size:12px;max-height:150px;overflow:auto;margin-top:6px}.rep table{width:100%;border-collapse:collapse}.rep td{padding:2px 4px;border-bottom:1px solid #2d3440}.ok{color:#6fd08c}.no{color:var(--err)}.tp{color:#e3c26b}
 .fld{display:grid;grid-template-columns:78px 1fr;gap:5px 6px;align-items:center}.fld label{color:var(--muted);font-size:12px}.fld input,.fld select{width:100%}.fld input[type=color]{width:44px;flex:none}
 .fld2{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}.fld2 label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:2px}.fld2 input{width:100%}
@@ -146,7 +147,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="row"><button class="sm" id="bAddSlot">+ Thêm người ký</button></div>
     <div class="row"><button class="p grow" id="bAutoAll" title="Tìm chữ N.T.P.D / V.M.C / N.T.D trên mọi trang và đặt chữ ký vào ô phía trên">🎯 Tự động ký TẤT CẢ trang</button></div>
     <div class="row"><button class="grow" id="bAutoPage">🎯 Chỉ trang này</button><button class="grow" id="bClearSig" title="Xóa các chữ ký đã tự động đặt trên mọi trang">✕ Gỡ chữ ký tự động</button></div>
-    <details><summary class="mu" style="cursor:pointer">Cỡ chữ ký trong ô</summary>
+    <div class="szb"><div class="row"><b>↔ Cỡ chữ ký</b><span class="mu">(mọi chữ ký tự động)</span></div>
+      <div class="row"><button class="sm" id="szDn" title="Nhỏ hơn 10%">－</button><input type="range" id="fitS" min="30" max="250" step="5" class="grow"><button class="sm" id="szUp" title="To hơn 10%">＋</button><input type="number" id="fitSn" class="szv" min="30" max="250" step="5"><span class="mu">%</span></div>
+      <div class="mu">Chỉnh riêng từng người ở cột <b>Cỡ %</b> phía trên. Chỉnh một chữ ký cụ thể: bấm chọn nó rồi kéo góc, hoặc dùng thanh Cỡ ở bên phải.</div></div>
+    <details><summary class="mu" style="cursor:pointer">Giới hạn ô &amp; dịch vị trí</summary>
       <div class="fld2" style="margin-top:6px">
         <label>Rộng tối đa (% ô)<input type="number" id="fitW" min="20" max="200" step="5"></label>
         <label>Cao tối đa (% ô)<input type="number" id="fitH" min="20" max="250" step="5"></label>
@@ -348,13 +352,14 @@ function assetOptions(cur, kind) {
    NGƯỜI KÝ (slot): chữ trong ô → chữ ký tương ứng
    ============================================================ */
 let SL = lsGet(LS.slots, null) || [{ id: 's1', label: 'N.T.P.D', asset: '' }, { id: 's2', label: 'V.M.C', asset: '' }, { id: 's3', label: 'N.T.D', asset: '' }];
-let FIT = Object.assign({ w: 90, h: 95, dy: 0, dx: 0 }, lsGet(LS.fit, {}));
+let FIT = Object.assign({ w: 90, h: 95, dy: 0, dx: 0, s: 100 }, lsGet(LS.fit, {}));
 function saveSlots() { lsSet(LS.slots, SL); }
 function renderSlots() {
-  $('slots').innerHTML = '<div class="slot mu" style="margin:0"><span>Chữ trong ô</span><span>Chữ ký dùng</span><span></span></div>' + SL.map(s => '<div class="slot" data-id="' + s.id + '"><input value="' + esc(s.label) + '" placeholder="vd N.T.D"><select>' + assetOptions(s.asset, 'sig') + '</select><button class="ib r" title="Bỏ người ký này">✕</button></div>').join('');
+  $('slots').innerHTML = '<div class="slot mu" style="margin:0"><span>Chữ trong ô</span><span>Chữ ký dùng</span><span title="Cỡ riêng của người ký này">Cỡ %</span><span></span></div>' + SL.map(s => '<div class="slot" data-id="' + s.id + '"><input value="' + esc(s.label) + '" placeholder="vd N.T.D"><select>' + assetOptions(s.asset, 'sig') + '</select><input type="number" class="ssz" min="30" max="300" step="5" value="' + (s.size || 100) + '" title="Cỡ chữ ký riêng của người này (%)"><button class="ib r" title="Bỏ người ký này">✕</button></div>').join('');
   $('slots').querySelectorAll('.slot[data-id]').forEach(el => {
     const s = SL.find(x => x.id === el.dataset.id);
     el.querySelector('input').onchange = e => { s.label = e.target.value.trim(); saveSlots(); renderObjList(); };
+    el.querySelector('.ssz').onchange = e => { s.size = clamp(+e.target.value || 100, 30, 300); e.target.value = s.size; saveSlots(); refitAuto(true, s.id); };
     el.querySelector('select').onchange = e => {
       s.asset = e.target.value; saveSlots();
       const placed = S.objs.filter(o => o.slot === s.id);
@@ -589,10 +594,12 @@ $('viewer').addEventListener('wheel', ev => { if (!S.doc || !(ev.ctrlKey || ev.m
 /* ---------- bảng thuộc tính ---------- */
 function renderProps() {
   const o = selObj(), el = $('props');
-  if (!o) { el.className = 'mu'; el.innerHTML = 'Chọn một chữ ký hoặc dấu trên bản vẽ.<div style="margin-top:6px">Phím tắt: <b>Delete</b> xóa · <b>mũi tên</b> dịch 0.5 mm (Shift: 5 mm) · <b>Ctrl+D</b> nhân bản · kéo góc giữ tỉ lệ (Shift: tự do).</div>'; return; }
+  if (!o) { el.className = 'mu'; el.innerHTML = 'Chọn một chữ ký hoặc dấu trên bản vẽ.<div style="margin-top:6px">Phím tắt: <b>+ / −</b> to / nhỏ 5% · <b>Delete</b> xóa · <b>mũi tên</b> dịch 0.5 mm (Shift: 5 mm) · <b>Ctrl+D</b> nhân bản · kéo góc giữ tỉ lệ (Shift: tự do).</div>'; return; }
   el.className = '';
   let h = '<div class="row" style="margin-top:0"><span class="tg' + (o.kind === 'stamp' || (S.assets[o.asset] || {}).kind === 'stamp' ? ' st' : '') + '">' + (o.kind === 'stamp' ? 'DẤU' : 'ẢNH') + '</span><b class="grow" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(objName(o)) + '</b></div>';
   h += '<div class="fld2"><label>X (mm)<input type="number" step="0.5" data-p="x"></label><label>Y (mm)<input type="number" step="0.5" data-p="y"></label><label>Rộng (mm)<input type="number" step="0.5" data-p="w"></label><label>Cao (mm)<input type="number" step="0.5" data-p="h"></label></div>';
+  h += '<div class="szb"><div class="row"><b>↔ Cỡ</b><button class="sm" id="pSzDn" title="Nhỏ hơn 10% (phím -)">－ 10%</button><input type="range" id="pSzR" min="25" max="300" value="100" class="grow" title="Kéo để phóng / thu"><button class="sm" id="pSzUp" title="To hơn 10% (phím +)">＋ 10%</button></div>' +
+    ((o.slot || o.kind === 'stamp') ? '<div class="row"><button class="sm grow" id="pSzAll" title="Mọi ' + (o.kind === 'stamp' ? 'dấu' : 'chữ ký của người này') + ' trên các trang lấy đúng cỡ này">Dùng cỡ này cho mọi trang</button></div>' : '') + '</div>';
   h += '<div class="row"><label class="mu"><input type="checkbox" id="pLock" checked> Giữ tỉ lệ</label></div>';
   h += '<div class="row"><span class="mu" style="width:52px">Xoay</span><input type="range" min="-180" max="180" step="1" data-p="rotR" class="grow"><input type="number" step="1" data-p="rot" style="width:58px"></div>';
   h += '<div class="row"><span class="mu" style="width:52px">Đậm nhạt</span><input type="range" min="10" max="100" step="1" data-p="opR" class="grow"><input type="number" min="10" max="100" data-p="op" style="width:58px"></div>';
@@ -624,6 +631,13 @@ function renderProps() {
   if (q('pAsset')) q('pAsset').onchange = e => { const a = S.assets[e.target.value]; if (!a) return renderProps(); pushUndo(); refitAsset(o, a); refreshObjs(); };
   if (q('pSlot')) q('pSlot').onchange = e => { pushUndo(); o.slot = e.target.value || undefined; o.auto = false; refreshObjs(); };
   if (q('pStSigB')) q('pStSigB').onclick = () => { const a = S.assets[q('pStSig').value]; if (!a) return toast('Chọn chữ ký trước', true); pushUndo(); S.objs = S.objs.filter(k => k.inStamp !== o.id); S.objs.push(sigInStamp(o, a)); refreshObjs(); };
+  { let base = null; const r = q('pSzR');
+    r.addEventListener('input', () => { if (!base) { pushUndo(); base = { o: Object.assign({}, o), kids: S.objs.filter(k => k.inStamp === o.id).map(k => ({ k, k0: Object.assign({}, k) })) }; } scaleFrom(o, base, r.value / 100); renderPropsVals(); });
+    r.addEventListener('change', () => { base = null; r.value = 100; refreshObjs(); });
+    q('pSzDn').onclick = () => { pushUndo(); scaleObj(o, 1 / 1.1); refreshObjs(); };
+    q('pSzUp').onclick = () => { pushUndo(); scaleObj(o, 1.1); refreshObjs(); };
+    if (q('pSzAll')) q('pSzAll').onclick = () => { const L = S.objs.filter(x => x !== o && (o.kind === 'stamp' ? x.kind === 'stamp' : x.slot === o.slot)); if (!L.length) return toast('Không có trang nào khác'); pushUndo(); L.forEach(x => scaleObj(x, o.w / x.w)); refreshObjs(); toast('Đã đặt cùng cỡ cho ' + L.length + ' vị trí khác'); };
+  }
   q('pDup').onclick = dupSel;
   q('pAll').onclick = () => copyToAllPages(o);
   q('pFront').onclick = () => { pushUndo(); S.objs = S.objs.filter(x => x !== o).concat([o]); refreshObjs(); };
@@ -650,6 +664,15 @@ function renderSummary() {
   $('sum').innerHTML = '<b>' + sig + '</b> ảnh chữ ký/dấu, <b>' + S.objs.filter(o => o.kind === 'stamp').length + '</b> dấu vector trên <b>' + pages + '</b>/' + S.n + ' trang.' + (pages < S.n && S.objs.length ? '<br><span class="tp">' + (S.n - pages) + ' trang chưa có gì.</span>' : '');
   void st;
 }
+/* phóng / thu quanh tâm; chữ ký trong dấu đi theo dấu */
+function scaleFrom(o, base, k) {
+  const o0 = base.o; o.w = o0.w * k; o.h = o0.h * k; o.x = o0.x + o0.w / 2 - o.w / 2; o.y = o0.y + o0.h / 2 - o.h / 2; delete o.boxW; delete o.boxH; o.auto = false;
+  const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+  base.kids.forEach(({ k: c, k0 }) => { c.w = k0.w * k; c.h = k0.h * k; const dx = (k0.x + k0.w / 2 - cx) * k, dy = (k0.y + k0.h / 2 - cy) * k; c.x = cx + dx - c.w / 2; c.y = cy + dy - c.h / 2; updObjEl(c); });
+  if (o.kind === 'stamp') { const im = $('ov').querySelector('.obj[data-id="' + o.id + '"] img'); if (im) im.src = svgUrl(stampSvg(o.st, o.w, o.h)); }
+  updObjEl(o);
+}
+function scaleObj(o, k) { scaleFrom(o, { o: Object.assign({}, o), kids: S.objs.filter(c => c.inStamp === o.id).map(c => ({ k: c, k0: Object.assign({}, c) })) }, k); }
 function delSel() { const o = selObj(); if (!o) return; pushUndo(); S.objs = S.objs.filter(x => x !== o && x.inStamp !== o.id); S.sel = null; refreshObjs(); }
 function dupSel() { const o = selObj(); if (!o) return; pushUndo(); const n = JSON.parse(JSON.stringify(o)); n.id = uid(); n.x += 8; n.y += 8; n.auto = false; S.objs.push(n); S.sel = n.id; refreshObjs(); }
 async function copyToAllPages(o) {
@@ -738,7 +761,8 @@ function detectCells(items) {
   return res;
 }
 function placeInCell(slot, a, cell, page) {
-  const bw = cell.cw * FIT.w / 100, bh = cell.ch * FIT.h / 100, k = Math.min(bw / a.w, bh / a.h), w = a.w * k, h = a.h * k;
+  const sc = (FIT.s || 100) / 100 * (slot.size || 100) / 100;
+  const bw = cell.cw * FIT.w / 100 * sc, bh = cell.ch * FIT.h / 100 * sc, k = Math.min(bw / a.w, bh / a.h), w = a.w * k, h = a.h * k;
   const cx = cell.cx + cell.cw * FIT.dx / 100, cy = cell.cy - cell.ch * FIT.dy / 100;
   return { id: uid(), page, kind: 'img', asset: a.id, slot: slot.id, auto: true, x: cx - w / 2, y: cy - h / 2, w, h, rot: 0, op: 1, boxW: bw, boxH: bh, cell: { cx: cell.cx, cy: cell.cy, cw: cell.cw, ch: cell.ch } };
 }
@@ -935,12 +959,27 @@ function pickFile(id) { return new Promise(res => { const i = $(id); i.value = '
    GIAO DIỆN: nút, phím tắt, kéo thả
    ============================================================ */
 function fillStampForm(st) { $('st_l1').value = st.l1; $('st_l2').value = st.l2; $('st_date').value = st.date; $('st_job').value = st.job || ''; $('st_col').value = st.col; $('st_vcol').value = st.vcol; }
-function fillFit() { $('fitW').value = FIT.w; $('fitH').value = FIT.h; $('fitDy').value = FIT.dy; $('fitDx').value = FIT.dx; }
+function fillFit() { $('fitS').value = FIT.s || 100; $('fitSn').value = FIT.s || 100; $('fitW').value = FIT.w; $('fitH').value = FIT.h; $('fitDy').value = FIT.dy; $('fitDx').value = FIT.dx; }
 ['fitW', 'fitH', 'fitDy', 'fitDx'].forEach(id => $(id).addEventListener('change', () => {
-  FIT = { w: +$('fitW').value || 90, h: +$('fitH').value || 95, dy: +$('fitDy').value || 0, dx: +$('fitDx').value || 0 }; lsSet(LS.fit, FIT);
-  const auto = S.objs.filter(o => o.auto && o.cell); if (!auto.length) return;
-  pushUndo(); auto.forEach(o => { const s = SL.find(x => x.id === o.slot), a = S.assets[o.asset]; if (!s || !a) return; const n = placeInCell(s, a, o.cell, o.page); n.id = o.id; Object.assign(o, n); }); refreshObjs();
+  FIT = { w: +$('fitW').value || 90, h: +$('fitH').value || 95, dy: +$('fitDy').value || 0, dx: +$('fitDx').value || 0, s: FIT.s || 100 }; lsSet(LS.fit, FIT);
+  refitAuto(true);
 }));
+/* đặt lại các chữ ký tự động theo cỡ mới (giữ ô đã tìm được) */
+function refitAuto(undoable, slotId) {
+  const auto = S.objs.filter(o => o.auto && o.cell && (!slotId || o.slot === slotId)); if (!auto.length) return;
+  if (undoable) pushUndo();
+  auto.forEach(o => { const s = SL.find(x => x.id === o.slot), a = S.assets[o.asset]; if (!s || !a) return; const n = placeInCell(s, a, o.cell, o.page); n.id = o.id; Object.assign(o, n); });
+  refreshObjs();
+}
+function setFitS(v, live) {
+  v = clamp(Math.round(v / 5) * 5, 30, 250); FIT.s = v; $('fitS').value = v; $('fitSn').value = v; lsSet(LS.fit, FIT);
+  refitAuto(!live);
+}
+let szStarted = false;
+$('fitS').addEventListener('input', () => { if (!szStarted) { pushUndo(); szStarted = true; } setFitS(+$('fitS').value, true); });
+$('fitS').addEventListener('change', () => { szStarted = false; });
+$('fitSn').addEventListener('change', () => setFitS(+$('fitSn').value || 100));
+$('szDn').onclick = () => setFitS((FIT.s || 100) - 10); $('szUp').onclick = () => setFitS((FIT.s || 100) + 10);
 ['st_l1', 'st_l2', 'st_job', 'st_col', 'st_vcol'].forEach(id => $(id).addEventListener('change', () => { Object.assign(STD, stampFromForm()); lsSet(LS.stamp, Object.assign({}, STD, { date: '' })); }));
 $('st_sig').addEventListener('change', () => { const o = lsGet(LS.opt, {}); o.stSig = $('st_sig').value; o.stSigSet = 1; lsSet(LS.opt, o); });
 ['optWhite', 'optTrim'].forEach(id => $(id).addEventListener('change', () => { const o = lsGet(LS.opt, {}); o[id] = $(id).checked; lsSet(LS.opt, o); }));
@@ -989,6 +1028,7 @@ document.addEventListener('keydown', e => {
   else if (ctrl && k === 's') { e.preventDefault(); saveProject(); }
   else if (ctrl && k === 'o') { e.preventDefault(); $('bOpen').click(); }
   else if (ctrl && k === 'd') { e.preventDefault(); dupSel(); }
+  else if ((k === '+' || k === '=' || k === '-' || k === '_') && S.sel && !ctrl) { e.preventDefault(); pushUndo(); scaleObj(selObj(), k === '+' || k === '=' ? 1.05 : 1 / 1.05); refreshObjs(); }
   else if (k === 'delete' || k === 'backspace') { if (S.sel) { e.preventDefault(); delSel(); } }
   else if (k === 'pageup') { e.preventDefault(); setPage(S.page - 1); } else if (k === 'pagedown') { e.preventDefault(); setPage(S.page + 1); }
   else if (k.startsWith('arrow') && S.sel) {
