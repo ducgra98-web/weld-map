@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ký duyệt bản vẽ PDF – Chữ ký &amp; Dấu APPROVED</title>
+<meta name="claude:search" content="Công cụ ký duyệt bản vẽ kỹ thuật PDF: mở bản vẽ, tự tìm các ô tên trong khung tên và chèn ảnh chữ ký vào ô phía trên, đóng dấu APPROVED FOR CONSTRUCTION màu đỏ, chỉnh cỡ, vị trí, xoay rồi xuất PDF đã ký. Giao diện tối kiểu phần mềm kỹ thuật với thư viện chữ ký bên trái, bản vẽ ở giữa và bảng thuộc tính bên phải. Còn gọi là PDF signer, stamp tool, approval stamp.">
 <style>
 :root{color-scheme:dark;--bg:#171b22;--panel:#20252e;--line:#353d4a;--ink:#d6dce5;--muted:#8d98aa;--pri:#3f7fd1;--acc:#13917e;--head:#0d1117;--err:#ff7b72;--warn:#f1dcaa}
 *{box-sizing:border-box;min-width:0}
@@ -268,7 +269,21 @@ function dialog(title, html, buttons) {
   });
 }
 const confirmBox = (title, html, ok) => dialog(title, html, [{ t: 'Hủy', v: false }, { t: ok || 'Đồng ý', v: true, c: 'p' }]);
-function dl(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+/* Khi chạy dạng Artifact trên claude.ai: tải file qua capability "downloads" */
+const IN_ARTIFACT = !!(window.claude && window.claude.use);
+let DLNS = null; if (IN_ARTIFACT) window.claude.use('downloads').then(d => DLNS = d).catch(() => { });
+function dl(blob, name) {
+  if (IN_ARTIFACT) {
+    (async () => {
+      const d = DLNS || await window.claude.use('downloads').catch(() => null);
+      if (!d) return toast('Trang này không cho tải file. Hãy dùng bản HTML tải về máy.', true);
+      try { await d.save({ filename: name, data: blob }); } catch (e) { if (!e || e.code !== 'declined') toast('Không tải được: ' + ((e && (e.message || e.code)) || e), true); }
+    })();
+    return;
+  }
+  dlLocal(blob, name);
+}
+function dlLocal(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 function baseName() { return (S.name || 'banve').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_'); }
 function b64ToBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
 function bytesToB64(u8) { let s = ''; const CH = 0x8000; for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH)); return btoa(s); }
@@ -898,7 +913,8 @@ async function exportPdf(preview) {
   prog(preview ? 'Đang tạo bản xem trước…' : 'Đang xuất PDF…');
   try {
     const bytes = await buildPdf(); const blob = new Blob([bytes], { type: 'application/pdf' });
-    if (preview) { const u = URL.createObjectURL(blob); const w = window.open(u, '_blank'); if (!w) dl(blob, baseName() + '_XEMTRUOC.pdf'); setTimeout(() => URL.revokeObjectURL(u), 120000); }
+    if (preview && IN_ARTIFACT) dl(blob, baseName() + '_XEMTRUOC.pdf');
+    else if (preview) { const u = URL.createObjectURL(blob); const w = window.open(u, '_blank'); if (!w) dl(blob, baseName() + '_XEMTRUOC.pdf'); setTimeout(() => URL.revokeObjectURL(u), 120000); }
     else { dl(blob, baseName() + '_SIGNED.pdf'); toast('Đã xuất ' + baseName() + '_SIGNED.pdf'); stat('Đã xuất PDF ' + (bytes.length / 1048576).toFixed(2) + ' MB.'); }
   } catch (e) { console.error(e); dialog('Không xuất được PDF', esc(e.message || String(e)) + (/encrypt/i.test(e.message) ? '<br>File PDF bị khóa chỉnh sửa (encrypted).' : '')); }
   finally { prog(); }
