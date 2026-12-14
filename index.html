@@ -41,6 +41,7 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
 <a class="tool" href="steel-cutting/?v=202612140330"><div class="top"><span class="tag">PLATE / STEEL</span><svg class="ico" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4h26v5H27v14h10v5H11v-5h10V9H11z" fill="currentColor" fill-opacity=".18"/></svg></div><h3>Steel Plate Cutting &amp; MTO</h3><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
 <a class="tool" href="bolt-tightening/?v=202612140330"><div class="top"><span class="tag">BOLT</span><svg class="ico" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10v18H4z" fill="currentColor" fill-opacity=".18"/><path d="M4 12.5h10M4 19.5h10" stroke-width="1.4"/><path d="M14 11h29l2 2v6l-2 2H14z"/><path d="M25 11l2 10M29 11l2 10M33 11l2 10M37 11l2 10M41 11l2 10" stroke-width="1.3"/></svg></div><h3>Bolt Tightening Tool</h3><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
 <a class="tool" href="grating/?v=202612140330"><div class="top"><span class="tag">GRATING</span><svg class="ico" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="36" height="26" rx="1.5"/><path d="M12 3v26M18 3v26M24 3v26M30 3v26M36 3v26" stroke-width="1.6"/><path d="M6 16h36" stroke-width="1.2" opacity=".8"/></svg></div><h3>Grating Tool</h3><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
+<a class="tool" href="sign-stamp/?v=202612140340"><div class="top"><span class="tag">KÝ DUYỆT</span><svg class="ico" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="20" y="4" width="24" height="15" rx="1"/><path d="M20 10h24M32 10v9" stroke-width="1.4"/><path d="M3 27c3-5 5-5 6-1s3 3 5-2 4-3 5 1 3 2 6-1"/><path d="M4 30h22" stroke-width="1.2" opacity=".6"/></svg></div><h3>Ký duyệt bản vẽ PDF</h3><p>Tự tìm ô N.T.P.D / V.M.C / N.T.D và chèn chữ ký hàng loạt, đóng dấu APPROVED, xuất PDF giữ nguyên vector.</p></a>
 </div>
 </main>
 </div>
@@ -54,8 +55,8 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
-  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF' };
+  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT', 'sign-stamp': 'KÝ' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -419,6 +420,7 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
     if (/"app"\s*:\s*"PIPING ISO SPOOL CUTTING TOOL"/.test(h) || /_cutting_project\.json$/i.test(name)) return 'pipe-cutting';
     if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
     if (/"tool"\s*:\s*"GRATING TOOL"/.test(text) || /^GratingTool_project/i.test(name)) return 'grating';
+    if (/"format"\s*:\s*"SIGNSTAMP-PROJECT"/.test(h) || /_kyduyet\.json$/i.test(name)) return 'sign-stamp';
     if (/\.plateproj\.json$/i.test(name) || /^\{"v":2,"name":/.test(h)) return 'steel-cutting';
     return '';
   }
