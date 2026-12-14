@@ -5,34 +5,45 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bộ công cụ chế tạo</title>
 <style>
-:root{color-scheme:dark;--bg:#171b22;--card:#20252e;--line:#353d4a;--ink:#d6dce5;--muted:#8d98aa;--acc:#3f7fd1;--head:#0d1117}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
-header{background:var(--head);border-bottom:1px solid var(--line);padding:22px max(32px,calc((100% - 1100px)/2 + 32px)) 16px;max-width:none;width:100%;margin:0}
-h1{margin:0;font-size:24px;letter-spacing:.5px}
-header p{margin:6px 0 0;color:var(--muted)}
-main{flex:1;max-width:1100px;width:100%;margin:0 auto;padding:20px 32px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;align-content:start}
-a.tool{display:block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 20px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
-a.tool:hover{border-color:var(--acc);transform:translateY(-2px)}
-.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:1px 7px;margin-bottom:12px}
-a.tool h2{margin:0 0 6px;font-size:18px}
-a.tool p{margin:0;color:var(--muted);font-size:14px}
-footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:var(--muted);font-size:13px}
+:root{color-scheme:dark;--bg:#171b22;--panel:#20252e;--line:#353d4a;--ink:#d6dce5;--muted:#8d98aa;--pri:#3f7fd1;--acc:#13917e;--head:#0d1117}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 "Segoe UI",Arial,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--head);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:8px 14px;flex:none}
+.brand{font-weight:700;font-size:15px;letter-spacing:.3px;white-space:nowrap}.brand small{font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
+.mode{background:#1d2735;border:1px solid #2e4260;border-radius:12px;padding:2px 10px;font-size:11.5px;color:#b5c6de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wrap{flex:1;display:flex;overflow:hidden}
+aside{flex:0 0 340px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+main{flex:1;overflow:auto;padding:14px 18px}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.sh h2{margin:0;font-size:15px;letter-spacing:.3px}
+.hint{background:#1d2735;border:1px solid #2e4260;color:#b5c6de;border-radius:6px;padding:7px 10px;font-size:12.5px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+a.tool{display:block;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+a.tool:hover{border-color:var(--pri);transform:translateY(-2px)}
+.tag{display:inline-block;font-size:11px;font-weight:600;color:#7fb0ff;border:1px solid var(--pri);border-radius:4px;padding:0 6px;margin-bottom:8px}
+a.tool h3{margin:0 0 4px;font-size:15px}a.tool p{margin:0;color:var(--muted);font-size:12.5px}
+footer{flex:none;background:var(--panel);border-top:1px solid var(--line);padding:4px 12px;color:var(--muted);font-size:12px}
 </style>
 </head>
 <body>
 <header>
-<h1>BỘ CÔNG CỤ CHẾ TẠO</h1>
-<p>Chọn công cụ để mở. Mỗi công cụ luôn là bản mới nhất.</p>
+<div class="brand">▦ BỘ CÔNG CỤ CHẾ TẠO<small>HTML · luôn là bản mới nhất</small></div>
+<div class="mode">KHO JOB (bên trái): BẤM TÊN FILE LÀ MỞ ĐÚNG CÔNG CỤ · CÔNG CỤ (bên phải)</div>
 </header>
+<div class="wrap">
+<aside id="jobsHub"></aside>
 <main>
-<a class="tool" href="weld-map/?v=202612140244"><span class="tag">WELD MAP</span><h2>Weld Map Generator</h2><p>Tạo Weld Map từ bản vẽ PDF: ô W, bảng Weld Map, WPS, NDT, xuất PDF, Excel, DXF.</p></a>
-<a class="tool" href="pipe-cutting/?v=202612140244"><span class="tag">PIPE</span><h2>Pipe Cutting Tool</h2><p>Bóc tách ống, cắt ống và MTO từ bản vẽ ISO.</p></a>
-<a class="tool" href="steel-cutting/?v=202612140244"><span class="tag">PLATE / STEEL</span><h2>Steel Plate Cutting &amp; MTO</h2><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
-<a class="tool" href="bolt-tightening/?v=202612140244"><span class="tag">BOLT</span><h2>Bolt Tightening Tool</h2><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
-<a class="tool" href="grating/?v=202612140244"><span class="tag">GRATING</span><h2>Grating Tool</h2><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
+<div class="sh"><h2>CÔNG CỤ</h2></div>
+<div class="hint">Chọn công cụ để mở. Trong mỗi công cụ có nút <b>📁 Job</b> ở góc phải dưới để lưu dự án vào Job.</div>
+<div class="grid">
+<a class="tool" href="weld-map/?v=202612140259"><span class="tag">WELD MAP</span><h3>Weld Map Generator</h3><p>Tạo Weld Map từ bản vẽ PDF: ô W, bảng Weld Map, WPS, NDT, xuất PDF, Excel, DXF.</p></a>
+<a class="tool" href="pipe-cutting/?v=202612140259"><span class="tag">PIPE</span><h3>Pipe Cutting Tool</h3><p>Bóc tách ống, cắt ống và MTO từ bản vẽ ISO.</p></a>
+<a class="tool" href="steel-cutting/?v=202612140259"><span class="tag">PLATE / STEEL</span><h3>Steel Plate Cutting &amp; MTO</h3><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
+<a class="tool" href="bolt-tightening/?v=202612140259"><span class="tag">BOLT</span><h3>Bolt Tightening Tool</h3><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
+<a class="tool" href="grating/?v=202612140259"><span class="tag">GRATING</span><h3>Grating Tool</h3><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
+</div>
 </main>
-<section style="max-width:1100px;width:100%;margin:0 auto;padding:4px 32px 20px"><div id="jobsHub"></div></section>
+</div>
 <footer>Dữ liệu dự án chỉ lưu trên máy của bạn, không gửi đi đâu. Nếu thấy bản cũ, bấm Ctrl+F5.</footer>
 <script>
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
@@ -44,6 +55,7 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
   var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
+  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -254,6 +266,15 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
     '#fjx .wait{background:#3a2f17;border:1px solid #6b5420;color:#f1dcaa;border-radius:6px;padding:7px 10px;margin-top:8px;display:flex;gap:8px;align-items:center}' +
     '#fjx .tg{display:inline-block;font-size:11px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:4px;padding:0 6px;margin-right:6px}' +
     '#fjx a{color:#7fb0ff}' +
+    '#jobsHub button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer}#jobsHub button:hover{border-color:#5b8fd6}#jobsHub button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#jobsHub button.g{background:#11806f;border-color:#11806f;color:#fff}' +
+    '#jobsHub .mu{color:#8d98aa;font-size:12px}#jobsHub .jh-top{padding:10px 12px;border-bottom:1px solid #353d4a;display:flex;flex-direction:column;gap:8px}#jobsHub .jh-t{font-weight:700;font-size:13px;letter-spacing:.4px}' +
+    '#jobsHub .jh-b{display:flex;gap:5px;flex-wrap:wrap}#jobsHub input{background:#181d25;color:#d6dce5;border:1px solid #3c4553;border-radius:5px;padding:5px 8px;font:inherit;font-size:12.5px;width:100%}' +
+    '#jobsHub .jh-list{flex:1;overflow:auto;padding:4px 0}#jobsHub .jh-job{border-bottom:1px solid #2a313c}#jobsHub .jh-job.cur>.jh-jh{border-left:3px solid #3f7fd1;padding-left:7px;background:#232b38}' +
+    '#jobsHub .jh-jh{display:flex;align-items:center;gap:6px;padding:7px 10px;cursor:pointer}#jobsHub .jh-jh:hover{background:#262d39}#jobsHub .jh-jh b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobsHub .car{width:10px;color:#8d98aa}' +
+    '#jobsHub .jh-f{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 26px;font-size:12.5px}#jobsHub .jh-f:hover{background:#262d39}#jobsHub .jh-f a{flex:1;color:#cfe0ff;text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobsHub .jh-f a:hover{text-decoration:underline;color:#7fb0ff}' +
+    '#jobsHub .tg{font-size:10px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:3px;padding:0 4px;flex:none}#jobsHub .sm2{font-size:11px;white-space:nowrap}#jobsHub .jh-e{padding:3px 10px 6px 26px}' +
+    '#jobsHub .ic{display:flex;gap:2px;opacity:0;transition:opacity .1s}#jobsHub .jh-jh:hover .ic,#jobsHub .jh-f:hover .ic{opacity:1}#jobsHub button.ib{background:none;border:none;padding:0 4px;color:#8d98aa;font-size:13px}#jobsHub button.ib:hover{color:#d6dce5}#jobsHub button.ib.r:hover{color:#ff7b72}' +
+    '#jobsHub .jh-note{padding:8px 12px;border-top:1px solid #353d4a;font-size:11.5px;color:#8d98aa}' +
     '.fjx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:2147483002;background:#1d3326;border:1px solid #2f5a3e;color:#cfe9d6;padding:8px 16px;border-radius:6px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)}.fjx-toast.bad{background:#3b1f1d;border-color:#6e3430;color:#f3c4bf}';
   function $(id) { return document.getElementById(id); }
   var bg, box, btn, inline = null;
@@ -309,21 +330,33 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
       '</div><div class="ft"><button data-a="bk1"' + (cur ? '' : ' disabled') + '>Sao lưu Job này</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button><span class="mu" style="flex:1;text-align:right"><a href="' + BASE + '">← Trang chính</a></span></div>';
     wire(box, cur);
   }
+  var openJobs = {};
+  try { openJobs = JSON.parse(localStorage.getItem('fabtools-openjobs') || '{}'); } catch (e) {}
   async function renderHub(js) {
     var el = inline; if (!el) return;
-    var h = '<div id="fjx" style="width:auto;max-height:none;box-shadow:none"><div class="hd"><b>📁 Kho Job</b></div><div class="bd">' + NOTE +
-      '<div class="row"><button class="g" data-a="new">+ Job mới</button><button class="p" data-a="loc">📂 Mở file dự án từ máy…</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button></div>';
-    if (!js.length) h += '<div class="mu" style="margin-top:8px">Chưa có Job nào. Tạo Job ở đây hoặc bằng nút <b>📁 Job</b> góc phải dưới trong mỗi công cụ.</div>';
+    var cj = curJob(), q = (el.querySelector('#fjxQ') || {}).value || '';
+    var h = '<div class="jh-top"><div class="jh-t">📁 KHO JOB <span class="mu">(' + js.length + ')</span></div>' +
+      '<div class="jh-b"><button class="g" data-a="new" title="Tạo Job mới">+ Job</button><button class="p" data-a="loc" title="Mở file dự án .json từ máy (tự nhận ra công cụ)">📂 Mở file</button>' +
+      '<button data-a="bkall" title="Tải 1 file sao lưu tất cả Job">⬇ Sao lưu</button><button data-a="imp" title="Nhập file sao lưu Job">⬆ Nhập</button></div>' +
+      '<input id="fjxQ" placeholder="Tìm Job / file…" value="' + esc(q) + '"></div><div class="jh-list">';
+    if (!js.length) h += '<div class="mu" style="padding:10px 12px">Chưa có Job nào. Bấm <b>+ Job</b>, hoặc nút <b>📁 Job</b> trong mỗi công cụ.</div>';
+    var ql = q.trim().toLowerCase();
     for (var i = 0; i < js.length; i++) {
       var j = js[i], f = (await filesOf(j.id)).sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
-      h += '<h4 style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:#d6dce5">📁 ' + esc(j.name) + ' <span class="mu">(' + f.length + ' file, sửa ' + dt(j.updated) + ')</span><span style="flex:1"></span>' +
-        '<button class="sm" data-a="ren" data-j="' + j.id + '">Đổi tên</button><button class="sm" data-a="bk1" data-j="' + j.id + '">Sao lưu</button><button class="sm r" data-a="deljob" data-j="' + j.id + '">Xóa</button></h4>';
-      h += f.length ? '<table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + f.map(function (x) {
-        return '<tr><td><span class="tg">' + esc(TOOLS[x.tool] || x.tool) + '</span></td><td><a href="' + fileUrl(x) + '">' + esc(x.name) + '</a></td><td class="mu">' + dt(x.saved) + '</td><td class="mu">' + sz(x.size) + '</td><td class="a"><a href="' + BASE + x.tool + '/?jobfile=' + x.id + '&v=' + Date.now() + '"><button class="sm g">Mở</button></a> <button class="sm" data-a="dl" data-id="' + x.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + x.id + '">Xóa</button></td></tr>';
-      }).join('') + '</table>' : '<div class="mu">Job trống. Mở một công cụ, bấm 📁 Job rồi Lưu vào Job.</div>';
+      var jm = !ql || j.name.toLowerCase().indexOf(ql) >= 0;
+      var ff = jm ? f : f.filter(function (x) { return x.name.toLowerCase().indexOf(ql) >= 0; });
+      if (!jm && !ff.length) continue;
+      var open = ql ? true : (openJobs[j.id] !== undefined ? openJobs[j.id] : j.id === cj);
+      h += '<div class="jh-job' + (j.id === cj ? ' cur' : '') + '"><div class="jh-jh" data-a="tog" data-j="' + j.id + '"><span class="car">' + (open ? '▾' : '▸') + '</span><b>' + esc(j.name) + '</b><span class="mu">' + f.length + '</span>' +
+        '<span class="ic"><button class="ib" data-a="ren" data-j="' + j.id + '" title="Đổi tên">✎</button><button class="ib" data-a="bk1" data-j="' + j.id + '" title="Sao lưu Job này">⬇</button><button class="ib r" data-a="deljob" data-j="' + j.id + '" title="Xóa Job">✕</button></span></div>';
+      if (open) h += ff.length ? ff.map(function (x) {
+        return '<div class="jh-f"><span class="tg">' + esc(TSHORT[x.tool] || x.tool) + '</span><a href="' + fileUrl(x) + '" title="' + esc(x.name) + ' – mở trong ' + esc(TOOLS[x.tool] || x.tool) + '">' + esc(x.name.replace(/\.json$/i, '')) + '</a>' +
+          '<span class="mu sm2">' + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic"><button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
+      }).join('') : '<div class="mu jh-e">Job trống</div>';
+      h += '</div>';
     }
-    h += '<div class="mu" style="margin-top:10px">Có thể kéo thả file dự án .json từ máy vào trang này: tự nhận ra công cụ, cất vào Job đang chọn rồi mở đúng công cụ đó.</div>';
-    el.innerHTML = h + '</div></div>';
+    el.innerHTML = h + '</div><div class="jh-note">Job chỉ lưu trong <b>trình duyệt này trên máy này</b>. Bấm <b>⬇ Sao lưu</b> định kỳ. Kéo thả file .json vào trang để mở đúng công cụ.</div>';
+    var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
     wire(el, null);
   }
   function wire(root, cur) {
@@ -336,6 +369,7 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
           else if (a === 'new') { var n = prompt('Tên Job mới (vd số job / dự án):', ''); if (n && n.trim()) { var j = await newJob(n.trim()); setCur(j.id); refresh(); } }
           else if (a === 'ren') { var jj = await get('jobs', jid); var nn = jj && prompt('Đổi tên Job:', jj.name); if (nn && nn.trim()) { jj.name = nn.trim(); await put('jobs', jj); refresh(); } }
           else if (a === 'deljob') { var jd = await get('jobs', jid); var c = (await filesOf(jid)).length; if (jd && confirm('Xóa Job "' + jd.name + '" và ' + c + ' file trong đó? Không hoàn tác được (nên Sao lưu trước).')) { await delJob(jid); refresh(); } }
+          else if (a === 'tog') { if (e.target.closest('.ib')) return; openJobs[jid] = !(b.querySelector('.car').textContent === '▾'); localStorage.setItem('fabtools-openjobs', JSON.stringify(openJobs)); setCur(jid); refresh(); }
           else if (a === 'save') await saveNow();
           else if (a === 'cancel') disarmSave();
           else if (a === 'open') await openRec(id);
