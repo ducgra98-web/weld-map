@@ -1604,16 +1604,16 @@ footer{background:#20252e}
 .log{background:#20252e}
 .dlg{background:#20252e}
 [style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"]{background:#20252e!important}
-[style*="background:#f2f7ff"],[style*="background: #f2f7ff"],[style*="background-color:#f2f7ff"]{background:#1b283c!important}
-[style*="background:#fff8e6"],[style*="background: #fff8e6"],[style*="background-color:#fff8e6"]{background:#3c331b!important}
-[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
-[style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
 [style*="background:#e3edfb"],[style*="background: #e3edfb"],[style*="background-color:#e3edfb"]{background:#1b293c!important}
-[style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
-[style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
 [style*="background:#eef0f4"],[style*="background: #eef0f4"],[style*="background-color:#eef0f4"]{background:#262c37!important}
 [style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
+[style*="background:#f2f7ff"],[style*="background: #f2f7ff"],[style*="background-color:#f2f7ff"]{background:#1b283c!important}
 [style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
+[style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
+[style*="background:#fff8e6"],[style*="background: #fff8e6"],[style*="background-color:#fff8e6"]{background:#3c331b!important}
+[style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
+[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
+[style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
 [style*="background:white"],[style*="background: white"]{background:#20252e!important}
 </style>
 
@@ -1780,7 +1780,10 @@ footer{background:#20252e}
 
   /* ---------- đồng bộ GitHub (kho Job dùng chung nhiều máy) ---------- */
   var GHK = 'fabtools-gh', IDX = 'index.json', pulling = null, lastPull = 0, syncMsg = '', syncBad = false;
+  var DEF_REPO = window.__JOBS_REPO || 'ducgra98-web/weld-map-jobs';
   function ghCfg() { try { var c = JSON.parse(localStorage.getItem(GHK) || 'null'); return c && c.repo && c.token ? c : null; } catch (e) { return null; } }
+  function rdCfg() { var c = null; try { c = JSON.parse(localStorage.getItem(GHK) || 'null'); } catch (e) {} c = c || {}; if (c.off) return null; return { repo: c.repo || DEF_REPO, token: c.token || '', api: c.api, raw: c.raw }; }
+  function rawGet(path) { var c = rdCfg(); return fetch((c.raw || 'https://raw.githubusercontent.com') + '/' + c.repo + '/HEAD/' + path + '?t=' + Date.now(), { cache: 'no-store' }); }
   function who() { var c = ghCfg(); return (c && c.user) || ''; }
   var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   function gh(method, path, body, raw, cfg) {
@@ -1799,6 +1802,12 @@ footer{background:#20252e}
   function fmeta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, size: r.size, saved: r.saved, sha: r.sha, path: fpath(r), by: r.by || who() }; }
   function setSync(m, bad) { syncMsg = m; syncBad = !!bad; document.querySelectorAll('.fjx-sync').forEach(function (e) { e.textContent = m; e.classList.toggle('bad', !!bad); }); }
   async function getIndex() {
+    if (!ghCfg()) {
+      var rr = await rawGet(IDX);
+      if (rr.status === 404) return { idx: { jobs: {}, files: {}, deleted: {} }, sha: null, none: true };
+      if (!rr.ok) throw new Error('Không đọc được Kho Job chung (' + rr.status + ')');
+      var oo = await rr.json(); oo.jobs = oo.jobs || {}; oo.files = oo.files || {}; oo.deleted = oo.deleted || {}; return { idx: oo, sha: null };
+    }
     var r = await gh('GET', IDX);
     if (r.status === 404) return { idx: { format: 'FABTOOLS-JOBS-CLOUD', version: 1, jobs: {}, files: {}, deleted: {} }, sha: null };
     if (!r.ok) throw await ghErr(r);
@@ -1843,9 +1852,9 @@ footer{background:#20252e}
   }
   async function ensureData(r) {
     if (r.data && !r.remote) return r;
-    if (!ghCfg()) throw new Error('File này nằm trên GitHub, cần cài đặt GitHub trên máy này để tải về');
+    if (!rdCfg()) throw new Error('File này nằm trên GitHub, bấm ⚙ ở Kho Job để nối lại');
     toast('Đang tải ' + r.name + ' từ GitHub…');
-    var x = await gh('GET', fpath(r), null, true); if (!x.ok) throw await ghErr(x);
+    var x = ghCfg() ? await gh('GET', fpath(r), null, true) : await rawGet(fpath(r)); if (!x.ok) throw (ghCfg() ? await ghErr(x) : new Error('Không tải được file từ Kho Job chung (' + x.status + ')'));
     r.data = new Blob([await x.arrayBuffer()], { type: 'application/json' }); r.remote = false; r.size = r.data.size;
     await put('files', r); return r;
   }
@@ -1873,13 +1882,14 @@ footer{background:#20252e}
   }
   async function delJobLocal(id) { var f = await filesOf(id); for (var i = 0; i < f.length; i++) await del('files', f[i].id); await del('jobs', id); }
   function pull(force) {
-    if (!ghCfg()) return Promise.resolve(false);
+    if (!rdCfg()) return Promise.resolve(false);
     if (pulling) return pulling;
     if (!force && Date.now() - lastPull < 20000) return Promise.resolve(false);
     pulling = (async function () {
       try {
         setSync('⏳ Đang đồng bộ với GitHub…');
-        var ix = (await getIndex()).idx, changed = false, id;
+        var gi = await getIndex(), ix = gi.idx, changed = false, id;
+        if (gi.none && !ghCfg()) { lastPull = Date.now(); setSync('chưa có dữ liệu chung'); return false; }
         for (id in ix.deleted) {
           var t = ix.deleted[id], lj = await get('jobs', id), lf = await get('files', id);
           if (lj && (lj.updated || 0) <= t) { await delJobLocal(id); changed = true; }
@@ -1894,6 +1904,7 @@ footer{background:#20252e}
           if (!lf2 || (!lf2.dirty && (cf.saved || 0) > (lf2.saved || 0))) { await put('files', { id: cf.id, job: cf.job, tool: cf.tool, name: cf.name, size: cf.size, saved: cf.saved, sha: cf.sha, by: cf.by, remote: true, data: null }); changed = true; }
         }
         // đẩy những gì chỉ có trên máy này (Job tạo trước khi nối GitHub, file chưa đẩy được)
+        if (!ghCfg()) { lastPull = Date.now(); setSync('✔ Cập nhật lúc ' + dt(lastPull).slice(11)); return changed; }
         var ljs = await all('jobs'), lfs = await all('files'), addJ = [], addF = [];
         ljs.forEach(function (j) { if (!ix.jobs[j.id] && !ix.deleted[j.id]) addJ.push(j); });
         for (var k = 0; k < lfs.length; k++) {
@@ -1913,33 +1924,33 @@ footer{background:#20252e}
     return pulling;
   }
   function syncBar() {
-    var c = ghCfg();
-    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job dùng chung qua GitHub">☁ <b>' + esc(c.repo) + '</b></span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Đồng bộ ngay">⟳</button>'
-      : '<span>☁ Chưa nối GitHub: Job chỉ có trên máy này</span>') + '<button class="ib" data-a="ghset" title="Cài đặt GitHub">⚙</button></div>';
+    var c = rdCfg(), w = ghCfg();
+    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job chung trên GitHub' + (w ? '' : ' – máy này chỉ xem, muốn lưu lên chung thì bấm ⚙ nhập token') + '">☁ <b>' + esc(c.repo.split('/')[1] || c.repo) + '</b>' + (w ? '' : ' <i>(chỉ xem)</i>') + '</span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Cập nhật ngay">⟳</button>'
+      : '<span>☁ Đã tắt Kho Job chung trên máy này</span>') + '<button class="ib" data-a="ghset" title="Cài đặt GitHub">⚙</button></div>';
   }
   function settings() {
-    var c = ghCfg() || JSON.parse(localStorage.getItem(GHK) || 'null') || {};
+    var c = JSON.parse(localStorage.getItem(GHK) || 'null') || {}; if (!c.repo) c.repo = DEF_REPO;
     var w = document.createElement('div'); w.id = 'fjxSetBg';
     w.innerHTML = '<div id="fjx" class="set"><div class="hd"><b>☁ Lưu Kho Job lên GitHub (dùng chung nhiều máy)</b><button data-x>✕</button></div><div class="bd">' +
-      '<div class="note">Mỗi máy nhập 1 lần, lưu trong trình duyệt của máy đó. Mọi người dùng <b>cùng repo</b> sẽ thấy cùng Kho Job. Nên dùng repo <b>Private</b>.</div>' +
+      '<div class="note">Không cần token vẫn <b>xem và mở</b> được Kho Job chung (repo Public). Chỉ máy nào cần <b>lưu lên</b> Kho Job chung mới nhập token. Token chỉ lưu trong trình duyệt của máy đó.</div>' +
       '<div class="frm"><label>Repo GitHub (chủ/tên)</label><input id="ghRepo" placeholder="vd: ducgra98-web/weld-map-jobs" value="' + esc(c.repo || '') + '">' +
-      '<label>Mã truy cập (token)</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
+      '<label>Mã truy cập (token) – để trống nếu chỉ xem</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
       '<label>Tên của bạn (hiện ở file đã lưu)</label><input id="ghUser" placeholder="vd: Giàu" value="' + esc(c.user || '') + '"></div>' +
       '<div class="mu" style="margin-top:8px">Tạo token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained token</a>, chọn <b>Only select repositories</b> = repo trên, quyền <b>Contents: Read and write</b>. Token chỉ lưu trên máy này, không gửi đi đâu ngoài GitHub.</div>' +
       '<div class="wait" id="ghMsg" style="display:none"></div></div>' +
-      '<div class="ft"><button class="p" data-ok>Kiểm tra &amp; Lưu</button>' + (ghCfg() ? '<button class="r" data-off>Ngắt GitHub trên máy này</button>' : '') + '<button data-x>Đóng</button></div></div>';
+      '<div class="ft"><button class="p" data-ok>Kiểm tra &amp; Lưu</button>' + (ghCfg() ? '<button class="r" data-off>Xóa token trên máy này</button>' : '') + '<button data-x>Đóng</button></div></div>';
     document.body.appendChild(w);
     var close = function () { w.remove(); };
     w.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = close; });
     w.addEventListener('mousedown', function (e) { if (e.target === w) close(); });
     var msg = function (m, ok) { var e = w.querySelector('#ghMsg'); e.style.display = 'flex'; e.innerHTML = m; e.style.background = ok ? '#1d3326' : ''; e.style.borderColor = ok ? '#2f5a3e' : ''; e.style.color = ok ? '#cfe9d6' : ''; };
-    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Ngắt GitHub trên máy này? Job đã tải về vẫn còn trên máy, file chưa tải về sẽ không mở được.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
+    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Xóa token trên máy này? Máy này vẫn xem được Kho Job chung nhưng không lưu lên được nữa.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
     w.querySelector('[data-ok]').onclick = async function () {
       var repo = w.querySelector('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
       var cfg = { repo: repo, token: w.querySelector('#ghTok').value.trim(), user: w.querySelector('#ghUser').value.trim(), api: c.api };
       if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) return msg('Repo phải dạng <b>chủ/tên</b>, vd ducgra98-web/weld-map-jobs');
-      if (!cfg.token) return msg('Chưa nhập mã truy cập (token)');
       msg('⏳ Đang kiểm tra…');
+      if (!cfg.token) { localStorage.setItem(GHK, JSON.stringify(cfg)); lastPull = 0; await pull(true); msg(syncBad ? '✖ ' + esc(syncMsg) : '✔ Chế độ chỉ xem Kho Job chung <b>' + esc(repo) + '</b>', !syncBad); refresh(); if (!syncBad) setTimeout(close, 1200); return; }
       try {
         var r = await gh('GET', null, null, false, cfg); if (!r.ok) throw await ghErr(r);
         var info = await r.json();
@@ -2058,7 +2069,7 @@ footer{background:#20252e}
     var cur = js.filter(function (j) { return j.id === cj; })[0];
     if (btn) btn.textContent = cap ? '⏳ Đang lưu vào Job… (bấm để hủy)' : '📁 Job: ' + (cur ? cur.name : 'chưa chọn');
     if (T) await renderTool(js, cur); else await renderHub(js);
-    if (ghCfg() && !pulling && Date.now() - lastPull > 20000) pull().then(function (ch) { if (ch) refresh(); });
+    if (rdCfg() && !pulling && Date.now() - lastPull > 20000) pull().then(function (ch) { if (ch) refresh(); });
   }
   function jobBar(js, cur) {
     return '<div class="row"><select id="fjxSel">' + (js.length ? js.map(function (j) { return '<option value="' + j.id + '"' + (cur && j.id === cur.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') : '<option value="">(chưa có Job nào)</option>') + '</select>' +
@@ -2110,7 +2121,7 @@ footer{background:#20252e}
       }).join('') : '<div class="mu jh-e">Job trống</div>';
       h += '</div>';
     }
-    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job dùng chung qua GitHub: ai nối cùng repo sẽ thấy cùng Job. File tải về máy khi mở lần đầu.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>. Bấm ⚙ để nối GitHub dùng chung, hoặc <b>⬇ Sao lưu</b> định kỳ.') + ' Kéo thả file .json vào trang để mở đúng công cụ.</div>';
+    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này lưu lên được, mọi người mở link đều xem được.' : rdCfg() ? 'Đang <b>xem</b> Kho Job chung (ai có link đều xem được). Job tạo trên máy này chỉ lưu ở máy này; muốn lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json vào trang để mở đúng công cụ.</div>';
     var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
     wire(el, null);
   }
