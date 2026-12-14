@@ -2808,21 +2808,21 @@ footer{background:#20252e}
 .steps div{background:#1b2a3c;border:1px solid #314e72}
 [style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"]{background:#20252e!important}
 [style*="background:#fff8"],[style*="background: #fff8"],[style*="background-color:#fff8"]{background:#20252e!important}
-[style*="background:#f1f4f8"],[style*="background: #f1f4f8"],[style*="background-color:#f1f4f8"]{background:#1b293c!important}
 [style*="background:#fff6dc"],[style*="background: #fff6dc"],[style*="background-color:#fff6dc"]{background:#3c331b!important}
-[style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
-[style*="background:#fafbfc"],[style*="background: #fafbfc"],[style*="background-color:#fafbfc"]{background:#20252e!important}
-[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
+[style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
+[style*="background:#d9dee5"],[style*="background: #d9dee5"],[style*="background-color:#d9dee5"]{background:#262c37!important}
 [style*="background:#e3edfb"],[style*="background: #e3edfb"],[style*="background-color:#e3edfb"]{background:#1b293c!important}
-[style*="background:#eef0f4"],[style*="background: #eef0f4"],[style*="background-color:#eef0f4"]{background:#262c37!important}
 [style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
 [style*="background:#fde7e5"],[style*="background: #fde7e5"],[style*="background-color:#fde7e5"]{background:#3c1e1b!important}
-[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
-[style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
 [style*="background:#f2f7ff"],[style*="background: #f2f7ff"],[style*="background-color:#f2f7ff"]{background:#1b283c!important}
-[style*="background:#d9dee5"],[style*="background: #d9dee5"],[style*="background-color:#d9dee5"]{background:#262c37!important}
 [style*="background:#fff3d6"],[style*="background: #fff3d6"],[style*="background-color:#fff3d6"]{background:#3c321b!important}
-[style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
+[style*="background:#fafbfc"],[style*="background: #fafbfc"],[style*="background-color:#fafbfc"]{background:#20252e!important}
+[style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
+[style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
+[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
+[style*="background:#eef0f4"],[style*="background: #eef0f4"],[style*="background-color:#eef0f4"]{background:#262c37!important}
+[style*="background:#f1f4f8"],[style*="background: #f1f4f8"],[style*="background-color:#f1f4f8"]{background:#1b293c!important}
+[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
 [style*="background:#f4f8fd"],[style*="background: #f4f8fd"],[style*="background-color:#f4f8fd"]{background:#1b2a3c!important}
 [style*="background:white"],[style*="background: white"]{background:#20252e!important}
 </style>
@@ -2876,8 +2876,8 @@ footer{background:#20252e}
   function filesOf(job) { return tx('files', 'readonly', function (s) { return s.index('job').getAll(job); }); }
   function touchJob(id) { return get('jobs', id).then(function (j) { if (j) { j.updated = Date.now(); return put('jobs', j); } }); }
   async function jobs() { var a = await all('jobs'); a.sort(function (x, y) { return x.name.localeCompare(y.name, 'vi', { numeric: true }); }); return a; }
-  async function newJob(name) { var j = { id: uid(), name: name, created: Date.now(), updated: Date.now() }; await put('jobs', j); return j; }
-  async function delJob(id) { var f = await filesOf(id); for (var i = 0; i < f.length; i++) await del('files', f[i].id); await del('jobs', id); }
+  async function newJob(name) { var j = { id: uid(), name: name, created: Date.now(), updated: Date.now() }; await put('jobs', j); cloudJob(j); return j; }
+  async function delJob(id) { var j = await get('jobs', id), f = await filesOf(id); for (var i = 0; i < f.length; i++) await del('files', f[i].id); await del('jobs', id); if (j) cloudDelJob(j, f).then(function () { refresh(); }); }
   function curJob() { return localStorage.getItem(CUR) || ''; }
   function setCur(id) { localStorage.setItem(CUR, id || ''); }
 
@@ -2920,6 +2920,7 @@ footer{background:#20252e}
     toast('Đã lưu vào Job "' + (j ? j.name : '?') + '": ' + rec.name);
     if (cap && cap.rec === rec) disarmSave(true);
     refresh();
+    cloudSave(rec).then(refresh);
   }
   async function recFor(job, name) {
     var ex = (await filesOf(job)).filter(function (f) { return f.tool === T.id && f.name === name; })[0];
@@ -2970,6 +2971,7 @@ footer{background:#20252e}
   }
   async function openRec(id) {
     var r = await get('files', id); if (!r) return toast('Không tìm thấy file trong Job', true);
+    try { await ensureData(r); } catch (e) { return toast('Không tải được: ' + e.message, true); }
     var f = new File([r.data], r.name, { type: 'application/json', lastModified: r.saved });
     setCur(r.job); hide();
     armOpen(r, f);
@@ -2986,10 +2988,184 @@ footer{background:#20252e}
     try { await T.save(); } catch (e) { disarmSave(); toast('Công cụ không lưu được: ' + e.message, true); }
   }
 
+  /* ---------- đồng bộ GitHub (kho Job dùng chung nhiều máy) ---------- */
+  var GHK = 'fabtools-gh', IDX = 'index.json', pulling = null, lastPull = 0, syncMsg = '', syncBad = false;
+  function ghCfg() { try { var c = JSON.parse(localStorage.getItem(GHK) || 'null'); return c && c.repo && c.token ? c : null; } catch (e) { return null; } }
+  function who() { var c = ghCfg(); return (c && c.user) || ''; }
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function gh(method, path, body, raw, cfg) {
+    var c = cfg || ghCfg();
+    var url = (c.api || 'https://api.github.com') + '/repos/' + c.repo + (path == null ? '' : '/contents/' + path.split('/').map(encodeURIComponent).join('/'));
+    return fetch(url, { method: method, cache: 'no-store', headers: { Authorization: 'Bearer ' + c.token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, body: body ? JSON.stringify(body) : undefined });
+  }
+  async function ghErr(r) {
+    var m = ''; try { m = (await r.json()).message; } catch (e) {}
+    return new Error('GitHub ' + r.status + (r.status === 401 ? ' – mã truy cập sai hoặc hết hạn' : r.status === 404 ? ' – không thấy repo, hoặc mã không có quyền với repo này' : r.status === 403 ? ' – mã không có quyền ghi (cần Contents: Read and write)' : m ? ' – ' + m : ''));
+  }
+  function blobB64(b) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(String(fr.result).split(',')[1] || ''); }; fr.onerror = function () { rej(fr.error); }; fr.readAsDataURL(b); }); }
+  function b64Text(s) { var bin = atob(String(s).replace(/\s/g, '')), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); }
+  function fpath(rec) { return 'jobs/' + rec.job + '/' + rec.tool + '/' + rec.id + '.json'; }
+  function jmeta(j) { return { id: j.id, name: j.name, created: j.created, updated: j.updated, by: j.by || who() }; }
+  function fmeta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, size: r.size, saved: r.saved, sha: r.sha, path: fpath(r), by: r.by || who() }; }
+  function setSync(m, bad) { syncMsg = m; syncBad = !!bad; document.querySelectorAll('.fjx-sync').forEach(function (e) { e.textContent = m; e.classList.toggle('bad', !!bad); }); }
+  async function getIndex() {
+    var r = await gh('GET', IDX);
+    if (r.status === 404) return { idx: { format: 'FABTOOLS-JOBS-CLOUD', version: 1, jobs: {}, files: {}, deleted: {} }, sha: null };
+    if (!r.ok) throw await ghErr(r);
+    var j = await r.json(), txt = j.content ? b64Text(j.content) : await (await gh('GET', IDX, null, true)).text();
+    var o = JSON.parse(txt); o.jobs = o.jobs || {}; o.files = o.files || {}; o.deleted = o.deleted || {};
+    return { idx: o, sha: j.sha };
+  }
+  async function mutIndex(fn, msg) {
+    for (var k = 0; k < 6; k++) {
+      var g = await getIndex(); fn(g.idx);
+      var body = { message: msg || 'Kho Job: cập nhật danh mục', content: await blobB64(new Blob([JSON.stringify(g.idx)])) }; if (g.sha) body.sha = g.sha;
+      var r = await gh('PUT', IDX, body);
+      if (r.ok) return g.idx;
+      if (r.status !== 409 && r.status !== 422) throw await ghErr(r);
+      await sleep(300 + Math.random() * 900);
+    }
+    throw new Error('Danh mục Job đang được người khác sửa cùng lúc, bấm ⟳ để thử lại');
+  }
+  async function shaOf(path) {
+    var r = await gh('GET', path.replace(/\/[^/]+$/, '')); if (!r.ok) return null;
+    var a = await r.json(); var f = Array.isArray(a) && a.filter(function (x) { return x.path === path; })[0]; return f ? f.sha : null;
+  }
+  async function upFile(rec) {
+    var path = fpath(rec), content = await blobB64(rec.data), sha = rec.sha || null;
+    for (var k = 0; k < 3; k++) {
+      var body = { message: 'Lưu ' + rec.name + (who() ? ' (' + who() + ')' : ''), content: content }; if (sha) body.sha = sha;
+      var r = await gh('PUT', path, body);
+      if (r.ok) { var j = await r.json(); return j.content && j.content.sha; }
+      if (r.status === 409 || r.status === 422) { sha = await shaOf(path); continue; }
+      throw await ghErr(r);
+    }
+    throw new Error('Không ghi được ' + rec.name);
+  }
+  async function rmFile(rec) {
+    var path = fpath(rec), sha = rec.sha || await shaOf(path);
+    for (var k = 0; k < 3 && sha; k++) {
+      var r = await gh('DELETE', path, { message: 'Xóa ' + rec.name, sha: sha });
+      if (r.ok || r.status === 404) return;
+      if (r.status === 409 || r.status === 422) { sha = await shaOf(path); continue; }
+      throw await ghErr(r);
+    }
+  }
+  async function ensureData(r) {
+    if (r.data && !r.remote) return r;
+    if (!ghCfg()) throw new Error('File này nằm trên GitHub, cần cài đặt GitHub trên máy này để tải về');
+    toast('Đang tải ' + r.name + ' từ GitHub…');
+    var x = await gh('GET', fpath(r), null, true); if (!x.ok) throw await ghErr(x);
+    r.data = new Blob([await x.arrayBuffer()], { type: 'application/json' }); r.remote = false; r.size = r.data.size;
+    await put('files', r); return r;
+  }
+  async function cloudSave(rec) {
+    if (!ghCfg()) return;
+    rec.dirty = true; rec.by = who(); await put('files', rec);
+    setSync('⏳ Đang đẩy ' + rec.name + ' lên GitHub…');
+    try {
+      var job = await get('jobs', rec.job);
+      rec.sha = await upFile(rec); rec.dirty = false; await put('files', rec);
+      await mutIndex(function (ix) { if (job) ix.jobs[job.id] = jmeta(job); ix.files[rec.id] = fmeta(rec); delete ix.deleted[rec.id]; delete ix.deleted[rec.job]; }, 'Lưu ' + rec.name);
+      setSync('✔ Đã đồng bộ ' + dt(Date.now()).slice(11)); toast('☁ Đã lưu lên GitHub: ' + rec.name);
+    } catch (e) { setSync('⚠ ' + e.message, true); toast('Chưa đẩy lên GitHub được (' + e.message + '). File vẫn có trên máy này; bấm ⟳ để thử lại.', true); }
+  }
+  async function cloudJob(j) { if (!ghCfg()) return; try { await mutIndex(function (ix) { ix.jobs[j.id] = jmeta(j); delete ix.deleted[j.id]; }, 'Job ' + j.name); setSync('✔ Đã đồng bộ ' + dt(Date.now()).slice(11)); } catch (e) { setSync('⚠ ' + e.message, true); toast('Chưa cập nhật GitHub: ' + e.message, true); } }
+  async function cloudDelFile(rec) {
+    if (!ghCfg()) return;
+    try { await rmFile(rec); await mutIndex(function (ix) { delete ix.files[rec.id]; ix.deleted[rec.id] = Date.now(); }, 'Xóa ' + rec.name); setSync('✔ Đã đồng bộ ' + dt(Date.now()).slice(11)); }
+    catch (e) { setSync('⚠ ' + e.message, true); toast('Chưa xóa được trên GitHub: ' + e.message, true); }
+  }
+  async function cloudDelJob(j, files) {
+    if (!ghCfg()) return;
+    try { for (var i = 0; i < files.length; i++) await rmFile(files[i]); await mutIndex(function (ix) { delete ix.jobs[j.id]; files.forEach(function (f) { delete ix.files[f.id]; ix.deleted[f.id] = Date.now(); }); ix.deleted[j.id] = Date.now(); }, 'Xóa Job ' + j.name); setSync('✔ Đã đồng bộ ' + dt(Date.now()).slice(11)); }
+    catch (e) { setSync('⚠ ' + e.message, true); toast('Chưa xóa được trên GitHub: ' + e.message, true); }
+  }
+  async function delJobLocal(id) { var f = await filesOf(id); for (var i = 0; i < f.length; i++) await del('files', f[i].id); await del('jobs', id); }
+  function pull(force) {
+    if (!ghCfg()) return Promise.resolve(false);
+    if (pulling) return pulling;
+    if (!force && Date.now() - lastPull < 20000) return Promise.resolve(false);
+    pulling = (async function () {
+      try {
+        setSync('⏳ Đang đồng bộ với GitHub…');
+        var ix = (await getIndex()).idx, changed = false, id;
+        for (id in ix.deleted) {
+          var t = ix.deleted[id], lj = await get('jobs', id), lf = await get('files', id);
+          if (lj && (lj.updated || 0) <= t) { await delJobLocal(id); changed = true; }
+          if (lf && !lf.dirty && (lf.saved || 0) <= t) { await del('files', id); changed = true; }
+        }
+        for (id in ix.jobs) {
+          var cj = ix.jobs[id], l = await get('jobs', id);
+          if (!l || (cj.updated || 0) > (l.updated || 0)) { await put('jobs', cj); changed = true; }
+        }
+        for (id in ix.files) {
+          var cf = ix.files[id], lf2 = await get('files', id);
+          if (!lf2 || (!lf2.dirty && (cf.saved || 0) > (lf2.saved || 0))) { await put('files', { id: cf.id, job: cf.job, tool: cf.tool, name: cf.name, size: cf.size, saved: cf.saved, sha: cf.sha, by: cf.by, remote: true, data: null }); changed = true; }
+        }
+        // đẩy những gì chỉ có trên máy này (Job tạo trước khi nối GitHub, file chưa đẩy được)
+        var ljs = await all('jobs'), lfs = await all('files'), addJ = [], addF = [];
+        ljs.forEach(function (j) { if (!ix.jobs[j.id] && !ix.deleted[j.id]) addJ.push(j); });
+        for (var k = 0; k < lfs.length; k++) {
+          var f = lfs[k];
+          if (f.remote || !f.data) continue;
+          if (f.dirty || (!ix.files[f.id] && !ix.deleted[f.id])) { setSync('⏳ Đang đẩy ' + f.name + '…'); f.sha = await upFile(f); f.dirty = false; f.by = f.by || who(); await put('files', f); addF.push(f); }
+        }
+        if (addJ.length || addF.length) {
+          var jm = {}; (await all('jobs')).forEach(function (j) { jm[j.id] = j; });
+          await mutIndex(function (x) { addJ.forEach(function (j) { x.jobs[j.id] = jmeta(j); }); addF.forEach(function (f) { if (!x.jobs[f.job] && jm[f.job]) x.jobs[f.job] = jmeta(jm[f.job]); x.files[f.id] = fmeta(f); delete x.deleted[f.id]; }); }, 'Đồng bộ ' + (addJ.length + addF.length) + ' mục');
+        }
+        lastPull = Date.now(); setSync('✔ Đồng bộ lúc ' + dt(lastPull).slice(11));
+        return changed;
+      } catch (e) { lastPull = Date.now(); setSync('⚠ ' + e.message, true); return false; }
+      finally { pulling = null; }
+    })();
+    return pulling;
+  }
+  function syncBar() {
+    var c = ghCfg();
+    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job dùng chung qua GitHub">☁ <b>' + esc(c.repo) + '</b></span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Đồng bộ ngay">⟳</button>'
+      : '<span>☁ Chưa nối GitHub: Job chỉ có trên máy này</span>') + '<button class="ib" data-a="ghset" title="Cài đặt GitHub">⚙</button></div>';
+  }
+  function settings() {
+    var c = ghCfg() || JSON.parse(localStorage.getItem(GHK) || 'null') || {};
+    var w = document.createElement('div'); w.id = 'fjxSetBg';
+    w.innerHTML = '<div id="fjx" class="set"><div class="hd"><b>☁ Lưu Kho Job lên GitHub (dùng chung nhiều máy)</b><button data-x>✕</button></div><div class="bd">' +
+      '<div class="note">Mỗi máy nhập 1 lần, lưu trong trình duyệt của máy đó. Mọi người dùng <b>cùng repo</b> sẽ thấy cùng Kho Job. Nên dùng repo <b>Private</b>.</div>' +
+      '<div class="frm"><label>Repo GitHub (chủ/tên)</label><input id="ghRepo" placeholder="vd: ducgra98-web/weld-map-jobs" value="' + esc(c.repo || '') + '">' +
+      '<label>Mã truy cập (token)</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
+      '<label>Tên của bạn (hiện ở file đã lưu)</label><input id="ghUser" placeholder="vd: Giàu" value="' + esc(c.user || '') + '"></div>' +
+      '<div class="mu" style="margin-top:8px">Tạo token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained token</a>, chọn <b>Only select repositories</b> = repo trên, quyền <b>Contents: Read and write</b>. Token chỉ lưu trên máy này, không gửi đi đâu ngoài GitHub.</div>' +
+      '<div class="wait" id="ghMsg" style="display:none"></div></div>' +
+      '<div class="ft"><button class="p" data-ok>Kiểm tra &amp; Lưu</button>' + (ghCfg() ? '<button class="r" data-off>Ngắt GitHub trên máy này</button>' : '') + '<button data-x>Đóng</button></div></div>';
+    document.body.appendChild(w);
+    var close = function () { w.remove(); };
+    w.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = close; });
+    w.addEventListener('mousedown', function (e) { if (e.target === w) close(); });
+    var msg = function (m, ok) { var e = w.querySelector('#ghMsg'); e.style.display = 'flex'; e.innerHTML = m; e.style.background = ok ? '#1d3326' : ''; e.style.borderColor = ok ? '#2f5a3e' : ''; e.style.color = ok ? '#cfe9d6' : ''; };
+    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Ngắt GitHub trên máy này? Job đã tải về vẫn còn trên máy, file chưa tải về sẽ không mở được.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
+    w.querySelector('[data-ok]').onclick = async function () {
+      var repo = w.querySelector('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+      var cfg = { repo: repo, token: w.querySelector('#ghTok').value.trim(), user: w.querySelector('#ghUser').value.trim(), api: c.api };
+      if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) return msg('Repo phải dạng <b>chủ/tên</b>, vd ducgra98-web/weld-map-jobs');
+      if (!cfg.token) return msg('Chưa nhập mã truy cập (token)');
+      msg('⏳ Đang kiểm tra…');
+      try {
+        var r = await gh('GET', null, null, false, cfg); if (!r.ok) throw await ghErr(r);
+        var info = await r.json();
+        if (info.permissions && info.permissions.push === false) throw new Error('Token chỉ có quyền đọc. Cần Contents: Read and write.');
+        localStorage.setItem(GHK, JSON.stringify(cfg));
+        msg('✔ Nối được <b>' + esc(repo) + '</b>' + (info.private === false ? ' (lưu ý: repo đang Public, ai cũng xem được dữ liệu)' : '') + '. Đang đồng bộ…', true);
+        await pull(true); refresh();
+        setTimeout(close, 1200);
+      } catch (e) { msg('✖ ' + esc(e.message)); }
+    };
+  }
+
   /* ---------- sao lưu / nhập ---------- */
   async function backup(jobId) {
     var js = jobId ? [await get('jobs', jobId)] : await jobs(), fs = [];
-    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) fs.push({ id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, size: f[k].size, saved: f[k].saved, text: await f[k].data.text() }); }
+    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) { await ensureData(f[k]); fs.push({ id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, size: f[k].size, saved: f[k].saved, text: await f[k].data.text() }); } }
     var o = { format: 'FABTOOLS-JOBS', version: 1, exported: new Date().toISOString(), jobs: js, files: fs };
     var d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     dl(new Blob([JSON.stringify(o)], { type: 'application/json' }), (jobId ? 'JOB_' + js[0].name.replace(/[\\/:*?"<>|]+/g, '_') : 'TAT_CA_JOB') + '_saoluu_' + stamp + '.json');
@@ -3004,6 +3180,7 @@ footer{background:#20252e}
       if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, size: f.size, saved: f.saved, data: new Blob([f.text], { type: 'application/json' }) }); nf++; }
     }
     toast('Đã nhập: ' + nj + ' Job mới, ' + nf + ' file mới / mới hơn'); refresh();
+    if (ghCfg()) { lastPull = 0; pull(true).then(refresh); }
   }
 
   /* ---------- nhận biết file thuộc công cụ nào ---------- */
@@ -3028,6 +3205,7 @@ footer{background:#20252e}
     var rec = ex || { id: uid(), job: job, tool: tool, name: file.name };
     rec.data = new Blob([text], { type: 'application/json' }); rec.size = rec.data.size; rec.saved = Date.now();
     await put('files', rec); await touchJob(job);
+    if (ghCfg()) { toast('Đang lưu lên GitHub…'); await cloudSave(rec); }
     toast('Mở bằng ' + TOOLS[tool] + '…');
     location.href = fileUrl(rec);
   }
@@ -3049,6 +3227,9 @@ footer{background:#20252e}
     '#fjx .wait{background:#3a2f17;border:1px solid #6b5420;color:#f1dcaa;border-radius:6px;padding:7px 10px;margin-top:8px;display:flex;gap:8px;align-items:center}' +
     '#fjx .tg{display:inline-block;font-size:11px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:4px;padding:0 6px;margin-right:6px}' +
     '#fjx a{color:#7fb0ff}' +
+    '.fjx-cl{display:flex;align-items:center;gap:6px;font-size:12px;color:#b5c6de;background:#1d2735;border:1px solid #2e4260;border-radius:6px;padding:4px 8px;margin-bottom:6px;flex-wrap:wrap}.fjx-cl b{color:#d6dce5}.fjx-sync{flex:1;color:#8d98aa;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fjx-sync.bad{color:#ff7b72;white-space:normal}' +
+    '.fjx-cl button.ib{background:none;border:none;color:#9fb0c6;cursor:pointer;font-size:14px;padding:0 4px}.fjx-cl button.ib:hover{color:#fff}' +
+    '#fjxSetBg{position:fixed;inset:0;z-index:2147483003;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center}#fjx.set{width:min(560px,94vw)}#fjx .frm{display:grid;grid-template-columns:1fr;gap:4px;margin-top:10px}#fjx .frm label{font-size:12px;color:#a9b4c6;margin-top:6px}#fjx .frm input{width:100%}' +
     '#jobsHub button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer}#jobsHub button:hover{border-color:#5b8fd6}#jobsHub button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#jobsHub button.g{background:#11806f;border-color:#11806f;color:#fff}' +
     '#jobsHub .mu{color:#8d98aa;font-size:12px}#jobsHub .jh-top{padding:10px 12px;border-bottom:1px solid #353d4a;display:flex;flex-direction:column;gap:8px}#jobsHub .jh-t{font-weight:700;font-size:13px;letter-spacing:.4px}' +
     '#jobsHub .jh-b{display:flex;gap:5px;flex-wrap:wrap}#jobsHub input{background:#181d25;color:#d6dce5;border:1px solid #3c4553;border-radius:5px;padding:5px 8px;font:inherit;font-size:12.5px;width:100%}' +
@@ -3087,6 +3268,7 @@ footer{background:#20252e}
     var cur = js.filter(function (j) { return j.id === cj; })[0];
     if (btn) btn.textContent = cap ? '⏳ Đang lưu vào Job… (bấm để hủy)' : '📁 Job: ' + (cur ? cur.name : 'chưa chọn');
     if (T) await renderTool(js, cur); else await renderHub(js);
+    if (ghCfg() && !pulling && Date.now() - lastPull > 20000) pull().then(function (ch) { if (ch) refresh(); });
   }
   function jobBar(js, cur) {
     return '<div class="row"><select id="fjxSel">' + (js.length ? js.map(function (j) { return '<option value="' + j.id + '"' + (cur && j.id === cur.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') : '<option value="">(chưa có Job nào)</option>') + '</select>' +
@@ -3098,13 +3280,13 @@ footer{background:#20252e}
     if (cur) (await filesOf(cur.id)).forEach(function (f) { if (f.tool === T.id) mine.push(f); else others.push(f); });
     others.sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
     mine.sort(function (a, b) { return b.saved - a.saved; });
-    box.innerHTML = '<div class="hd"><b>📁 Job – ' + esc(T.name) + '</b><button data-a="x">✕</button></div><div class="bd">' + NOTE + jobBar(js, cur) +
+    box.innerHTML = '<div class="hd"><b>📁 Job – ' + esc(T.name) + '</b><button data-a="x">✕</button></div><div class="bd">' + syncBar() + (ghCfg() ? '' : NOTE) + jobBar(js, cur) +
       (cur ? '<h4>Lưu dự án đang làm vào Job "' + esc(cur.name) + '"</h4><div class="row"><input id="fjxName" placeholder="Tên file (để trống = tên công cụ tự đặt)"><button class="p" data-a="save">💾 Lưu vào Job</button></div>' +
         (T.hint ? '<div class="mu">' + T.hint + '</div>' : '') +
         (cap ? '<div class="wait">⏳ Đang chờ công cụ lưu. Nếu công cụ hiện hộp thoại thì trả lời hộp thoại đó.<button class="sm" data-a="cancel">Hủy</button></div>' : '') +
         '<h4>Dự án ' + esc(T.name) + ' trong Job (' + mine.length + ')</h4>' +
         (mine.length ? '<table><tr><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + mine.map(function (f) {
-          return '<tr><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
+          return '<tr><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + (f.by ? ' · ' + esc(f.by) : '') + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
         }).join('') + '</table>' : '<div class="mu">Chưa có file nào của công cụ này trong Job.</div>') +
         (others.length ? '<h4>File của công cụ khác trong Job (' + others.length + ')</h4><table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th></th></tr>' + others.map(function (f) {
           return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
@@ -3118,7 +3300,7 @@ footer{background:#20252e}
   async function renderHub(js) {
     var el = inline; if (!el) return;
     var cj = curJob(), q = (el.querySelector('#fjxQ') || {}).value || '';
-    var h = '<div class="jh-top"><div class="jh-t">📁 KHO JOB <span class="mu">(' + js.length + ')</span></div>' +
+    var h = '<div class="jh-top"><div class="jh-t">📁 KHO JOB <span class="mu">(' + js.length + ')</span></div>' + syncBar() +
       '<div class="jh-b"><button class="g" data-a="new" title="Tạo Job mới">+ Job</button><button class="p" data-a="loc" title="Mở file dự án .json từ máy (tự nhận ra công cụ)">📂 Mở file</button>' +
       '<button data-a="bkall" title="Tải 1 file sao lưu tất cả Job">⬇ Sao lưu</button><button data-a="imp" title="Nhập file sao lưu Job">⬆ Nhập</button></div>' +
       '<input id="fjxQ" placeholder="Tìm Job / file…" value="' + esc(q) + '"></div><div class="jh-list">';
@@ -3134,11 +3316,11 @@ footer{background:#20252e}
         '<span class="ic"><button class="ib" data-a="ren" data-j="' + j.id + '" title="Đổi tên">✎</button><button class="ib" data-a="bk1" data-j="' + j.id + '" title="Sao lưu Job này">⬇</button><button class="ib r" data-a="deljob" data-j="' + j.id + '" title="Xóa Job">✕</button></span></div>';
       if (open) h += ff.length ? ff.map(function (x) {
         return '<div class="jh-f"><span class="tg">' + esc(TSHORT[x.tool] || x.tool) + '</span><a href="' + fileUrl(x) + '" title="' + esc(x.name) + ' – mở trong ' + esc(TOOLS[x.tool] || x.tool) + '">' + esc(x.name.replace(/\.json$/i, '')) + '</a>' +
-          '<span class="mu sm2">' + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic"><button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
+          '<span class="mu sm2" title="' + (x.by ? 'Lưu bởi ' + esc(x.by) + ' · ' : '') + dt(x.saved) + (x.remote ? ' · chưa tải về máy này' : '') + '">' + (x.remote ? '☁ ' : '') + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic"><button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
       }).join('') : '<div class="mu jh-e">Job trống</div>';
       h += '</div>';
     }
-    el.innerHTML = h + '</div><div class="jh-note">Job chỉ lưu trong <b>trình duyệt này trên máy này</b>. Bấm <b>⬇ Sao lưu</b> định kỳ. Kéo thả file .json vào trang để mở đúng công cụ.</div>';
+    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job dùng chung qua GitHub: ai nối cùng repo sẽ thấy cùng Job. File tải về máy khi mở lần đầu.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>. Bấm ⚙ để nối GitHub dùng chung, hoặc <b>⬇ Sao lưu</b> định kỳ.') + ' Kéo thả file .json vào trang để mở đúng công cụ.</div>';
     var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
     wire(el, null);
   }
@@ -3150,14 +3332,16 @@ footer{background:#20252e}
         try {
           if (a === 'x') hide();
           else if (a === 'new') { var n = prompt('Tên Job mới (vd số job / dự án):', ''); if (n && n.trim()) { var j = await newJob(n.trim()); setCur(j.id); refresh(); } }
-          else if (a === 'ren') { var jj = await get('jobs', jid); var nn = jj && prompt('Đổi tên Job:', jj.name); if (nn && nn.trim()) { jj.name = nn.trim(); await put('jobs', jj); refresh(); } }
+          else if (a === 'ren') { var jj = await get('jobs', jid); var nn = jj && prompt('Đổi tên Job:', jj.name); if (nn && nn.trim()) { jj.name = nn.trim(); jj.updated = Date.now(); await put('jobs', jj); refresh(); cloudJob(jj); } }
           else if (a === 'deljob') { var jd = await get('jobs', jid); var c = (await filesOf(jid)).length; if (jd && confirm('Xóa Job "' + jd.name + '" và ' + c + ' file trong đó? Không hoàn tác được (nên Sao lưu trước).')) { await delJob(jid); refresh(); } }
           else if (a === 'tog') { if (e.target.closest('.ib')) return; openJobs[jid] = !(b.querySelector('.car').textContent === '▾'); localStorage.setItem('fabtools-openjobs', JSON.stringify(openJobs)); setCur(jid); refresh(); }
           else if (a === 'save') await saveNow();
           else if (a === 'cancel') disarmSave();
           else if (a === 'open') await openRec(id);
-          else if (a === 'dl') { var r = await get('files', id); if (r) dl(r.data, r.name); }
-          else if (a === 'delf') { var rf = await get('files', id); if (rf && confirm('Xóa file "' + rf.name + '" khỏi Job?')) { await del('files', id); refresh(); } }
+          else if (a === 'dl') { var r = await get('files', id); if (r) { await ensureData(r); dl(r.data, r.name); } }
+          else if (a === 'sync') { lastPull = 0; await pull(true); refresh(); }
+          else if (a === 'ghset') settings();
+          else if (a === 'delf') { var rf = await get('files', id); if (rf && confirm('Xóa file "' + rf.name + '" khỏi Job?' + (ghCfg() ? ' (xóa cả trên GitHub, mọi người sẽ không thấy nữa)' : ''))) { await del('files', id); refresh(); cloudDelFile(rf).then(refresh); } }
           else if (a === 'bk1') await backup(jid);
           else if (a === 'bkall') await backup(null);
           else if (a === 'imp') { $('fjxIn').__mode = 'restore'; origInClick.call($('fjxIn')); }
