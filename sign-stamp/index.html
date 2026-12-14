@@ -1009,17 +1009,37 @@ document.addEventListener('drop', async e => {
 window.addEventListener('resize', () => { /* giữ zoom */ });
 window.addEventListener('beforeunload', e => { if (S.dirty && S.objs.length) { e.preventDefault(); e.returnValue = ''; } });
 
+/* Chữ ký mặc định nhúng sẵn trong bản tải về riêng (window.__DEFAULT_SIGS).
+   Chỉ nạp vào thư viện 1 lần cho mỗi chữ ký; nếu bạn xóa thì không tự thêm lại.
+   Gán cho ô có cùng chữ (N.T.P.D…) khi ô đó chưa chọn chữ ký. */
+async function seedDefaults() {
+  const D = window.__DEFAULT_SIGS || []; if (!D.length) return;
+  const done = lsGet('signstamp-defs-seeded', {});
+  for (const d of D) {
+    if (!done[d.id]) {
+      const a = { id: d.id, kind: 'sig', name: d.name, src: d.src, w: d.w, h: d.h, added: 1 + D.indexOf(d) };
+      try { await LIB.put(a); } catch (e) { }
+      S.assets[a.id] = a; done[d.id] = 1;
+      const sl = SL.find(x => norm(x.label) === norm(d.slot));
+      if (sl && !sl.asset) sl.asset = a.id; else if (!sl) SL.push({ id: 's' + uid(), label: d.slot, asset: a.id });
+      if (d.stamp) { const o = lsGet(LS.opt, {}); if (!o.stSig) { o.stSig = a.id; lsSet(LS.opt, o); } }
+    } else if (!S.assets[d.id]) continue;
+  }
+  lsSet('signstamp-defs-seeded', done); saveSlots();
+}
 /* khởi động */
 (async function init() {
   const opt = lsGet(LS.opt, { optWhite: true, optTrim: true }); $('optWhite').checked = opt.optWhite !== false; $('optTrim').checked = opt.optTrim !== false;
   fillStampForm(STD); fillFit(); renderTpl(); updPageUI();
   try { (await LIB.all()).forEach(a => S.assets[a.id] = a); } catch (e) { console.warn('Không mở được thư viện', e); }
+  await seedDefaults();
   renderLib(); renderSlots(); renderObjList(); renderProps();
   if (!window.pdfjsLib || !window.PDFLib) stat('⚠ Thiếu thư viện PDF – không mở/xuất được PDF.');
   window.__SIGNSTAMP_READY = true;
 })();
 window.SignStamp = { S, saveProject, openProjectFile, openPdfBytes, autoSign, buildPdf, exportPdf, insertStamp, addImages, tplSave, tplApply, quickSign, detectCells, pageItems };
 </script>
+
 <script>window.__JOB_TOOL={id:'sign-stamp',name:'Ký duyệt PDF',save:function(){return window.SignStamp.saveProject()},open:function(f){return window.SignStamp.openProjectFile(f)},ready:function(){return !!window.__SIGNSTAMP_READY}};</script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
