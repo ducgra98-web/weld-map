@@ -42,6 +42,15 @@ aside{background:var(--panel);display:flex;flex-direction:column;overflow:auto}
 main{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .vt{display:flex;align-items:center;gap:6px;padding:5px 10px;background:#1d222a;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .vt input.pg{width:52px;text-align:center}.vt .zv{width:54px;text-align:center;font-size:12px;color:var(--muted)}
+.vbody{flex:1;display:flex;overflow:hidden}
+#thumbs{flex:0 0 196px;display:flex;flex-direction:column;background:#22262d;border-right:1px solid var(--line)}#thumbs.w2{flex-basis:340px}#thumbs.off{display:none}
+#thumbs .tb{display:flex;align-items:center;gap:4px;padding:5px 8px;border-bottom:1px solid var(--line);background:#1d2128;font-size:12.5px}#thumbs .tb b{flex:1;font-weight:600;color:#cfd6e0}
+#tlist{flex:1;overflow-y:scroll;padding:8px 8px 20px;display:grid;grid-template-columns:1fr;gap:12px 10px;align-content:start;scrollbar-width:auto;scrollbar-color:#5a6372 #1a1d22}#thumbs.w2 #tlist{grid-template-columns:1fr 1fr}
+#tlist::-webkit-scrollbar{width:14px}#tlist::-webkit-scrollbar-track{background:#1a1d22}#tlist::-webkit-scrollbar-thumb{background:#5a6372;border-radius:7px;border:3px solid #1a1d22}#tlist::-webkit-scrollbar-thumb:hover{background:#7a8496}
+.tf{grid-column:1/-1;font-size:11.5px;color:#9fb6d6;border-bottom:1px solid #3a4250;padding:2px 0;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tp{cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px}.tp .tw{position:relative;background:#fff;border:2px solid transparent;box-shadow:0 1px 4px rgba(0,0,0,.5);width:100%}.tp:hover .tw{border-color:#5b8fd6}.tp.cur .tw{border-color:#2f8bff;box-shadow:0 0 0 2px rgba(47,139,255,.35)}
+.tp canvas{display:block;width:100%;height:100%}.tp .to{position:absolute;inset:0;overflow:hidden}.tp .to img{position:absolute;pointer-events:none}
+.tp .tl{font-size:11.5px;color:#c9cfd8;display:flex;gap:5px;align-items:center}.tp.cur .tl{color:#7fb0ff;font-weight:600}.tp .bdg{font-size:10px;color:#ff8f87}.tp .bdg.s{color:#7fd0a0}
 #viewer{flex:1;overflow:auto;background:#0f1318;position:relative;cursor:grab}#viewer.pan{cursor:grabbing}
 #sheet{position:relative;margin:24px auto;box-shadow:0 4px 24px rgba(0,0,0,.6);background:#fff}
 #cv{display:block}#ov{position:absolute;left:0;top:0}
@@ -130,7 +139,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <div class="brand">✍ KÝ DUYỆT BẢN VẼ PDF<small>v1.0 · HTML · chữ ký &amp; dấu APPROVED</small></div>
 <div class="mode" id="modeTxt">CHƯA MỞ BẢN VẼ</div>
 <div class="act">
-<button class="p" id="bOpen" title="Mở bản vẽ PDF (Ctrl+O)">📄 Mở PDF</button>
+<button class="p" id="bOpen" title="Mở một hoặc nhiều bản vẽ PDF (Ctrl+O)">📄 Mở PDF</button>
+<button id="bAddPdf" title="Thêm file PDF vào cuối bộ đang mở (giữ chữ ký, dấu đã đặt)">➕ Thêm PDF</button>
 <button id="bProjOpen" title="Mở file dự án .json đã lưu">📂 Mở dự án</button>
 <button id="bProjSave" title="Lưu vị trí chữ ký, dấu và bản vẽ vào file .json (Ctrl+S)">💾 Lưu dự án</button>
 <button id="bPrev" title="Xuất PDF tạm và mở xem trong tab mới">👁 Xem trước</button>
@@ -178,8 +188,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <label>Job No.</label><input id="st_job" placeholder="AL-5571">
       <label>Màu dấu</label><div class="row" style="margin:0"><input type="color" id="st_col"><span class="mu">chữ ghi:</span><input type="color" id="st_vcol"></div>
     </div>
-    <div class="row"><button class="g grow" id="bStamp" title="Chèn dấu vào trang đang xem (chỉ khi bạn bấm)">＋ Chèn dấu vào trang này</button></div>
+    <div class="row"><button class="g grow" id="bStampAll" title="Đóng dấu APPROVED (kèm chữ ký trong dấu) lên mọi trang, tự tìm chỗ trống không đè lên hình vẽ">✔ Đóng dấu TẤT CẢ trang (tự tìm chỗ trống)</button></div>
+    <div class="row"><button class="grow" id="bStamp" title="Chèn dấu vào trang đang xem (chỉ khi bạn bấm)">＋ Chỉ trang này</button></div>
     <div class="row"><span class="mu">Ký vào ô Signature:</span><select id="st_sig" class="grow"></select></div>
+  </div>
+  <div class="sec">
+    <h3>③b Dấu CONTROLLED COPY</h3>
+    <div class="fld">
+      <label>Dòng 1</label><input id="cc_l1">
+      <label>Dòng 2</label><input id="cc_l2">
+      <label>Ngày</label><input id="cc_date" placeholder="05 Sept 2025">
+      <label>Copy No</label><input id="cc_copy" placeholder="để trống = ......">
+      <label>Màu dấu</label><input type="color" id="cc_col">
+    </div>
+    <div class="row"><button class="g grow" id="bCcAll" title="Đóng dấu CONTROLLED COPY lên mọi trang, tự tìm chỗ trống không đè lên hình vẽ và dấu APPROVED">✔ Đóng dấu TẤT CẢ trang (tự tìm chỗ trống)</button></div>
+    <div class="row"><button class="grow" id="bCc">＋ Chỉ trang này</button></div>
   </div>
   <div class="sec">
     <h3>④ Mẫu vị trí (dùng lại cho bản vẽ khác)</h3>
@@ -190,6 +213,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 </aside>
 <main>
   <div class="vt">
+    <button class="sm" id="bThShow" title="Hiện / ẩn thanh ảnh nhỏ các trang">▤ Trang</button>
     <button class="sm" id="bPgPrev" title="Trang trước (PageUp)">◀</button>
     <span>Trang</span><input class="pg" id="pgIn" value="0"><span id="pgN" class="mu">/ 0</span>
     <button class="sm" id="bPgNext" title="Trang sau (PageDown)">▶</button>
@@ -199,11 +223,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <span style="width:10px"></span>
     <button class="sm" id="bUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button class="sm" id="bRedo" title="Làm lại (Ctrl+Y)">↷</button>
     <button class="sm" id="bHide" title="Ẩn khung chọn để xem như bản in">▣ Xem sạch</button>
+    <button class="sm r" id="bDelAll" title="Xóa toàn bộ chữ ký và dấu đã đặt (có thể hoàn tác)">🗑 Xóa tất cả</button>
+    <label class="sm" id="syncL" title="Bật: kéo, đổi cỡ, xoay, đổi chữ ký hay sửa dấu ở 1 trang thì mọi trang khác tự sửa theo" style="display:flex;align-items:center;gap:4px;background:#1d3326;border:1px solid #2f5a3e;border-radius:5px;padding:2px 8px;color:#cfe9d6;cursor:pointer"><input type="checkbox" id="optSync"> 🔗 Sửa 1 trang = sửa mọi trang</label>
     <span class="mu" style="margin-left:auto">Kéo nền để di chuyển · Ctrl+lăn chuột để zoom</span>
   </div>
+  <div class="vbody">
+  <div id="thumbs"><div class="tb"><b>Page Thumbnails <span class="mu" id="thN"></span></b><button class="ib" id="bThW" title="1 cột / 2 cột">▥</button><button class="ib" id="bThX" title="Ẩn thanh trang">✕</button></div><div id="tlist"><div class="mu" style="grid-column:1/-1;padding:6px">Chưa mở bản vẽ.</div></div></div>
   <div id="viewer">
     <div id="sheet" style="display:none"><canvas id="cv"></canvas><div id="ov"></div></div>
-    <div class="empty" id="empty"><div class="drop"><div class="big">Kéo thả bản vẽ PDF vào đây</div><div>hoặc bấm <b>📄 Mở PDF</b>. Cũng thả được ảnh chữ ký (PNG/JPG) và file dự án (.json).</div></div></div>
+    <div class="empty" id="empty"><div class="drop"><div class="big">Kéo thả bản vẽ PDF vào đây (được nhiều file cùng lúc)</div><div>hoặc bấm <b>📄 Mở PDF</b> rồi chọn một hay nhiều file. Cũng thả được ảnh chữ ký (PNG/JPG) và file dự án (.json).</div></div></div>
+  </div>
   </div>
 </main>
 <aside id="right">
@@ -224,7 +253,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <footer><span id="stat">Sẵn sàng.</span><span id="coord" style="margin-left:auto"></span></footer>
 <div id="prog"></div>
 <div id="dlgBg"><div id="dlg"><div class="hd" id="dlgH"></div><div class="bd" id="dlgB"></div><div class="ft" id="dlgF"></div></div></div>
-<input type="file" id="fPdf" accept=".pdf,application/pdf" hidden>
+<input type="file" id="fPdf" accept=".pdf,application/pdf" multiple hidden>
 <input type="file" id="fProj" accept=".json,application/json" hidden>
 <input type="file" id="fImg" accept="image/png,image/jpeg" multiple hidden>
 
@@ -243,7 +272,7 @@ const PX = 96 / 72;                  // 100% = kích thước thật trên màn 
 const MM = 25.4 / 72;
 const LS = { slots: 'signstamp-slots', stamp: 'signstamp-stamp', fit: 'signstamp-fit', tpl: 'signstamp-tpl', opt: 'signstamp-opt' };
 const S = {
-  bytes: null, name: '', doc: null, n: 0, vps: [], page: 0, zoom: 1,
+  bytes: null, name: '', files: [], doc: null, n: 0, vps: [], page: 0, zoom: 1,
   objs: [], assets: {}, sel: null, undo: [], redo: [], dirty: false, report: null, renderTask: null
 };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -394,18 +423,19 @@ function setupPdfJs() {
   try { pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([atob(window.__PDF_WORKER_B64__ || '')], { type: 'text/javascript' })); workerReady = true; } catch (e) { console.error(e); return false; }
   return true;
 }
-async function openPdfBytes(bytes, name, keepObjs) {
+async function openPdfBytes(bytes, name, keepObjs, files) {
   if (!setupPdfJs()) { dialog('Thiếu thư viện', 'Không tải được pdf.js nên không hiển thị được bản vẽ.'); return false; }
   prog('Đang mở bản vẽ…');
   try {
     const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
     if (S.doc) try { S.doc.destroy(); } catch (e) { }
     S.doc = doc; S.bytes = bytes; S.name = name; S.n = doc.numPages; S.vps = new Array(S.n); S.page = 0; S.report = null;
+    S.files = files || [{ name, start: 0, n: S.n, bytes }];
     if (!keepObjs) { S.objs = []; S.undo = []; S.redo = []; S.sel = null; }
     for (let i = 0; i < S.n; i++) await vp1(i);
     $('empty').style.display = 'none'; $('sheet').style.display = 'block';
-    $('modeTxt').textContent = name + ' · ' + S.n + ' trang';
-    renderReport(); fitPage(); S.dirty = false; stat('Đã mở ' + name + ' (' + S.n + ' trang).');
+    $('modeTxt').textContent = (S.files.length > 1 ? S.files.length + ' file · ' : name + ' · ') + S.n + ' trang';
+    buildThumbs(); renderReport(); fitPage(); S.dirty = false; stat('Đã mở ' + (S.files.length > 1 ? S.files.length + ' file PDF' : name) + ' (' + S.n + ' trang).');
     return true;
   } catch (e) {
     console.error(e);
@@ -413,6 +443,68 @@ async function openPdfBytes(bytes, name, keepObjs) {
     return false;
   } finally { prog(); }
 }
+/* ---------- nhiều file PDF: gộp để xem/sửa, xuất lại từng file ---------- */
+async function mergePdfs(parts) {
+  const out = await PDFLib.PDFDocument.create(), files = []; let start = 0;
+  for (const p of parts) {
+    prog('Đang đọc ' + p.name + '…');
+    const src = await PDFLib.PDFDocument.load(p.bytes, { ignoreEncryption: true, updateMetadata: false });
+    const pgs = await out.copyPages(src, src.getPageIndices()); pgs.forEach(x => out.addPage(x));
+    files.push({ name: p.name, start, n: pgs.length, bytes: p.bytes }); start += pgs.length;
+  }
+  return { bytes: await out.save({ useObjectStreams: false }), files };
+}
+async function openPdfParts(parts, keepObjs) {
+  if (parts.length === 1 && !keepObjs) return openPdfBytes(parts[0].bytes, parts[0].name);
+  if (!window.PDFLib) { dialog('Thiếu thư viện', 'Không có pdf-lib nên không gộp được nhiều file.'); return false; }
+  let m; try { m = await mergePdfs(parts); } catch (e) { console.error(e); prog(); dialog('Không đọc được PDF', esc(e.message || String(e))); return false; }
+  const keepPage = S.page, ok = await openPdfBytes(m.bytes, parts[0].name, keepObjs, m.files);
+  if (ok && keepObjs) { S.page = clamp(keepPage, 0, S.n - 1); updPageUI(); renderPage(); thumbCur(); }
+  return ok;
+}
+const fileIdx = i => Math.max(0, (S.files || []).findIndex(f => i >= f.start && i < f.start + f.n));
+function pageLabel(i) { if (!S.files || S.files.length < 2) return 'Trang ' + (i + 1); const f = S.files[fileIdx(i)]; return 'Trang ' + (i - f.start + 1); }
+
+/* ---------- thanh ảnh nhỏ các trang (Page Thumbnails) ---------- */
+const TH = { obs: null, queue: [], busy: false, seq: 0, t: 0 };
+function buildThumbs() {
+  const L = $('tlist'); L.innerHTML = ''; $('thN').textContent = S.n ? '(' + S.n + ')' : '';
+  if (TH.obs) TH.obs.disconnect(); TH.seq++; TH.queue = [];
+  TH.obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { TH.obs.unobserve(e.target); TH.queue.push(+e.target.dataset.i); pumpThumbs(); } }), { root: L, rootMargin: '400px' }) : null;
+  for (let i = 0; i < S.n; i++) {
+    const f = S.files.length > 1 && S.files.find(f => f.start === i);
+    if (f) L.insertAdjacentHTML('beforeend', '<div class="tf" title="' + esc(f.name) + '">📄 ' + (S.files.indexOf(f) + 1) + '. ' + esc(f.name) + ' · ' + f.n + ' tr</div>');
+    const vp = S.vps[i], d = document.createElement('div'); d.className = 'tp' + (i === S.page ? ' cur' : ''); d.dataset.i = i;
+    d.innerHTML = '<div class="tw" style="aspect-ratio:' + vp.width + '/' + vp.height + '"><canvas></canvas><div class="to"></div></div><div class="tl"></div>';
+    d.onclick = () => setPage(i); L.appendChild(d);
+    if (TH.obs) TH.obs.observe(d); else TH.queue.push(i);
+  }
+  pumpThumbs(); updThumbOv();
+}
+async function pumpThumbs() {
+  if (TH.busy) return; TH.busy = true;
+  try {
+    while (TH.queue.length) {
+      const i = TH.queue.shift(), seq = TH.seq, d = $('tlist').querySelector('.tp[data-i="' + i + '"]'); if (!d || !S.doc) continue;
+      const pg = await S.doc.getPage(i + 1), k = Math.min(1.5, 300 / S.vps[i].width), vp = pg.getViewport({ scale: k });
+      const c = document.createElement('canvas'); c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height); const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: vp }).promise;
+      if (seq === TH.seq) { const old = d.querySelector('canvas'); if (old) old.replaceWith(c); }
+    }
+  } catch (e) { console.warn('thumb', e); } finally { TH.busy = false; if (TH.queue.length) setTimeout(pumpThumbs, 0); }
+}
+function schedThumbOv() { clearTimeout(TH.t); TH.t = setTimeout(updThumbOv, 120); }
+function updThumbOv() {
+  if (!S.doc) return; const by = {}; S.objs.forEach(o => (by[o.page] || (by[o.page] = [])).push(o));
+  $('tlist').querySelectorAll('.tp').forEach(d => {
+    const i = +d.dataset.i, vp = S.vps[i], L = by[i] || [];
+    d.querySelector('.to').innerHTML = L.map(o => { const src = o.kind === 'stamp' ? svgUrl(stampSvg(o.st, o.w, o.h)) : (S.assets[o.asset] || {}).src; if (!src) return ''; return '<img src="' + esc(src) + '" style="left:' + (o.x / vp.width * 100) + '%;top:' + (o.y / vp.height * 100) + '%;width:' + (o.w / vp.width * 100) + '%;height:' + (o.h / vp.height * 100) + '%;transform:rotate(' + o.rot + 'deg);opacity:' + o.op + '">'; }).join('');
+    const ns = L.filter(o => o.kind === 'img').length, nd = L.filter(o => o.kind === 'stamp').length;
+    d.querySelector('.tl').innerHTML = esc(pageLabel(i)) + (ns ? '<span class="bdg s" title="chữ ký">✍' + ns + '</span>' : '') + (nd ? '<span class="bdg" title="dấu">▣' + nd + '</span>' : '');
+  });
+}
+function thumbCur() { $('tlist').querySelectorAll('.tp').forEach(d => { const on = +d.dataset.i === S.page; d.classList.toggle('cur', on); if (on) d.scrollIntoView({ block: 'nearest' }); }); }
+function setThumbs(off, w2) { const t = $('thumbs'); if (off != null) { t.classList.toggle('off', off); lsSet('signstamp-thoff', off); } if (w2 != null) { t.classList.toggle('w2', w2); lsSet('signstamp-th2', w2); } $('bThShow').classList.toggle('on', !t.classList.contains('off')); }
 async function vp1(i) { if (!S.vps[i]) { const p = await S.doc.getPage(i + 1); S.vps[i] = p.getViewport({ scale: 1 }); } return S.vps[i]; }
 function scale() { return S.zoom * PX; }
 let renderSeq = 0;
@@ -433,7 +525,7 @@ async function renderPage() {
   cv.width = off.width; cv.height = off.height; cv.style.width = vp.width + 'px'; cv.style.height = vp.height + 'px';
   cv.getContext('2d').drawImage(off, 0, 0);
 }
-function setPage(i) { if (!S.doc) return; i = clamp(i, 0, S.n - 1); if (i !== S.page) { S.page = i; S.sel = null; } updPageUI(); renderPage(); }
+function setPage(i) { if (!S.doc) return; i = clamp(i, 0, S.n - 1); if (i !== S.page) { S.page = i; S.sel = null; } updPageUI(); renderPage(); thumbCur(); }
 function updPageUI() { $('pgIn').value = S.n ? S.page + 1 : 0; $('pgN').textContent = '/ ' + S.n; $('zv').textContent = Math.round(S.zoom * 100) + '%'; }
 function setZoom(z, cx, cy) {
   const v = $('viewer'), sh = $('sheet'); z = clamp(z, 0.1, 8);
@@ -467,7 +559,7 @@ function undo() { if (!S.undo.length) return; S.redo.push(JSON.stringify(S.objs)
 function redo() { if (!S.redo.length) return; S.undo.push(JSON.stringify(S.objs)); S.objs = JSON.parse(S.redo.pop()); refreshObjs(); }
 function selObj() { return S.objs.find(o => o.id === S.sel) || null; }
 function objName(o) {
-  if (o.kind === 'stamp') return 'Dấu ' + (o.st.l1 || 'APPROVED');
+  if (o.kind === 'stamp') return o.st.type === 'cc' ? 'Dấu ' + (o.st.l2 || 'CONTROLLED COPY') : 'Dấu ' + (o.st.l1 || 'APPROVED');
   const a = S.assets[o.asset]; return (a ? a.name : '(ảnh đã xóa)') + (o.slot ? ' → ' + slotName(o.slot) : '') + (o.inStamp ? ' (trong dấu)' : '');
 }
 function viewCenter() {
@@ -490,11 +582,20 @@ function today() { const d = new Date(), p = x => String(x).padStart(2, '0'); re
 let STD = Object.assign({ l1: 'APPROVED FOR', l2: 'CONSTRUCTION', lab1: 'Signature', lab2: 'Date', lab3: 'Job. No.', date: '', job: '', col: '#e0262d', vcol: '#111111' }, lsGet(LS.stamp, {}));
 STD.date = today();
 const mctx = document.createElement('canvas').getContext('2d');
-function measure(t, size) { mctx.font = size + 'px Helvetica, Arial, sans-serif'; return mctx.measureText(t).width; }
+function measure(t, size, b) { mctx.font = (b ? 'bold ' : '') + size + 'px Helvetica, Arial, sans-serif'; return mctx.measureText(t).width; }
 /* Hình học dấu trong khung w×h (gốc trên-trái, y xuống). Dùng chung cho màn hình (SVG), PNG và PDF. */
 function stampGeom(st, w, h, mw) {
   mw = mw || measure; const lw = Math.max(0.5, h * 0.02), L = [], T = [];
-  const fitSize = (t, size, maxW) => { const tw = mw(t, size); return tw > maxW ? size * maxW / tw : size; };
+  const fitSize = (t, size, maxW, b) => { const tw = mw(t, size, b); return tw > maxW ? size * maxW / tw : size; };
+  if (st.type === 'cc') {   // ALPHA ECC / CONTROLLED COPY / ngày (đậm) / Copy No
+    L.push({ rect: [lw * 0.75, lw * 0.75, w - lw * 1.5, h - lw * 1.5], lw: lw * 1.5 });
+    const ts = Math.min(fitSize(st.l1 || '', h * 0.135, w * 0.86), fitSize(st.l2 || '', h * 0.135, w * 0.86));
+    T.push({ t: st.l1 || '', x: w / 2, y: h * 0.165, s: ts, a: 'c', c: st.col }); T.push({ t: st.l2 || '', x: w / 2, y: h * 0.31, s: ts, a: 'c', c: st.col });
+    if (st.date) T.push({ t: st.date, x: w / 2, y: h * 0.6, s: fitSize(st.date, h * 0.2, w * 0.8, true), a: 'c', c: st.col, b: true });
+    const cp = 'Copy No : ' + (st.copy ? st.copy : '................');
+    T.push({ t: cp, x: w / 2, y: h * 0.92, s: fitSize(cp, h * 0.125, w * 0.86), a: 'c', c: st.col });
+    return { lw, L, T };
+  }
   L.push({ rect: [lw / 2, lw / 2, w - lw, h - lw] });
   [0.4, 0.6, 0.8].forEach(f => L.push({ line: [0, h * f, w, h * f] })); L.push({ line: [w * 0.5, h * 0.4, w * 0.5, h] });
   const ts = Math.min(fitSize(st.l1 || '', h * 0.175, w * 0.9), fitSize(st.l2 || '', h * 0.175, w * 0.9));
@@ -505,13 +606,26 @@ function stampGeom(st, w, h, mw) {
 }
 function stampSvg(st, w, h) {
   const g = stampGeom(st, w, h); let s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">';
-  g.L.forEach(l => { if (l.rect) s += '<rect x="' + l.rect[0] + '" y="' + l.rect[1] + '" width="' + l.rect[2] + '" height="' + l.rect[3] + '" fill="none" stroke="' + st.col + '" stroke-width="' + g.lw + '"/>'; else s += '<line x1="' + l.line[0] + '" y1="' + l.line[1] + '" x2="' + l.line[2] + '" y2="' + l.line[3] + '" stroke="' + st.col + '" stroke-width="' + g.lw + '"/>'; });
-  g.T.forEach(t => { s += '<text x="' + t.x + '" y="' + t.y + '" font-family="Helvetica, Arial, sans-serif" font-size="' + t.s + '" fill="' + t.c + '"' + (t.a === 'c' ? ' text-anchor="middle"' : '') + '>' + esc(t.t) + '</text>'; });
+  g.L.forEach(l => { if (l.rect) s += '<rect x="' + l.rect[0] + '" y="' + l.rect[1] + '" width="' + l.rect[2] + '" height="' + l.rect[3] + '" fill="none" stroke="' + st.col + '" stroke-width="' + (l.lw || g.lw) + '"/>'; else s += '<line x1="' + l.line[0] + '" y1="' + l.line[1] + '" x2="' + l.line[2] + '" y2="' + l.line[3] + '" stroke="' + st.col + '" stroke-width="' + g.lw + '"/>'; });
+  g.T.forEach(t => { s += '<text x="' + t.x + '" y="' + t.y + '" font-family="Helvetica, Arial, sans-serif" font-size="' + t.s + '"' + (t.b ? ' font-weight="bold"' : '') + ' fill="' + t.c + '"' + (t.a === 'c' ? ' text-anchor="middle"' : '') + '>' + esc(t.t) + '</text>'; });
   return s + '</svg>';
 }
 const svgUrl = s => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
 function stampFromForm() { return { l1: $('st_l1').value, l2: $('st_l2').value, lab1: STD.lab1, lab2: STD.lab2, lab3: STD.lab3, date: $('st_date').value, job: $('st_job').value, col: $('st_col').value, vcol: $('st_vcol').value }; }
-function insertStamp(at) {
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+function todayLong() { const d = new Date(); return String(d.getDate()).padStart(2, '0') + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
+let CCD = Object.assign({ type: 'cc', l1: 'ALPHA ECC', l2: 'CONTROLLED COPY', date: '', copy: '', col: '#e0262d' }, lsGet('signstamp-cc', {})); CCD.date = todayLong();
+function ccFromForm() { return { type: 'cc', l1: $('cc_l1').value, l2: $('cc_l2').value, date: $('cc_date').value, copy: $('cc_copy').value, col: $('cc_col').value }; }
+function fillCcForm(c) { $('cc_l1').value = c.l1; $('cc_l2').value = c.l2; $('cc_date').value = c.date; $('cc_copy').value = c.copy || ''; $('cc_col').value = c.col; }
+const stType = o => (o && o.st && o.st.type) || 'approved';
+function insertStamp(at, type) {
+  if (type === 'cc') {
+    if (!S.doc) return toast('Mở bản vẽ PDF trước', true);
+    const st = ccFromForm(); lsSet('signstamp-cc', Object.assign({}, st, { date: '' }));
+    const c = at || viewCenter(), w = 150, h = 86;
+    pushUndo(); const o = { id: uid(), page: S.page, kind: 'stamp', st, x: c.x - w / 2, y: c.y - h / 2, w, h, rot: 0, op: 0.95 };
+    S.objs.push(o); S.sel = o.id; refreshObjs(); return o;
+  }
   if (!S.doc) return toast('Mở bản vẽ PDF trước', true);
   const st = stampFromForm(); Object.assign(STD, st); lsSet(LS.stamp, Object.assign({}, STD, { date: '' }));
   const c = at || viewCenter(), w = 190, h = 72;
@@ -541,7 +655,7 @@ function refreshObjs() {
     e.insertAdjacentHTML('beforeend', '<div class="rl"></div><div class="h rot" data-h="rot" title="Xoay (Shift: bước 15°)"></div><div class="h nw" data-h="nw"></div><div class="h ne" data-h="ne"></div><div class="h sw" data-h="sw"></div><div class="h se" data-h="se"></div><div class="bd">' + esc(objName(o)) + '</div>');
     ov.appendChild(e);
   });
-  renderProps(); renderObjList(); renderSummary();
+  renderProps(); renderObjList(); renderSummary(); schedThumbOv();
 }
 function updObjEl(o) { // cập nhật nhanh khi kéo
   const e = $('ov').querySelector('.obj[data-id="' + o.id + '"]'); if (!e) return; const s = scale();
@@ -594,7 +708,7 @@ function moveKids(d) { // chữ ký nằm trong dấu đi theo dấu
     k.x = cx - k.w / 2; k.y = cy - k.h / 2; k.rot = r1(k0.rot + o.rot - o0.rot); updObjEl(k);
   });
 }
-$('ov').addEventListener('pointerup', () => { if (drag) { const m = drag.moved; drag = null; if (m) { if (selObj() && selObj().slot) selObj().auto = false; refreshObjs(); } } });
+$('ov').addEventListener('pointerup', () => { if (drag) { const m = drag.moved, o = drag.o; drag = null; if (m) edited(o); } });
 
 /* pan nền + bỏ chọn */
 let pan = null;
@@ -621,6 +735,8 @@ function renderProps() {
   if (o.kind === 'img') {
     h += '<div class="row"><span class="mu" style="width:52px">Đổi ảnh</span><select id="pAsset" class="grow">' + assetOptions(o.asset) + '</select></div>';
     h += '<div class="row"><span class="mu" style="width:52px">Người ký</span><select id="pSlot" class="grow"><option value="">— không gắn —</option>' + SL.map(s => '<option value="' + s.id + '"' + (s.id === o.slot ? ' selected' : '') + '>' + esc(s.label) + '</option>').join('') + '</select></div>';
+  } else if (o.st.type === 'cc') {
+    h += '<div class="fld" style="margin-top:6px"><label>Dòng 1</label><input data-s="l1"><label>Dòng 2</label><input data-s="l2"><label>Ngày</label><input data-s="date"><label>Copy No</label><input data-s="copy"><label>Màu</label><input type="color" data-s="col"></div>';
   } else {
     h += '<div class="fld" style="margin-top:6px"><label>Dòng 1</label><input data-s="l1"><label>Dòng 2</label><input data-s="l2"><label>Date</label><input data-s="date"><label>Job No.</label><input data-s="job"><label>Màu</label><div class="row" style="margin:0"><input type="color" data-s="col"><input type="color" data-s="vcol"></div></div>';
     h += '<div class="row"><select id="pStSig" class="grow">' + assetOptions('', 'sig') + '</select><button class="sm" id="pStSigB">Ký vào ô</button></div>';
@@ -628,7 +744,7 @@ function renderProps() {
   h += '<div class="row"><button class="sm" id="pDup">⧉ Nhân bản</button><button class="sm" id="pAll" title="Đặt đúng vị trí này lên mọi trang khác">📑 Chép sang mọi trang</button><button class="sm" id="pFront">⬆ Lên trên</button><button class="sm r" id="pDel">🗑 Xóa</button></div>';
   if (o.kind === 'stamp' || o.slot) h += '<button class="sm" id="pDelAll" style="margin-top:2px">🗑 Xóa cái này ở mọi trang</button>';
   el.innerHTML = h; renderPropsVals();
-  const num = (inp, fn) => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isNaN(v)) return renderPropsVals(); pushUndo(); fn(v); refreshObjs(); });
+  const num = (inp, fn) => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isNaN(v)) return renderPropsVals(); pushUndo(); fn(v); edited(o); });
   el.querySelectorAll('[data-p]').forEach(inp => {
     const p = inp.dataset.p;
     if (p === 'x') num(inp, v => o.x = v / MM); else if (p === 'y') num(inp, v => o.y = v / MM);
@@ -638,27 +754,27 @@ function renderProps() {
     else if (p === 'rotR' || p === 'opR') {
       let started = false;
       inp.addEventListener('input', () => { if (!started) { pushUndo(); started = true; } if (p === 'rotR') o.rot = +inp.value; else o.op = inp.value / 100; updObjEl(o); renderPropsVals(); });
-      inp.addEventListener('change', () => { started = false; refreshObjs(); });
+      inp.addEventListener('change', () => { started = false; edited(o); });
     }
   });
-  el.querySelectorAll('[data-s]').forEach(inp => { inp.value = o.st[inp.dataset.s] || ''; inp.addEventListener('change', () => { pushUndo(); o.st[inp.dataset.s] = inp.value; refreshObjs(); }); });
+  el.querySelectorAll('[data-s]').forEach(inp => { inp.value = o.st[inp.dataset.s] || ''; inp.addEventListener('change', () => { pushUndo(); o.st[inp.dataset.s] = inp.value; edited(o); if (SYNC) { if (stType(o) === 'cc') fillCcForm(Object.assign(ccFromForm(), o.st)); else fillStampForm(Object.assign(stampFromForm(), o.st)); } }); });
   const q = id => el.querySelector('#' + id);
-  if (q('pAsset')) q('pAsset').onchange = e => { const a = S.assets[e.target.value]; if (!a) return renderProps(); pushUndo(); refitAsset(o, a); refreshObjs(); };
+  if (q('pAsset')) q('pAsset').onchange = e => { const a = S.assets[e.target.value]; if (!a) return renderProps(); pushUndo(); refitAsset(o, a); edited(o); };
   if (q('pSlot')) q('pSlot').onchange = e => { pushUndo(); o.slot = e.target.value || undefined; o.auto = false; refreshObjs(); };
   if (q('pStSigB')) q('pStSigB').onclick = () => { const a = S.assets[q('pStSig').value]; if (!a) return toast('Chọn chữ ký trước', true); pushUndo(); S.objs = S.objs.filter(k => k.inStamp !== o.id); S.objs.push(sigInStamp(o, a)); refreshObjs(); };
   { let base = null; const r = q('pSzR');
     r.addEventListener('input', () => { if (!base) { pushUndo(); base = { o: Object.assign({}, o), kids: S.objs.filter(k => k.inStamp === o.id).map(k => ({ k, k0: Object.assign({}, k) })) }; } scaleFrom(o, base, r.value / 100); renderPropsVals(); });
-    r.addEventListener('change', () => { base = null; r.value = 100; refreshObjs(); });
-    q('pSzDn').onclick = () => { pushUndo(); scaleObj(o, 1 / 1.1); refreshObjs(); };
-    q('pSzUp').onclick = () => { pushUndo(); scaleObj(o, 1.1); refreshObjs(); };
-    if (q('pSzAll')) q('pSzAll').onclick = () => { const L = S.objs.filter(x => x !== o && (o.kind === 'stamp' ? x.kind === 'stamp' : x.slot === o.slot)); if (!L.length) return toast('Không có trang nào khác'); pushUndo(); L.forEach(x => scaleObj(x, o.w / x.w)); refreshObjs(); toast('Đã đặt cùng cỡ cho ' + L.length + ' vị trí khác'); };
+    r.addEventListener('change', () => { base = null; r.value = 100; edited(o); });
+    q('pSzDn').onclick = () => { pushUndo(); scaleObj(o, 1 / 1.1); edited(o); };
+    q('pSzUp').onclick = () => { pushUndo(); scaleObj(o, 1.1); edited(o); };
+    if (q('pSzAll')) q('pSzAll').onclick = () => { const L = S.objs.filter(x => x !== o && (o.kind === 'stamp' ? x.kind === 'stamp' && stType(x) === stType(o) : x.slot === o.slot)); if (!L.length) return toast('Không có trang nào khác'); pushUndo(); L.forEach(x => scaleObj(x, o.w / x.w)); refreshObjs(); toast('Đã đặt cùng cỡ cho ' + L.length + ' vị trí khác'); };
   }
   q('pDup').onclick = dupSel;
   q('pAll').onclick = () => copyToAllPages(o);
   q('pFront').onclick = () => { pushUndo(); S.objs = S.objs.filter(x => x !== o).concat([o]); refreshObjs(); };
   q('pDel').onclick = delSel;
   if (q('pDelAll')) q('pDelAll').onclick = async () => {
-    const same = S.objs.filter(x => x.kind === o.kind && (o.slot ? x.slot === o.slot : true));
+    const same = S.objs.filter(x => x.kind === o.kind && (o.slot ? x.slot === o.slot : true) && (o.kind !== 'stamp' || stType(x) === stType(o)));
     if (!(await confirmBox('Xóa ở mọi trang', 'Xóa <b>' + same.length + '</b> ' + (o.kind === 'stamp' ? 'dấu' : 'chữ ký của ' + esc(slotName(o.slot))) + ' trên toàn bộ ' + S.n + ' trang?', 'Xóa'))) return;
     pushUndo(); const ids = new Set(same.map(x => x.id)); S.objs = S.objs.filter(x => !ids.has(x.id) && !ids.has(x.inStamp)); S.sel = null; refreshObjs();
   };
@@ -688,12 +804,108 @@ function scaleFrom(o, base, k) {
   updObjEl(o);
 }
 function scaleObj(o, k) { scaleFrom(o, { o: Object.assign({}, o), kids: S.objs.filter(c => c.inStamp === o.id).map(c => ({ k: c, k0: Object.assign({}, c) })) }, k); }
+/* ---------- đồng bộ chỉnh sửa giữa các trang ----------
+   Sửa chữ ký của 1 người (hoặc dấu APPROVED, hoặc chữ ký trong dấu) ở 1 trang
+   → cùng đối tượng đó ở mọi trang khác lấy đúng vị trí, cỡ, góc xoay, độ đậm, ảnh và nội dung dấu.
+   Trang khác khổ giấy: đặt theo tỉ lệ. */
+let SYNC = lsGet('signstamp-sync', true);
+function syncFrom(o) {
+  if (!SYNC || !o || S.n < 2) return 0;
+  const root = o.inStamp ? S.objs.find(x => x.id === o.inStamp) : o; if (!root) return 0;
+  const g = root.kind === 'stamp' ? (x => x.kind === 'stamp' && stType(x) === stType(root)) : root.slot ? (x => x.slot === root.slot && !x.inStamp) : null;
+  if (!g) return 0;
+  const vpA = S.vps[root.page], kids = S.objs.filter(k => k.inStamp === root.id); let n = 0;
+  S.objs.filter(x => x !== root && x.page !== root.page && g(x)).forEach(t => {
+    const m = mapTo(root, vpA, S.vps[t.page], t.page);
+    const keepPos = root.kind === 'stamp' && t.autoPos, tcx = t.x + t.w / 2, tcy = t.y + t.h / 2;   // dấu đã đặt vào chỗ trống riêng từng trang: giữ vị trí
+    ['x', 'y', 'w', 'h', 'rot', 'op', 'asset', 'st', 'boxW', 'boxH'].forEach(k => { if (m[k] !== undefined) t[k] = m[k]; else delete t[k]; });
+    if (keepPos) { t.x = tcx - t.w / 2; t.y = tcy - t.h / 2; }
+    t.auto = false;
+    if (root.kind === 'stamp') {
+      S.objs = S.objs.filter(k => k.inStamp !== t.id);
+      const sc = t.w / root.w, rcx = root.x + root.w / 2, rcy = root.y + root.h / 2, ncx = t.x + t.w / 2, ncy = t.y + t.h / 2;
+      kids.forEach(k => { const nk = mapTo(k, vpA, S.vps[t.page], t.page); nk.w = k.w * sc; nk.h = k.h * sc; nk.x = ncx + (k.x + k.w / 2 - rcx) * sc - nk.w / 2; nk.y = ncy + (k.y + k.h / 2 - rcy) * sc - nk.h / 2; nk.inStamp = t.id; S.objs.push(nk); });
+    }
+    n++;
+  });
+  return n;
+}
+function edited(o) {
+  if (o && o.slot) o.auto = false;
+  const n = syncFrom(o); if (n) stat('Đã sửa theo ở ' + n + ' trang khác (🔗 đồng bộ đang bật).');
+  refreshObjs();
+}
+/* ---------- tìm chỗ trống để đóng dấu ----------
+   Vẽ trang ở độ phân giải thấp, đánh dấu điểm có nét (bản vẽ + chữ ký đã đặt),
+   rồi dùng ảnh tích phân tìm khung chữ nhật không có nét nào, nằm trong khung bản vẽ.
+   Ưu tiên phía trên – bên phải (như vị trí dấu thường đóng). */
+async function inkMap(i, skipId) {
+  const pg = await S.doc.getPage(i + 1), vp1_ = S.vps[i], k = Math.min(0.8, 900 / Math.max(vp1_.width, vp1_.height));
+  const vp = pg.getViewport({ scale: k }), W = Math.ceil(vp.width), H = Math.ceil(vp.height);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); await pg.render({ canvasContext: x, viewport: vp }).promise;
+  // chữ ký / ảnh đã đặt (không tính dấu và chữ ký trong dấu) cũng coi là nét
+  x.fillStyle = '#000'; S.objs.filter(o => o.page === i && o.id !== skipId && o.inStamp !== skipId).forEach(o => { const t = o.rot * Math.PI / 180, ex = Math.abs(o.w * Math.cos(t)) + Math.abs(o.h * Math.sin(t)), ey = Math.abs(o.w * Math.sin(t)) + Math.abs(o.h * Math.cos(t)), cx = o.x + o.w / 2, cy = o.y + o.h / 2; x.fillRect((cx - ex / 2) * k, (cy - ey / 2) * k, ex * k, ey * k); });
+  const d = x.getImageData(0, 0, W, H).data, I = new Int32Array((W + 1) * (H + 1));
+  let bx0 = W, by0 = H, bx1 = -1, by1 = -1;
+  for (let yy = 0; yy < H; yy++) { let row = 0; for (let xx = 0; xx < W; xx++) { const p = (yy * W + xx) * 4, ink = Math.min(d[p], d[p + 1], d[p + 2]) < 215 ? 1 : 0; if (ink) { if (xx < bx0) bx0 = xx; if (xx > bx1) bx1 = xx; if (yy < by0) by0 = yy; if (yy > by1) by1 = yy; } row += ink; I[(yy + 1) * (W + 1) + xx + 1] = I[yy * (W + 1) + xx + 1] + row; } }
+  if (bx1 < 0) { bx0 = 0; by0 = 0; bx1 = W - 1; by1 = H - 1; }
+  return { k, W, H, I, bx0, by0, bx1, by1 };
+}
+function inkSum(m, x0, y0, x1, y1) { const W1 = m.W + 1; return m.I[y1 * W1 + x1] - m.I[y0 * W1 + x1] - m.I[y1 * W1 + x0] + m.I[y0 * W1 + x0]; }
+function findEmpty(m, wpt, hpt) {
+  const pad = Math.max(3, Math.round(6 * m.k));   // khoảng hở quanh dấu
+  let best = null;
+  for (const f of [1, 0.85, 0.7, 0.55]) {
+    const w = Math.ceil(wpt * f * m.k), h = Math.ceil(hpt * f * m.k), step = Math.max(1, Math.round(Math.min(w, h) / 12));
+    const X0 = m.bx0 + pad + 2, Y0 = m.by0 + pad + 2, X1 = m.bx1 - pad - 2 - w, Y1 = m.by1 - pad - 2 - h;
+    let cand = null;
+    for (let y = Y0; y <= Y1; y += step) for (let x = X0; x <= X1; x += step) {
+      const ink = inkSum(m, x - pad, y - pad, x + w + pad, y + h + pad);
+      const cost = ink * 1e6 + (y - Y0) + 0.6 * (X1 - x);
+      if (!cand || cost < cand.cost) cand = { x, y, w, h, f, ink, cost };
+    }
+    if (cand && cand.ink === 0) return { cx: (cand.x + cand.w / 2) / m.k, cy: (cand.y + cand.h / 2) / m.k, f, ok: true };
+    if (cand && (!best || cand.ink < best.ink) && f === 1) best = cand;
+  }
+  return best ? { cx: (best.x + best.w / 2) / m.k, cy: (best.y + best.h / 2) / m.k, f: 1, ok: false } : null;
+}
+function placeStampAt(st, cx, cy, f) {   // đặt dấu (và chữ ký trong dấu) theo tâm mới, cỡ nhân f
+  const kids = S.objs.filter(k => k.inStamp === st.id), ocx = st.x + st.w / 2, ocy = st.y + st.h / 2;
+  st.w *= f; st.h *= f; st.x = cx - st.w / 2; st.y = cy - st.h / 2;
+  kids.forEach(k => { k.w *= f; k.h *= f; const kx = cx + (k.x + k.w / f / 2 - ocx) * f, ky = cy + (k.y + k.h / f / 2 - ocy) * f; k.x = kx - k.w / 2; k.y = ky - k.h / 2; });
+}
+async function stampAll(type) {
+  type = type === 'cc' ? 'cc' : 'approved';
+  if (!S.doc) return toast('Mở bản vẽ PDF trước', true);
+  const isT = o => o.kind === 'stamp' && stType(o) === type;
+  let src = S.objs.find(o => isT(o) && o.page === S.page) || S.objs.find(isT);
+  if (!src) src = insertStamp(null, type); else pushUndo();
+  const vp0 = S.vps[src.page], kids0 = S.objs.filter(k => k.inStamp === src.id), rep = { ok: [], small: [], over: [] };
+  for (let i = 0; i < S.n; i++) {
+    prog('Đang tìm chỗ trống để đóng dấu… trang ' + (i + 1) + '/' + S.n);
+    let st = src;
+    if (i !== src.page) {
+      const old = S.objs.filter(x => x.page === i && isT(x)), oldIds = new Set(old.map(x => x.id));
+      S.objs = S.objs.filter(x => !oldIds.has(x.id) && !oldIds.has(x.inStamp));
+      st = mapTo(src, vp0, S.vps[i], i); S.objs.push(st);
+      kids0.forEach(k => { const nk = mapTo(k, vp0, S.vps[i], i); nk.inStamp = st.id; S.objs.push(nk); });
+    }
+    try {
+      const m = await inkMap(i, st.id), r = findEmpty(m, st.w * 1.08, st.h * 1.12);
+      if (r) { placeStampAt(st, r.cx, r.cy, r.f); st.autoPos = true; (r.ok ? (r.f < 1 ? rep.small : rep.ok) : rep.over).push(i + 1); }
+    } catch (e) { console.error(e); rep.over.push(i + 1); }
+  }
+  prog(); refreshObjs(); setPage(S.page);
+  const msg = 'Đã đóng dấu ' + (type === 'cc' ? 'CONTROLLED COPY ' : 'APPROVED ') + S.n + ' trang vào chỗ trống' + (rep.small.length ? ' · thu nhỏ dấu ở trang ' + rep.small.join(', ') : '') + (rep.over.length ? ' · KHÔNG có chỗ trống đủ lớn ở trang ' + rep.over.join(', ') + ' (đặt chỗ ít đè nhất, kiểm tra lại)' : '');
+  toast(msg, !!rep.over.length); stat(msg);
+}
 function delSel() { const o = selObj(); if (!o) return; pushUndo(); S.objs = S.objs.filter(x => x !== o && x.inStamp !== o.id); S.sel = null; refreshObjs(); }
 function dupSel() { const o = selObj(); if (!o) return; pushUndo(); const n = JSON.parse(JSON.stringify(o)); n.id = uid(); n.x += 8; n.y += 8; n.auto = false; S.objs.push(n); S.sel = n.id; refreshObjs(); }
-async function copyToAllPages(o) {
+async function copyToAllPages(o, silent) {
   if (S.n < 2) return toast('Bản vẽ chỉ có 1 trang');
   if (o.inStamp) { const par = S.objs.find(x => x.id === o.inStamp); if (par) o = par; } // chữ ký trong dấu: chép cả dấu
-  if (!(await confirmBox('Chép sang mọi trang', 'Đặt <b>' + esc(objName(o)) + '</b> vào đúng vị trí này trên <b>' + (S.n - 1) + '</b> trang còn lại?<div class="mu">Trang khác khổ giấy sẽ đặt theo tỉ lệ. Trang đã có cùng loại (cùng người ký / dấu) sẽ được thay.</div>', 'Chép'))) return;
+  if (!silent && !(await confirmBox('Chép sang mọi trang', 'Đặt <b>' + esc(objName(o)) + '</b> vào đúng vị trí này trên <b>' + (S.n - 1) + '</b> trang còn lại?<div class="mu">Trang khác khổ giấy sẽ đặt theo tỉ lệ. Trang đã có cùng loại (cùng người ký / dấu) sẽ được thay.</div>', 'Chép'))) return;
   pushUndo(); const vp0 = S.vps[o.page], kids = S.objs.filter(k => k.inStamp === o.id);
   for (let i = 0; i < S.n; i++) {
     if (i === o.page) continue; const vp = S.vps[i];
@@ -701,9 +913,9 @@ async function copyToAllPages(o) {
     const n = mapTo(o, vp0, vp, i); S.objs.push(n);
     kids.forEach(k => { const nk = mapTo(k, vp0, vp, i); nk.inStamp = n.id; S.objs.push(nk); });
   }
-  refreshObjs(); toast('Đã chép sang ' + (S.n - 1) + ' trang');
+  refreshObjs(); if (!silent) toast('Đã chép sang ' + (S.n - 1) + ' trang');
 }
-function sameKind(x, o) { if (o.kind === 'stamp') return x.kind === 'stamp'; if (o.slot) return x.slot === o.slot; if (o.inStamp) return false; return x.kind === 'img' && x.asset === o.asset && !x.slot && !x.inStamp; }
+function sameKind(x, o) { if (o.kind === 'stamp') return x.kind === 'stamp' && stType(x) === stType(o); if (o.slot) return x.slot === o.slot; if (o.inStamp) return false; return x.kind === 'img' && x.asset === o.asset && !x.slot && !x.inStamp; }
 function mapTo(o, vpA, vpB, page) {
   const n = JSON.parse(JSON.stringify(o)); n.id = uid(); n.page = page; n.auto = false;
   if (Math.abs(vpA.width - vpB.width) < 1 && Math.abs(vpA.height - vpB.height) < 1) return n;
@@ -872,14 +1084,15 @@ function hexRgb(h) { h = (h || '#000').replace('#', ''); if (h.length === 3) h =
 const winAnsi = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^\x20-\x7e]/g, '?');
 function inv(m) { const [a, b, c, d, e, f] = m, det = a * d - b * c; return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det]; }
 function mul(m, n) { return [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]; }
-async function buildPdf() {
+async function buildPdf(src, start, n) {
   if (!window.PDFLib) throw new Error('Thiếu thư viện pdf-lib');
-  const out = await PDFLib.PDFDocument.load(S.bytes, { ignoreEncryption: true, updateMetadata: false });
-  if (out.getPageCount() !== S.n) throw new Error('Số trang đọc được khác nhau (' + out.getPageCount() + ' / ' + S.n + ')');
-  const font = await out.embedFont(PDFLib.StandardFonts.Helvetica), cache = {};
-  const order = S.objs.slice().sort((a, b) => a.page - b.page);
+  if (!src) { src = S.bytes; start = 0; n = S.n; }
+  const out = await PDFLib.PDFDocument.load(src, { ignoreEncryption: true, updateMetadata: false });
+  if (out.getPageCount() !== n) throw new Error('Số trang đọc được khác nhau (' + out.getPageCount() + ' / ' + n + ')');
+  const font = await out.embedFont(PDFLib.StandardFonts.Helvetica), fontB = await out.embedFont(PDFLib.StandardFonts.HelveticaBold), cache = {};
+  const order = S.objs.filter(o => o.page >= start && o.page < start + n).sort((a, b) => a.page - b.page);
   for (const o of order) {
-    const page = out.getPage(o.page), vp = S.vps[o.page];
+    const page = out.getPage(o.page - start), vp = S.vps[o.page];
     // ma trận: toạ độ cục bộ của đối tượng (gốc dưới-trái, y lên, đơn vị pt) → toạ độ PDF của trang
     const t = o.rot * Math.PI / 180, cos = Math.cos(t), sin = Math.sin(t);
     const L2D = mul([1, 0, 0, 1, o.x + o.w / 2, o.y + o.h / 2], mul([cos, sin, -sin, cos, 0, 0], [1, 0, 0, -1, -o.w / 2, o.h / 2]));
@@ -890,13 +1103,13 @@ async function buildPdf() {
       if (!cache[a.id]) cache[a.id] = /^data:image\/png/i.test(a.src) ? await out.embedPng(dataUrlBytes(a.src)) : await out.embedJpg(dataUrlBytes(a.src));
       page.drawImage(cache[a.id], { x: 0, y: 0, width: o.w, height: o.h, opacity: o.op });
     } else {
-      const st = Object.assign({}, o.st); ['l1', 'l2', 'lab1', 'lab2', 'lab3', 'date', 'job'].forEach(k => st[k] = winAnsi(st[k]));
-      const g = stampGeom(st, o.w, o.h, (tx, sz) => font.widthOfTextAtSize(tx, sz)), col = hexRgb(st.col), H = o.h;
+      const st = Object.assign({}, o.st); ['l1', 'l2', 'lab1', 'lab2', 'lab3', 'date', 'job', 'copy'].forEach(k => st[k] = winAnsi(st[k]));
+      const g = stampGeom(st, o.w, o.h, (tx, sz, b) => (b ? fontB : font).widthOfTextAtSize(tx, sz)), col = hexRgb(st.col), H = o.h;
       g.L.forEach(l => {
-        if (l.rect) page.drawRectangle({ x: l.rect[0], y: H - l.rect[1] - l.rect[3], width: l.rect[2], height: l.rect[3], borderColor: col, borderWidth: g.lw, borderOpacity: o.op });
+        if (l.rect) page.drawRectangle({ x: l.rect[0], y: H - l.rect[1] - l.rect[3], width: l.rect[2], height: l.rect[3], borderColor: col, borderWidth: l.lw || g.lw, borderOpacity: o.op });
         else page.drawLine({ start: { x: l.line[0], y: H - l.line[1] }, end: { x: l.line[2], y: H - l.line[3] }, thickness: g.lw, color: col, opacity: o.op });
       });
-      g.T.forEach(tx => { if (!tx.t) return; const w = font.widthOfTextAtSize(tx.t, tx.s); page.drawText(tx.t, { x: tx.a === 'c' ? tx.x - w / 2 : tx.x, y: H - tx.y, size: tx.s, font, color: hexRgb(tx.c), opacity: o.op }); });
+      g.T.forEach(tx => { if (!tx.t) return; const f = tx.b ? fontB : font, w = f.widthOfTextAtSize(tx.t, tx.s); page.drawText(tx.t, { x: tx.a === 'c' ? tx.x - w / 2 : tx.x, y: H - tx.y, size: tx.s, font: f, color: hexRgb(tx.c), opacity: o.op }); });
     }
     page.pushOperators(PDFLib.popGraphicsState());
   }
@@ -908,8 +1121,10 @@ async function exportPdf(preview) {
   if (!preview) {
     const per = {}; S.objs.forEach(o => { const p = per[o.page] || (per[o.page] = { sig: 0, st: 0, names: [] }); if (o.kind === 'stamp') p.st++; else { p.sig++; if (o.slot) p.names.push(slotName(o.slot)); } });
     const pages = Object.keys(per).map(Number).sort((a, b) => a - b), empty = S.n - pages.length;
-    const ok = await confirmBox('Xác nhận ký duyệt & xuất PDF', '<p>Bạn xác nhận chèn chữ ký và dấu sau vào bản vẽ <b>' + esc(S.name) + '</b>:</p><table><tr><th>Trang</th><th>Ảnh chữ ký / dấu ảnh</th><th>Dấu vector</th><th>Người ký</th></tr>' + pages.map(p => '<tr><td>' + (p + 1) + '</td><td>' + per[p].sig + '</td><td>' + per[p].st + '</td><td>' + esc(per[p].names.join(', ')) + '</td></tr>').join('') + '</table>' + (empty ? '<div class="warnb">' + empty + ' trang không có chữ ký / dấu.</div>' : '') + '<div class="mu" style="margin-top:6px">Bản vẽ gốc giữ nguyên (vector, khổ giấy, số trang); chữ ký và dấu được vẽ thêm lên trên.</div>', 'Xác nhận & xuất PDF');
+    const multi = S.files.length > 1;
+    const ok = await dialog('Xác nhận ký duyệt & xuất PDF', '<p>Bạn xác nhận chèn chữ ký và dấu sau vào ' + (multi ? '<b>' + S.files.length + ' file</b> bản vẽ' : 'bản vẽ <b>' + esc(S.name) + '</b>') + ':</p><table><tr>' + (multi ? '<th>File</th>' : '') + '<th>Trang</th><th>Ảnh chữ ký / dấu ảnh</th><th>Dấu vector</th><th>Người ký</th></tr>' + pages.map(p => '<tr>' + (multi ? '<td>' + esc(S.files[fileIdx(p)].name) + '</td><td>' + (p - S.files[fileIdx(p)].start + 1) + '</td>' : '<td>' + (p + 1) + '</td>') + '<td>' + per[p].sig + '</td><td>' + per[p].st + '</td><td>' + esc(per[p].names.join(', ')) + '</td></tr>').join('') + '</table>' + (empty ? '<div class="warnb">' + empty + ' trang không có chữ ký / dấu.</div>' : '') + '<div class="mu" style="margin-top:6px">Bản vẽ gốc giữ nguyên (vector, khổ giấy, số trang); chữ ký và dấu được vẽ thêm lên trên.</div>', multi ? [{ t: 'Hủy', v: 0 }, { t: 'Gộp thành 1 PDF', v: 2 }, { t: 'Xuất từng file (' + S.files.length + ' PDF)', v: 1, c: 'p' }] : [{ t: 'Hủy', v: 0 }, { t: 'Xác nhận & xuất PDF', v: 2, c: 'p' }]);
     if (!ok) return;
+    if (ok === 1) return exportEach();
   }
   prog(preview ? 'Đang tạo bản xem trước…' : 'Đang xuất PDF…');
   try {
@@ -918,6 +1133,21 @@ async function exportPdf(preview) {
     else if (preview) { const u = URL.createObjectURL(blob); const w = window.open(u, '_blank'); if (!w) dl(blob, baseName() + '_XEMTRUOC.pdf'); setTimeout(() => URL.revokeObjectURL(u), 120000); }
     else { dl(blob, baseName() + '_SIGNED.pdf'); toast('Đã xuất ' + baseName() + '_SIGNED.pdf'); stat('Đã xuất PDF ' + (bytes.length / 1048576).toFixed(2) + ' MB.'); }
   } catch (e) { console.error(e); dialog('Không xuất được PDF', esc(e.message || String(e)) + (/encrypt/i.test(e.message) ? '<br>File PDF bị khóa chỉnh sửa (encrypted).' : '')); }
+  finally { prog(); }
+}
+
+async function exportEach() {
+  try {
+    const zip = window.JSZip && IN_ARTIFACT ? new JSZip() : null; const outs = [];
+    for (const [k, f] of S.files.entries()) {
+      prog('Đang xuất file ' + (k + 1) + '/' + S.files.length + ': ' + f.name);
+      const b = await buildPdf(f.bytes, f.start, f.n), nm = f.name.replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, '_') + '_SIGNED.pdf';
+      outs.push([nm, new Blob([b], { type: 'application/pdf' })]);
+    }
+    if (zip && outs.length > 1) { const seen = {}; outs.forEach(([nm, b], k) => { zip.file(seen[nm] ? (k + 1) + '_' + nm : nm, b); seen[nm] = 1; }); prog('Đang nén…'); dl(await zip.generateAsync({ type: 'blob' }), baseName() + '_SIGNED_' + outs.length + 'file.zip'); toast('Đã xuất ' + outs.length + ' file PDF đã ký (trong 1 file .zip)'); }
+    else { for (const [nm, b] of outs) { dl(b, nm); await new Promise(r => setTimeout(r, 400)); } toast('Đã xuất ' + outs.length + ' file PDF đã ký'); }
+    stat('Đã xuất ' + outs.length + ' file PDF.');
+  } catch (e) { console.error(e); dialog('Không xuất được PDF', esc(e.message || String(e))); }
   finally { prog(); }
 }
 
@@ -954,7 +1184,7 @@ async function saveProject() {
   if (!S.doc) return toast('Chưa có gì để lưu', true);
   const used = new Set(S.objs.filter(o => o.asset).map(o => o.asset)); SL.forEach(s => s.asset && used.add(s.asset));
   const assets = [...used].map(id => S.assets[id]).filter(Boolean).map(a => ({ id: a.id, kind: a.kind, name: a.name, src: a.src, w: a.w, h: a.h }));
-  const P = { format: 'SIGNSTAMP-PROJECT', version: 1, app: 'Ky duyet ban ve PDF', saved: new Date().toISOString(), pdfName: S.name, pages: S.n, pdf: bytesToB64(S.bytes), assets, objs: S.objs, slots: SL, fit: FIT, stamp: stampFromForm() };
+  const P = { format: 'SIGNSTAMP-PROJECT', version: 1, app: 'Ky duyet ban ve PDF', saved: new Date().toISOString(), pdfName: S.name, pages: S.n, pdf: S.files.length > 1 ? null : bytesToB64(S.bytes), files: S.files.length > 1 ? S.files.map(f => ({ name: f.name, start: f.start, n: f.n, pdf: bytesToB64(f.bytes) })) : undefined, assets, objs: S.objs, slots: SL, fit: FIT, stamp: stampFromForm() };
   dl(new Blob([JSON.stringify(P)], { type: 'application/json' }), baseName() + '_kyduyet.json'); S.dirty = false; toast('Đã lưu dự án (kèm bản vẽ PDF)');
 }
 async function openProjectFile(f) {
@@ -964,6 +1194,11 @@ async function openProjectFile(f) {
   if (Array.isArray(P.slots) && P.slots.length) { SL = P.slots; saveSlots(); }
   if (P.fit) { FIT = Object.assign(FIT, P.fit); lsSet(LS.fit, FIT); fillFit(); }
   if (P.stamp) fillStampForm(Object.assign({}, P.stamp, { date: P.stamp.date || today() }));
+  if (Array.isArray(P.files) && P.files.length > 1) {
+    const ok = await openPdfParts(P.files.map(f => ({ name: f.name, bytes: b64ToBytes(f.pdf) }))); if (!ok) return;
+    S.objs = (P.objs || []).filter(o => o.page < S.n); S.undo = []; S.redo = []; S.sel = null;
+    renderLib(); renderSlots(); refreshObjs(); return toast('Đã mở dự án: ' + S.files.length + ' file, ' + S.objs.length + ' đối tượng');
+  }
   let bytes = P.pdf ? b64ToBytes(P.pdf) : null;
   if (!bytes) { const r = await dialog('Cần bản vẽ PDF', 'File dự án không kèm bản vẽ. Chọn lại file <b>' + esc(P.pdfName || '') + '</b>.', [{ t: 'Hủy', v: false }, { t: 'Chọn PDF…', v: true, c: 'p' }]); if (!r) return; const pf = await pickFile('fPdf'); if (!pf) return; bytes = new Uint8Array(await pf.arrayBuffer()); }
   const ok = await openPdfBytes(bytes, P.pdfName || f.name.replace(/\.json$/i, '.pdf')); if (!ok) return;
@@ -1001,12 +1236,24 @@ $('szDn').onclick = () => setFitS((FIT.s || 100) - 10); $('szUp').onclick = () =
 $('st_sig').addEventListener('change', () => { const o = lsGet(LS.opt, {}); o.stSig = $('st_sig').value; o.stSigSet = 1; lsSet(LS.opt, o); });
 ['optWhite', 'optTrim'].forEach(id => $(id).addEventListener('change', () => { const o = lsGet(LS.opt, {}); o[id] = $(id).checked; lsSet(LS.opt, o); }));
 
-$('bOpen').onclick = async () => { const f = await pickFile('fPdf'); if (f) openPdfFile(f); };
-async function openPdfFile(f) {
-  if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') return dialog('Sai định dạng', '"' + esc(f.name) + '" không phải file PDF.');
-  if (S.objs.length && S.dirty && !(await confirmBox('Mở bản vẽ khác', 'Bản vẽ hiện tại có chữ ký / dấu chưa lưu. Mở bản vẽ mới sẽ bỏ chúng.<div class="mu">Người ký, thư viện và mẫu vị trí vẫn giữ để dùng cho bản vẽ mới.</div>', 'Mở bản vẽ mới'))) return;
-  await openPdfBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+function pickFiles(id) { return new Promise(res => { const i = $(id); i.value = ''; i.onchange = () => res([...i.files]); i.click(); }); }
+$('bOpen').onclick = async () => { const fs = await pickFiles('fPdf'); if (fs.length) openPdfFiles(fs); };
+$('bAddPdf').onclick = async () => { const fs = await pickFiles('fPdf'); if (fs.length) openPdfFiles(fs, !!S.doc); };
+async function openPdfFiles(fs, append) {
+  const bad = fs.filter(f => !/\.pdf$/i.test(f.name) && f.type !== 'application/pdf'); fs = fs.filter(f => !bad.includes(f));
+  if (bad.length) toast('Bỏ qua file không phải PDF: ' + bad.map(f => f.name).join(', '), true);
+  if (!fs.length) return;
+  fs.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }));
+  if (!append && S.objs.length && S.dirty) {
+    const v = await dialog('Mở bản vẽ khác', 'Bản vẽ hiện tại có chữ ký / dấu chưa lưu.<div class="mu">Người ký, thư viện và mẫu vị trí vẫn giữ.</div>', [{ t: 'Hủy', v: 0 }, { t: 'Thêm vào bộ đang mở', v: 2 }, { t: 'Bỏ cái cũ, mở mới', v: 1, c: 'p' }]);
+    if (!v) return; append = v === 2;
+  }
+  const parts = append && S.doc ? S.files.map(f => ({ name: f.name, bytes: f.bytes })) : [];
+  for (const f of fs) parts.push({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+  const ok = await openPdfParts(parts, append && !!S.doc);
+  if (ok && parts.length > 1) toast('Đã mở ' + S.files.length + ' file PDF · ' + S.n + ' trang');
 }
+const openPdfFile = f => openPdfFiles([f]);
 $('bProjOpen').onclick = async () => { const f = await pickFile('fProj'); if (f) openProjectFile(f); };
 $('bProjSave').onclick = saveProject;
 $('bExport').onclick = () => exportPdf(false);
@@ -1019,6 +1266,37 @@ $('bAutoAll').onclick = async () => { const r = await autoSign([...Array(S.n).ke
 $('bAutoPage').onclick = async () => { const r = await autoSign([S.page]); if (r) { toast('Đã đặt ' + r.placed + ' chữ ký'); setTimeout(zoomTitleBlock, 60); } };
 $('bClearSig').onclick = async () => { const L = S.objs.filter(o => o.auto); if (!L.length) return toast('Không có chữ ký tự động nào'); pushUndo(); S.objs = S.objs.filter(o => !o.auto); S.report = null; renderReport(); refreshObjs(); toast('Đã gỡ ' + L.length + ' chữ ký tự động'); };
 $('bStamp').onclick = () => insertStamp();
+$('bStampAll').onclick = () => stampAll('approved');
+$('bCcAll').onclick = () => stampAll('cc'); $('bCc').onclick = () => insertStamp(null, 'cc');
+['cc_l1', 'cc_l2', 'cc_copy', 'cc_col'].forEach(id => $(id).addEventListener('change', () => lsSet('signstamp-cc', Object.assign(ccFromForm(), { date: '' }))));
+/* sửa ô thông tin dấu ở cột trái → mọi dấu đã đóng tự cập nhật */
+let formUndo = false;
+function applyForm(type) {
+  const f = type === 'cc' ? ccFromForm() : stampFromForm(), L = S.objs.filter(o => o.kind === 'stamp' && stType(o) === type); if (!L.length) return;
+  if (!formUndo) { pushUndo(); formUndo = true; }
+  L.forEach(o => { o.st = Object.assign({}, o.st, f); });
+  refreshObjs(); stat('Đã cập nhật ' + L.length + ' dấu ' + (type === 'cc' ? 'CONTROLLED COPY' : 'APPROVED') + '.');
+}
+['st_l1', 'st_l2', 'st_date', 'st_job', 'st_col', 'st_vcol'].forEach(id => { $(id).addEventListener('input', () => applyForm('approved')); $(id).addEventListener('change', () => { formUndo = false; }); });
+['cc_l1', 'cc_l2', 'cc_date', 'cc_copy', 'cc_col'].forEach(id => { $(id).addEventListener('input', () => applyForm('cc')); $(id).addEventListener('change', () => { formUndo = false; }); });
+$('st_sig').addEventListener('change', () => {
+  const a = S.assets[$('st_sig').value], L = S.objs.filter(o => o.kind === 'stamp' && stType(o) === 'approved'); if (!L.length) return;
+  pushUndo(); const ids = new Set(L.map(o => o.id)); S.objs = S.objs.filter(k => !ids.has(k.inStamp));
+  if (a) L.forEach(o => S.objs.push(sigInStamp(o, a))); refreshObjs(); toast('Đã đổi chữ ký trong ' + L.length + ' dấu APPROVED');
+});
+$('bDelAll').onclick = async () => {
+  if (!S.objs.length) return toast('Chưa có chữ ký hoặc dấu nào');
+  const here = S.objs.filter(o => o.page === S.page).length;
+  const v = await dialog('Xóa tất cả', 'Xóa chữ ký và dấu đã đặt? Bấm <b>↶</b> (Ctrl+Z) để lấy lại nếu lỡ tay.', [{ t: 'Hủy', v: 0 }, { t: 'Chỉ trang này (' + here + ')', v: 1 }, { t: 'Xóa hết ' + S.objs.length + ' trên mọi trang', v: 2, c: 'p' }]);
+  if (!v) return; pushUndo();
+  if (v === 1) S.objs = S.objs.filter(o => o.page !== S.page); else { S.objs = []; S.report = null; renderReport(); }
+  S.sel = null; refreshObjs(); toast(v === 1 ? 'Đã xóa trang này' : 'Đã xóa tất cả chữ ký và dấu');
+};
+$('bThShow').onclick = () => setThumbs(!$('thumbs').classList.contains('off'));
+$('bThX').onclick = () => setThumbs(true);
+$('bThW').onclick = () => setThumbs(null, !$('thumbs').classList.contains('w2'));
+setThumbs(lsGet('signstamp-thoff', false), lsGet('signstamp-th2', false));
+$('optSync').checked = SYNC; $('optSync').onchange = () => { SYNC = $('optSync').checked; lsSet('signstamp-sync', SYNC); toast(SYNC ? 'Đồng bộ BẬT: sửa 1 trang thì mọi trang sửa theo' : 'Đồng bộ TẮT: chỉ sửa trang đang xem'); };
 $('bTplSave').onclick = tplSave; $('bTplApply').onclick = () => tplApply(false); $('bQuick').onclick = quickSign;
 $('bPgPrev').onclick = () => setPage(S.page - 1); $('bPgNext').onclick = () => setPage(S.page + 1);
 $('pgIn').onchange = () => setPage((parseInt($('pgIn').value) || 1) - 1);
@@ -1030,7 +1308,8 @@ $('bHelp').onclick = () => dialog('Hướng dẫn nhanh', '<ol>' +
   '<li><b>Lần đầu:</b> ở mục ② bấm <b>+ Thêm chữ ký</b> để nạp ảnh chữ ký (PNG nền trong suốt; ảnh JPG/scan thì tích <b>Xóa nền trắng</b> + <b>Cắt viền thừa</b>). Đặt tên cho từng chữ ký.</li>' +
   '<li>Ở mục ①, mỗi dòng là chữ in trong ô tên (N.T.P.D, V.M.C, N.T.D…): chọn chữ ký tương ứng. Thiết lập này được nhớ cho lần sau.</li>' +
   '<li><b>📄 Mở PDF</b> bản vẽ → bấm <b>🎯 Tự động ký TẤT CẢ trang</b>. Công cụ đọc chữ trên bản vẽ, tìm ô tên và đặt chữ ký vào ô ngay phía trên, giữa cột, không tràn ô. Bảng kết quả cho biết trang nào không tìm thấy (✗).</li>' +
-  '<li>Dấu: điền Date / Job No. ở mục ③ → <b>＋ Chèn dấu</b>, kéo tới chỗ cần đóng. Chọn chữ ký ở “Ký vào ô Signature” để ký luôn vào dấu. Dùng <b>📑 Chép sang mọi trang</b> để đóng dấu cả bộ.</li>' +
+  '<li><b>🔗 Sửa 1 trang = sửa mọi trang</b> (trên thanh công cụ, mặc định bật): kéo, đổi cỡ, xoay, đổi chữ ký hay sửa Date/Job No. của dấu ở 1 trang thì mọi trang khác tự sửa theo. Tắt nó nếu chỉ muốn chỉnh riêng 1 trang.</li>' +
+  '<li>Dấu: điền Date / Job No. ở mục ③ → <b>✔ Đóng dấu TẤT CẢ trang</b>, công cụ tự tìm chỗ trống trên từng trang (không đè lên hình vẽ, chữ, khung tên). Đổi cỡ / sửa Date ở 1 trang thì mọi trang theo; dấu nào cần dời thì kéo riêng. Chọn chữ ký ở “Ký vào ô Signature” để ký luôn vào dấu. Dùng <b>📑 Chép sang mọi trang</b> để đóng dấu cả bộ.</li>' +
   '<li>Chỉnh: kéo để di chuyển, kéo góc để đổi cỡ (giữ tỉ lệ; Shift = tự do), chấm tròn phía trên để xoay. Bảng bên phải chỉnh số chính xác (mm), độ đậm nhạt, đổi chữ ký.</li>' +
   '<li><b>📌 Lưu bố cục trang này</b> để nhớ vị trí dấu + chữ ký. Bản vẽ sau chỉ cần mở PDF → <b>⚡ Ký nhanh cả bộ</b> (tự tìm ô ký, trang không đọc được chữ thì dùng mẫu, dấu theo mẫu).</li>' +
   '<li><b>⬇ Xuất PDF</b>: hiện bảng xác nhận, rồi tải file <i>_SIGNED.pdf</i>. Bản vẽ gốc giữ nguyên vector, khổ giấy và số trang. <b>💾 Lưu dự án</b> để mở lại chỉnh sửa sau.</li></ol>' +
@@ -1045,21 +1324,21 @@ document.addEventListener('keydown', e => {
   else if (ctrl && k === 's') { e.preventDefault(); saveProject(); }
   else if (ctrl && k === 'o') { e.preventDefault(); $('bOpen').click(); }
   else if (ctrl && k === 'd') { e.preventDefault(); dupSel(); }
-  else if ((k === '+' || k === '=' || k === '-' || k === '_') && S.sel && !ctrl) { e.preventDefault(); pushUndo(); scaleObj(selObj(), k === '+' || k === '=' ? 1.05 : 1 / 1.05); refreshObjs(); }
+  else if ((k === '+' || k === '=' || k === '-' || k === '_') && S.sel && !ctrl) { e.preventDefault(); pushUndo(); scaleObj(selObj(), k === '+' || k === '=' ? 1.05 : 1 / 1.05); edited(selObj()); }
   else if (k === 'delete' || k === 'backspace') { if (S.sel) { e.preventDefault(); delSel(); } }
   else if (k === 'pageup') { e.preventDefault(); setPage(S.page - 1); } else if (k === 'pagedown') { e.preventDefault(); setPage(S.page + 1); }
   else if (k.startsWith('arrow') && S.sel) {
     e.preventDefault(); const o = selObj(), d = (e.shiftKey ? 5 : 0.5) / MM; pushUndo();
     if (k === 'arrowleft') o.x -= d; if (k === 'arrowright') o.x += d; if (k === 'arrowup') o.y -= d; if (k === 'arrowdown') o.y += d;
     S.objs.filter(c => c.inStamp === o.id).forEach(c => { if (k === 'arrowleft') c.x -= d; if (k === 'arrowright') c.x += d; if (k === 'arrowup') c.y -= d; if (k === 'arrowdown') c.y += d; updObjEl(c); });
-    o.auto = false; updObjEl(o); renderPropsVals();
+    o.auto = false; updObjEl(o); renderPropsVals(); syncFrom(o); renderSummary();
   }
 });
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', async e => {
   e.preventDefault(); const fs = [...(e.dataTransfer && e.dataTransfer.files || [])]; if (!fs.length) return;
-  const pdf = fs.find(f => /\.pdf$/i.test(f.name)), js = fs.find(f => /\.json$/i.test(f.name)), im = fs.filter(f => /\.(png|jpe?g)$/i.test(f.name));
-  if (js) await openProjectFile(js); else if (pdf) await openPdfFile(pdf);
+  const pdfs = fs.filter(f => /\.pdf$/i.test(f.name)), pdf = pdfs[0], js = fs.find(f => /\.json$/i.test(f.name)), im = fs.filter(f => /\.(png|jpe?g)$/i.test(f.name));
+  if (js) await openProjectFile(js); else if (pdf) await openPdfFiles(pdfs);
   if (im.length) await addImages(im, 'sig');
   if (!pdf && !js && !im.length) toast('Chỉ nhận PDF, PNG/JPG hoặc .json dự án', true);
 });
@@ -1086,7 +1365,7 @@ async function seedDefaults() {
 /* khởi động */
 (async function init() {
   const opt = lsGet(LS.opt, { optWhite: true, optTrim: true }); $('optWhite').checked = opt.optWhite !== false; $('optTrim').checked = opt.optTrim !== false;
-  fillStampForm(STD); fillFit(); renderTpl(); updPageUI();
+  fillStampForm(STD); fillCcForm(CCD); fillFit(); renderTpl(); updPageUI();
   try { (await LIB.all()).forEach(a => S.assets[a.id] = a); } catch (e) { console.warn('Không mở được thư viện', e); }
   await seedDefaults();
   renderLib(); renderSlots(); renderObjList(); renderProps();
@@ -1501,8 +1780,10 @@ window.SignStamp = { S, saveProject, openProjectFile, openPdfBytes, autoSign, bu
   }
   var PAUTO = 'fabtools-pdfauto';
   function pdfAuto() { return localStorage.getItem(PAUTO) === '1'; }
+  var pjPending = null;
   async function onPdfExport(blob, name) {
     if (!T) return;
+    if (pjPending && Date.now() < pjPending.until) { pjPending.until = Date.now() + 15000; try { await addPdf(blob, name, pjPending.job); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); } return; }
     if (pdfAuto()) { try { await addPdf(blob, name); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); } return; }
     var old = $('fjxOffer'); if (old) old.remove();
     var js = await jobs(), cj = curJob();
@@ -1518,6 +1799,31 @@ window.SignStamp = { S, saveProject, openProjectFile, openPdfBytes, autoSign, bu
       d.remove();
       try { if (jid) setCur(jid); await addPdf(blob, name, jid || null); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); }
     };
+  }
+  var PDFX = /PDF/i, PDFNO = /(Chọn|Mở|Browse|Nhập|Thêm|Xem|Sang bước|Bỏ bản|Spec|📎|Job|Import|Open)/i;
+  function scanPdfBtns() {
+    if (!T) return;
+    document.querySelectorAll('button').forEach(function (b) {
+      if (b.__fjxPj || b.classList.contains('fjx-pj') || b.closest('#fjx,#fjxOffer,#fjxBg,#fjxSetBg,#jobsHub')) return;
+      var tx = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!PDFX.test(tx) || PDFNO.test(tx) || /^[A-Z]\.\s/.test(tx) || tx.length > 90 || b.closest('nav')) return;
+      b.__fjxPj = true;
+      var n = b.nextElementSibling; if (n && n.classList.contains('fjx-pj')) return;
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'fjx-pj'; x.textContent = '📎 Lưu PDF vào Kho Job';
+      x.title = 'Xuất PDF (như nút "' + tx.slice(0, 40) + '") và lưu luôn 1 bản vào Job đang chọn';
+      x.onclick = async function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var job = await ensureJob(), jj = await get('jobs', job);
+        pjPending = { job: job, until: Date.now() + 180000 };
+        toast('Đang xuất PDF… xong sẽ lưu vào Job "' + (jj ? jj.name : '') + '"');
+        b.click();
+      };
+      b.insertAdjacentElement('afterend', x);
+    });
+  }
+  function watchPdfBtns() {
+    if (!T) return; scanPdfBtns();
+    var tm = null; new MutationObserver(function () { if (tm) return; tm = setTimeout(function () { tm = null; scanPdfBtns(); }, 400); }).observe(document.body, { childList: true, subtree: true });
   }
   function isPdfBlob(o) { return o instanceof Blob && /pdf/i.test(o.type || ''); }
 
@@ -1580,6 +1886,7 @@ window.SignStamp = { S, saveProject, openProjectFile, openPdfBytes, autoSign, bu
     '#fjxHome{display:inline-flex;align-items:center;gap:4px;flex:none;background:#2a313c;color:#d6dce5!important;border:1px solid #404a59;border-radius:5px;padding:3px 10px;margin-right:10px;font:600 12.5px "Segoe UI",Arial,sans-serif;text-decoration:none;white-space:nowrap}#fjxHome:hover{border-color:#5b8fd6;background:#2d4466}#fjxHome.fix{position:fixed;left:8px;top:8px;z-index:2147483000}' +
     '#fjxOffer{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:2147483002;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:92vw;background:#1d2735;border:1px solid #3f7fd1;color:#d6dce5;border-radius:8px;padding:8px 12px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6)}' +
     '#fjxOffer select{background:#181d25;color:#d6dce5;border:1px solid #3c4553;border-radius:5px;padding:4px 6px;font:inherit}#fjxOffer button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:4px 10px;font:inherit;cursor:pointer}#fjxOffer button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#fjxOffer label{display:flex;align-items:center;gap:4px;font-size:12px;color:#a9b4c6}' +
+    '.fjx-pj{display:inline-flex;align-items:center;justify-content:center;gap:4px;background:#1d2735!important;color:#9cc3ff!important;border:1px dashed #3f7fd1!important;border-radius:5px;padding:3px 9px!important;font:600 12px "Segoe UI",Arial,sans-serif!important;cursor:pointer;margin:3px 0 3px 4px;min-height:0!important;width:auto!important}.fjx-pj:hover{background:#2d4466!important;color:#fff!important}' +
     '#jobsHub .tg.pdf{color:#ff9b8f;border-color:#c0504a}' +
     '.fjx-cl{display:flex;align-items:center;gap:6px;font-size:12px;color:#b5c6de;background:#1d2735;border:1px solid #2e4260;border-radius:6px;padding:4px 8px;margin-bottom:6px;flex-wrap:wrap}.fjx-cl b{color:#d6dce5}.fjx-sync{flex:1;color:#8d98aa;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fjx-sync.bad{color:#ff7b72;white-space:normal}' +
     '.fjx-cl button.ib{background:none;border:none;color:#9fb0c6;cursor:pointer;font-size:14px;padding:0 4px}.fjx-cl button.ib:hover{color:#fff}' +
@@ -1609,7 +1916,7 @@ window.SignStamp = { S, saveProject, openProjectFile, openPdfBytes, autoSign, bu
       document.addEventListener('drop', function (e) { e.preventDefault(); var fs = e.dataTransfer ? [].slice.call(e.dataTransfer.files) : []; if (fs.length) importMany(fs); }); }
     var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json'; fi.multiple = true; fi.id = 'fjxIn'; fi.style.display = 'none';
     fi.onchange = function () { var fs = [].slice.call(fi.files); fi.value = ''; if (!fs.length) return; if (fi.__mode === 'restore') restore(fs[0]); else importMany(fs); }; document.body.appendChild(fi);
-    addHome();
+    addHome(); watchPdfBtns();
     refresh();
   }
   function show() { bg.classList.add('on'); refresh(); }
