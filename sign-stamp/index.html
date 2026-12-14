@@ -178,7 +178,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <label>Job No.</label><input id="st_job" placeholder="AL-5571">
       <label>Màu dấu</label><div class="row" style="margin:0"><input type="color" id="st_col"><span class="mu">chữ ghi:</span><input type="color" id="st_vcol"></div>
     </div>
-    <div class="row"><button class="g grow" id="bStamp" title="Chèn dấu vào trang đang xem (chỉ khi bạn bấm)">＋ Chèn dấu vào trang này</button></div>
+    <div class="row"><button class="g grow" id="bStampAll" title="Đóng dấu APPROVED (kèm chữ ký trong dấu) lên mọi trang, cùng vị trí">✔ Đóng dấu TẤT CẢ trang</button></div>
+    <div class="row"><button class="grow" id="bStamp" title="Chèn dấu vào trang đang xem (chỉ khi bạn bấm)">＋ Chỉ trang này</button></div>
     <div class="row"><span class="mu">Ký vào ô Signature:</span><select id="st_sig" class="grow"></select></div>
   </div>
   <div class="sec">
@@ -199,6 +200,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <span style="width:10px"></span>
     <button class="sm" id="bUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button class="sm" id="bRedo" title="Làm lại (Ctrl+Y)">↷</button>
     <button class="sm" id="bHide" title="Ẩn khung chọn để xem như bản in">▣ Xem sạch</button>
+    <label class="sm" id="syncL" title="Bật: kéo, đổi cỡ, xoay, đổi chữ ký hay sửa dấu ở 1 trang thì mọi trang khác tự sửa theo" style="display:flex;align-items:center;gap:4px;background:#1d3326;border:1px solid #2f5a3e;border-radius:5px;padding:2px 8px;color:#cfe9d6;cursor:pointer"><input type="checkbox" id="optSync"> 🔗 Sửa 1 trang = sửa mọi trang</label>
     <span class="mu" style="margin-left:auto">Kéo nền để di chuyển · Ctrl+lăn chuột để zoom</span>
   </div>
   <div id="viewer">
@@ -594,7 +596,7 @@ function moveKids(d) { // chữ ký nằm trong dấu đi theo dấu
     k.x = cx - k.w / 2; k.y = cy - k.h / 2; k.rot = r1(k0.rot + o.rot - o0.rot); updObjEl(k);
   });
 }
-$('ov').addEventListener('pointerup', () => { if (drag) { const m = drag.moved; drag = null; if (m) { if (selObj() && selObj().slot) selObj().auto = false; refreshObjs(); } } });
+$('ov').addEventListener('pointerup', () => { if (drag) { const m = drag.moved, o = drag.o; drag = null; if (m) edited(o); } });
 
 /* pan nền + bỏ chọn */
 let pan = null;
@@ -628,7 +630,7 @@ function renderProps() {
   h += '<div class="row"><button class="sm" id="pDup">⧉ Nhân bản</button><button class="sm" id="pAll" title="Đặt đúng vị trí này lên mọi trang khác">📑 Chép sang mọi trang</button><button class="sm" id="pFront">⬆ Lên trên</button><button class="sm r" id="pDel">🗑 Xóa</button></div>';
   if (o.kind === 'stamp' || o.slot) h += '<button class="sm" id="pDelAll" style="margin-top:2px">🗑 Xóa cái này ở mọi trang</button>';
   el.innerHTML = h; renderPropsVals();
-  const num = (inp, fn) => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isNaN(v)) return renderPropsVals(); pushUndo(); fn(v); refreshObjs(); });
+  const num = (inp, fn) => inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (isNaN(v)) return renderPropsVals(); pushUndo(); fn(v); edited(o); });
   el.querySelectorAll('[data-p]').forEach(inp => {
     const p = inp.dataset.p;
     if (p === 'x') num(inp, v => o.x = v / MM); else if (p === 'y') num(inp, v => o.y = v / MM);
@@ -638,19 +640,19 @@ function renderProps() {
     else if (p === 'rotR' || p === 'opR') {
       let started = false;
       inp.addEventListener('input', () => { if (!started) { pushUndo(); started = true; } if (p === 'rotR') o.rot = +inp.value; else o.op = inp.value / 100; updObjEl(o); renderPropsVals(); });
-      inp.addEventListener('change', () => { started = false; refreshObjs(); });
+      inp.addEventListener('change', () => { started = false; edited(o); });
     }
   });
-  el.querySelectorAll('[data-s]').forEach(inp => { inp.value = o.st[inp.dataset.s] || ''; inp.addEventListener('change', () => { pushUndo(); o.st[inp.dataset.s] = inp.value; refreshObjs(); }); });
+  el.querySelectorAll('[data-s]').forEach(inp => { inp.value = o.st[inp.dataset.s] || ''; inp.addEventListener('change', () => { pushUndo(); o.st[inp.dataset.s] = inp.value; edited(o); }); });
   const q = id => el.querySelector('#' + id);
-  if (q('pAsset')) q('pAsset').onchange = e => { const a = S.assets[e.target.value]; if (!a) return renderProps(); pushUndo(); refitAsset(o, a); refreshObjs(); };
+  if (q('pAsset')) q('pAsset').onchange = e => { const a = S.assets[e.target.value]; if (!a) return renderProps(); pushUndo(); refitAsset(o, a); edited(o); };
   if (q('pSlot')) q('pSlot').onchange = e => { pushUndo(); o.slot = e.target.value || undefined; o.auto = false; refreshObjs(); };
   if (q('pStSigB')) q('pStSigB').onclick = () => { const a = S.assets[q('pStSig').value]; if (!a) return toast('Chọn chữ ký trước', true); pushUndo(); S.objs = S.objs.filter(k => k.inStamp !== o.id); S.objs.push(sigInStamp(o, a)); refreshObjs(); };
   { let base = null; const r = q('pSzR');
     r.addEventListener('input', () => { if (!base) { pushUndo(); base = { o: Object.assign({}, o), kids: S.objs.filter(k => k.inStamp === o.id).map(k => ({ k, k0: Object.assign({}, k) })) }; } scaleFrom(o, base, r.value / 100); renderPropsVals(); });
-    r.addEventListener('change', () => { base = null; r.value = 100; refreshObjs(); });
-    q('pSzDn').onclick = () => { pushUndo(); scaleObj(o, 1 / 1.1); refreshObjs(); };
-    q('pSzUp').onclick = () => { pushUndo(); scaleObj(o, 1.1); refreshObjs(); };
+    r.addEventListener('change', () => { base = null; r.value = 100; edited(o); });
+    q('pSzDn').onclick = () => { pushUndo(); scaleObj(o, 1 / 1.1); edited(o); };
+    q('pSzUp').onclick = () => { pushUndo(); scaleObj(o, 1.1); edited(o); };
     if (q('pSzAll')) q('pSzAll').onclick = () => { const L = S.objs.filter(x => x !== o && (o.kind === 'stamp' ? x.kind === 'stamp' : x.slot === o.slot)); if (!L.length) return toast('Không có trang nào khác'); pushUndo(); L.forEach(x => scaleObj(x, o.w / x.w)); refreshObjs(); toast('Đã đặt cùng cỡ cho ' + L.length + ' vị trí khác'); };
   }
   q('pDup').onclick = dupSel;
@@ -688,12 +690,49 @@ function scaleFrom(o, base, k) {
   updObjEl(o);
 }
 function scaleObj(o, k) { scaleFrom(o, { o: Object.assign({}, o), kids: S.objs.filter(c => c.inStamp === o.id).map(c => ({ k: c, k0: Object.assign({}, c) })) }, k); }
+/* ---------- đồng bộ chỉnh sửa giữa các trang ----------
+   Sửa chữ ký của 1 người (hoặc dấu APPROVED, hoặc chữ ký trong dấu) ở 1 trang
+   → cùng đối tượng đó ở mọi trang khác lấy đúng vị trí, cỡ, góc xoay, độ đậm, ảnh và nội dung dấu.
+   Trang khác khổ giấy: đặt theo tỉ lệ. */
+let SYNC = lsGet('signstamp-sync', true);
+function syncFrom(o) {
+  if (!SYNC || !o || S.n < 2) return 0;
+  const root = o.inStamp ? S.objs.find(x => x.id === o.inStamp) : o; if (!root) return 0;
+  const g = root.kind === 'stamp' ? (x => x.kind === 'stamp') : root.slot ? (x => x.slot === root.slot && !x.inStamp) : null;
+  if (!g) return 0;
+  const vpA = S.vps[root.page], kids = S.objs.filter(k => k.inStamp === root.id); let n = 0;
+  S.objs.filter(x => x !== root && x.page !== root.page && g(x)).forEach(t => {
+    const m = mapTo(root, vpA, S.vps[t.page], t.page);
+    ['x', 'y', 'w', 'h', 'rot', 'op', 'asset', 'st', 'boxW', 'boxH'].forEach(k => { if (m[k] !== undefined) t[k] = m[k]; else delete t[k]; });
+    t.auto = false;
+    if (root.kind === 'stamp') { S.objs = S.objs.filter(k => k.inStamp !== t.id); kids.forEach(k => { const nk = mapTo(k, vpA, S.vps[t.page], t.page); nk.inStamp = t.id; S.objs.push(nk); }); }
+    n++;
+  });
+  return n;
+}
+function edited(o) {
+  if (o && o.slot) o.auto = false;
+  const n = syncFrom(o); if (n) stat('Đã sửa theo ở ' + n + ' trang khác (🔗 đồng bộ đang bật).');
+  refreshObjs();
+}
+async function stampAll() {
+  if (!S.doc) return toast('Mở bản vẽ PDF trước', true);
+  let st = S.objs.find(o => o.kind === 'stamp' && o.page === S.page) || S.objs.find(o => o.kind === 'stamp');
+  if (!st) {
+    const tpl = lsGet(LS.tpl, null), ts = tpl && tpl.items.find(t => t.kind === 'stamp'), vp = S.vps[S.page];
+    const at = ts ? { x: (ts.x + ts.w / 2) / tpl.w * vp.width, y: (ts.y + ts.h / 2) / tpl.h * vp.height } : { x: vp.width * 0.62, y: vp.height * 0.13 };
+    st = insertStamp(at);
+  }
+  if (S.n > 1) { await copyToAllPages(st, true); }
+  setPage(st.page); select(st.id);
+  toast('Đã đóng dấu APPROVED trên ' + S.n + ' trang. Kéo dấu ở 1 trang, các trang khác tự theo.');
+}
 function delSel() { const o = selObj(); if (!o) return; pushUndo(); S.objs = S.objs.filter(x => x !== o && x.inStamp !== o.id); S.sel = null; refreshObjs(); }
 function dupSel() { const o = selObj(); if (!o) return; pushUndo(); const n = JSON.parse(JSON.stringify(o)); n.id = uid(); n.x += 8; n.y += 8; n.auto = false; S.objs.push(n); S.sel = n.id; refreshObjs(); }
-async function copyToAllPages(o) {
+async function copyToAllPages(o, silent) {
   if (S.n < 2) return toast('Bản vẽ chỉ có 1 trang');
   if (o.inStamp) { const par = S.objs.find(x => x.id === o.inStamp); if (par) o = par; } // chữ ký trong dấu: chép cả dấu
-  if (!(await confirmBox('Chép sang mọi trang', 'Đặt <b>' + esc(objName(o)) + '</b> vào đúng vị trí này trên <b>' + (S.n - 1) + '</b> trang còn lại?<div class="mu">Trang khác khổ giấy sẽ đặt theo tỉ lệ. Trang đã có cùng loại (cùng người ký / dấu) sẽ được thay.</div>', 'Chép'))) return;
+  if (!silent && !(await confirmBox('Chép sang mọi trang', 'Đặt <b>' + esc(objName(o)) + '</b> vào đúng vị trí này trên <b>' + (S.n - 1) + '</b> trang còn lại?<div class="mu">Trang khác khổ giấy sẽ đặt theo tỉ lệ. Trang đã có cùng loại (cùng người ký / dấu) sẽ được thay.</div>', 'Chép'))) return;
   pushUndo(); const vp0 = S.vps[o.page], kids = S.objs.filter(k => k.inStamp === o.id);
   for (let i = 0; i < S.n; i++) {
     if (i === o.page) continue; const vp = S.vps[i];
@@ -701,7 +740,7 @@ async function copyToAllPages(o) {
     const n = mapTo(o, vp0, vp, i); S.objs.push(n);
     kids.forEach(k => { const nk = mapTo(k, vp0, vp, i); nk.inStamp = n.id; S.objs.push(nk); });
   }
-  refreshObjs(); toast('Đã chép sang ' + (S.n - 1) + ' trang');
+  refreshObjs(); if (!silent) toast('Đã chép sang ' + (S.n - 1) + ' trang');
 }
 function sameKind(x, o) { if (o.kind === 'stamp') return x.kind === 'stamp'; if (o.slot) return x.slot === o.slot; if (o.inStamp) return false; return x.kind === 'img' && x.asset === o.asset && !x.slot && !x.inStamp; }
 function mapTo(o, vpA, vpB, page) {
@@ -1019,6 +1058,8 @@ $('bAutoAll').onclick = async () => { const r = await autoSign([...Array(S.n).ke
 $('bAutoPage').onclick = async () => { const r = await autoSign([S.page]); if (r) { toast('Đã đặt ' + r.placed + ' chữ ký'); setTimeout(zoomTitleBlock, 60); } };
 $('bClearSig').onclick = async () => { const L = S.objs.filter(o => o.auto); if (!L.length) return toast('Không có chữ ký tự động nào'); pushUndo(); S.objs = S.objs.filter(o => !o.auto); S.report = null; renderReport(); refreshObjs(); toast('Đã gỡ ' + L.length + ' chữ ký tự động'); };
 $('bStamp').onclick = () => insertStamp();
+$('bStampAll').onclick = stampAll;
+$('optSync').checked = SYNC; $('optSync').onchange = () => { SYNC = $('optSync').checked; lsSet('signstamp-sync', SYNC); toast(SYNC ? 'Đồng bộ BẬT: sửa 1 trang thì mọi trang sửa theo' : 'Đồng bộ TẮT: chỉ sửa trang đang xem'); };
 $('bTplSave').onclick = tplSave; $('bTplApply').onclick = () => tplApply(false); $('bQuick').onclick = quickSign;
 $('bPgPrev').onclick = () => setPage(S.page - 1); $('bPgNext').onclick = () => setPage(S.page + 1);
 $('pgIn').onchange = () => setPage((parseInt($('pgIn').value) || 1) - 1);
@@ -1030,7 +1071,8 @@ $('bHelp').onclick = () => dialog('Hướng dẫn nhanh', '<ol>' +
   '<li><b>Lần đầu:</b> ở mục ② bấm <b>+ Thêm chữ ký</b> để nạp ảnh chữ ký (PNG nền trong suốt; ảnh JPG/scan thì tích <b>Xóa nền trắng</b> + <b>Cắt viền thừa</b>). Đặt tên cho từng chữ ký.</li>' +
   '<li>Ở mục ①, mỗi dòng là chữ in trong ô tên (N.T.P.D, V.M.C, N.T.D…): chọn chữ ký tương ứng. Thiết lập này được nhớ cho lần sau.</li>' +
   '<li><b>📄 Mở PDF</b> bản vẽ → bấm <b>🎯 Tự động ký TẤT CẢ trang</b>. Công cụ đọc chữ trên bản vẽ, tìm ô tên và đặt chữ ký vào ô ngay phía trên, giữa cột, không tràn ô. Bảng kết quả cho biết trang nào không tìm thấy (✗).</li>' +
-  '<li>Dấu: điền Date / Job No. ở mục ③ → <b>＋ Chèn dấu</b>, kéo tới chỗ cần đóng. Chọn chữ ký ở “Ký vào ô Signature” để ký luôn vào dấu. Dùng <b>📑 Chép sang mọi trang</b> để đóng dấu cả bộ.</li>' +
+  '<li><b>🔗 Sửa 1 trang = sửa mọi trang</b> (trên thanh công cụ, mặc định bật): kéo, đổi cỡ, xoay, đổi chữ ký hay sửa Date/Job No. của dấu ở 1 trang thì mọi trang khác tự sửa theo. Tắt nó nếu chỉ muốn chỉnh riêng 1 trang.</li>' +
+  '<li>Dấu: điền Date / Job No. ở mục ③ → <b>✔ Đóng dấu TẤT CẢ trang</b>, rồi kéo dấu tới chỗ cần đóng ở 1 trang (mọi trang theo). Chọn chữ ký ở “Ký vào ô Signature” để ký luôn vào dấu. Dùng <b>📑 Chép sang mọi trang</b> để đóng dấu cả bộ.</li>' +
   '<li>Chỉnh: kéo để di chuyển, kéo góc để đổi cỡ (giữ tỉ lệ; Shift = tự do), chấm tròn phía trên để xoay. Bảng bên phải chỉnh số chính xác (mm), độ đậm nhạt, đổi chữ ký.</li>' +
   '<li><b>📌 Lưu bố cục trang này</b> để nhớ vị trí dấu + chữ ký. Bản vẽ sau chỉ cần mở PDF → <b>⚡ Ký nhanh cả bộ</b> (tự tìm ô ký, trang không đọc được chữ thì dùng mẫu, dấu theo mẫu).</li>' +
   '<li><b>⬇ Xuất PDF</b>: hiện bảng xác nhận, rồi tải file <i>_SIGNED.pdf</i>. Bản vẽ gốc giữ nguyên vector, khổ giấy và số trang. <b>💾 Lưu dự án</b> để mở lại chỉnh sửa sau.</li></ol>' +
@@ -1045,14 +1087,14 @@ document.addEventListener('keydown', e => {
   else if (ctrl && k === 's') { e.preventDefault(); saveProject(); }
   else if (ctrl && k === 'o') { e.preventDefault(); $('bOpen').click(); }
   else if (ctrl && k === 'd') { e.preventDefault(); dupSel(); }
-  else if ((k === '+' || k === '=' || k === '-' || k === '_') && S.sel && !ctrl) { e.preventDefault(); pushUndo(); scaleObj(selObj(), k === '+' || k === '=' ? 1.05 : 1 / 1.05); refreshObjs(); }
+  else if ((k === '+' || k === '=' || k === '-' || k === '_') && S.sel && !ctrl) { e.preventDefault(); pushUndo(); scaleObj(selObj(), k === '+' || k === '=' ? 1.05 : 1 / 1.05); edited(selObj()); }
   else if (k === 'delete' || k === 'backspace') { if (S.sel) { e.preventDefault(); delSel(); } }
   else if (k === 'pageup') { e.preventDefault(); setPage(S.page - 1); } else if (k === 'pagedown') { e.preventDefault(); setPage(S.page + 1); }
   else if (k.startsWith('arrow') && S.sel) {
     e.preventDefault(); const o = selObj(), d = (e.shiftKey ? 5 : 0.5) / MM; pushUndo();
     if (k === 'arrowleft') o.x -= d; if (k === 'arrowright') o.x += d; if (k === 'arrowup') o.y -= d; if (k === 'arrowdown') o.y += d;
     S.objs.filter(c => c.inStamp === o.id).forEach(c => { if (k === 'arrowleft') c.x -= d; if (k === 'arrowright') c.x += d; if (k === 'arrowup') c.y -= d; if (k === 'arrowdown') c.y += d; updObjEl(c); });
-    o.auto = false; updObjEl(o); renderPropsVals();
+    o.auto = false; updObjEl(o); renderPropsVals(); syncFrom(o); renderSummary();
   }
 });
 document.addEventListener('dragover', e => e.preventDefault());
