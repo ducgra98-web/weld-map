@@ -112,7 +112,7 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
 </head>
 <body>
 <header>
-  <div class="brand">▦ GRATING TOOL<small>v2.0 · HTML · CAD</small></div>
+  <div class="brand">▦ GRATING TOOL<small>v2.1 · HTML · CAD</small></div>
   <div class="mode">ĐẦU VÀO: <b>BẢN VẼ AFC (PDF / DXF / DWG)</b> → ĐẦU RA: <b>BẢN VẼ GIA CÔNG GRATING (PDF + DXF) + MTO (EXCEL)</b></div>
   <div class="act"><button id="bSaveData">Lưu dự án</button><button id="bLoadData">Mở dự án</button><button id="bAbout">Hướng dẫn</button><button class="clr" id="bNew" title="Xóa toàn bộ dữ liệu để bắt đầu dự án mới (file gốc không bị ảnh hưởng)">⟲ Dự án mới</button></div>
   <input type="file" id="inProj" accept=".json" hidden>
@@ -209,7 +209,7 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
           <canvas id="shCv"></canvas>
           <div id="cadPane" hidden>
             <div id="cadBar"><button data-ct="select" class="on">Chọn</button><button data-ct="line">Vẽ line</button><button data-ct="text">Thêm chữ</button><span class="sep"></span>
-              <button id="cadCopy" title="Sao chép đối tượng đang chọn (lệch 5 mm), rồi kéo để đặt">Sao chép</button><button id="cadDel" class="dng" title="Xóa (Del)">Xóa (Del)</button><span class="sep"></span>
+              <button id="cadCopy" title="Sao chép đối tượng đang chọn (lệch 5 mm), rồi kéo để đặt">Sao chép</button><button id="cadScale" title="Phóng to / thu nhỏ đối tượng đang chọn (K)">⤢ Scale (K)</button><button id="cadDel" class="dng" title="Xóa (Del)">Xóa (Del)</button><span class="sep"></span>
               <button id="cadUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="cadRedo" title="Làm lại (Ctrl+Y)">↷</button><button id="cadFit">Vừa khung</button>
               <label class="chk"><input type="checkbox" id="cadLock" checked> khóa khung tên</label><span class="grow"></span><span id="cadSelN" class="small muted"></span>
               <button id="cadDxf">Xuất DXF tờ này</button><button id="cadPdf">Xuất PDF tờ này</button><button id="cadReset" title="Bỏ mọi chỉnh sửa CAD của tờ này">Bỏ sửa tờ này</button></div>
@@ -236,6 +236,12 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
     <div style="flex:1 1 380px"><canvas id="cutCv" width="760" height="560" style="width:100%;border:1px solid var(--line)"></canvas></div></div>
   <div class="ft"><span class="muted small" id="cutArea"></span><span class="grow"></span><button class="pri" id="cutOk">Áp dụng</button><button id="cutNo">Hủy</button></div></div></div>
 <div class="modal" id="mZoom" hidden><div class="dlg wide" style="height:92vh"><div class="hd"><b id="zT">Tờ</b><button id="zX">✕</button></div><div class="bd" style="flex:1;overflow:auto;padding:0"><canvas id="zCv"></canvas></div></div></div>
+<div class="modal" id="mScl" hidden><div class="dlg"><div class="hd"><b>Scale đối tượng đang chọn</b></div><div class="bd" style="display:flex;flex-direction:column;gap:8px;padding:12px">
+  <label class="small">Hệ số scale<input id="scV" value="0.5" placeholder="0.5 · 2 · 50% · 1:5>1:10"></label>
+  <div class="small muted">Nhập hệ số (0.5 = thu nhỏ một nửa, 2 = phóng to gấp đôi), phần trăm (50%), hoặc đổi tỷ lệ chi tiết "1:5>1:10". Chữ, bán kính cũng scale theo.</div>
+  <label class="small">Điểm gốc<select id="scB"><option value="c">Tâm vùng chọn</option><option value="bl">Góc dưới trái vùng chọn</option><option value="tl">Góc trên trái vùng chọn</option></select></label>
+  <div id="scInfo" class="small"></div></div>
+  <div class="ft"><span class="grow"></span><button class="pri" id="scOk">Scale</button><button id="scNo">Hủy</button></div></div></div>
 <div class="modal" id="mOpt" hidden><div class="dlg full"><div class="hd"><b>Thêm option grating từ bản vẽ PDF / DXF / DWG</b><button id="moX">✕</button></div>
   <div class="bd" style="flex:1;display:flex;gap:12px;min-height:0">
     <div style="flex:1;display:flex;flex-direction:column;min-height:0">
@@ -257,10 +263,10 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
 <ol><li><b>A. Nhập bản vẽ AFC</b> - Chọn PDF / DWG / DXF, Nhập cả thư mục hoặc kéo thả, rồi <b>Kiểm tra tất cả</b>.</li>
 <li><b>B. Khung bản vẽ</b> - khung mặc định giống Weld Map. Điền tên bản vẽ, PROJECT TITLE, số unit, DRAWING NO., JOB NO., REV và bảng revision (BY / CHK'D / APPR). <b>Lưu làm mặc định</b> để dự án sau dùng lại. Có thể dùng khung DXF riêng.</li>
 <li><b>C. Dữ liệu grating</b> - <b>Đọc dữ liệu từ AFC</b> lấy các dòng grating từ MTO của AFC; <b>Tự nhận dạng từ hình AFC</b> đọc hướng tấm, hướng bearing bar và lỗ khoét. Kiểm tra từng dòng, sửa, bổ sung (✎ = lỗ khoét), rồi <b>Xác nhận</b>. Số lượng là cho 1 unit; nhập <b>Số unit</b> để MTO nhân lên và khung ghi "x N Units". Giá trị không có trên AFC thì để trống, không đoán.</li>
-<li><b>D. Option grating</b> - chọn loại grating (32THK 32x5 @30, 32THK 32x3 răng cưa @20, 30THK electroforged mesh 19). Chi tiết typical của option được chèn vào khung. <b>+ Thêm option grating</b>: mở bản vẽ PDF / DXF / DWG có chi tiết typical, khoanh vùng, kiểm tra thông số, lưu.</li>
+<li><b>D. Option grating</b> - chọn option grating đã thêm. Chi tiết typical của option được chèn vào khung. <b>+ Thêm option grating</b>: mở bản vẽ PDF / DXF / DWG có chi tiết typical, khoanh vùng, kiểm tra thông số, lưu.</li>
 <li><b>E. Cài đặt bản vẽ</b> - khổ giấy, tỷ lệ, vị trí chi tiết typical (tờ đầu / mọi tờ / tờ riêng), khoảng cách, chiều cao chữ.</li>
-<li><b>F. Xuất file &amp; sửa CAD</b> - <b>Tạo bản vẽ</b>, xem từng tờ, <b>✏ Sửa CAD</b> (chọn, kéo để dời, sao chép, Del xóa, nháy đúp sửa chữ, thêm chữ, vẽ line, Ctrl+Z / Ctrl+Y), rồi tải PDF / DXF / MTO.xlsx / danh mục bản vẽ / báo cáo kiểm tra, hoặc tất cả trong ZIP.</li></ol>
-<p>Giới hạn: DWG đọc bằng LibreDWG trong trình duyệt - block tham chiếu (INSERT) có thể bị thiếu, khi đó lưu DXF hoặc in PDF từ AutoCAD rồi nhập lại. PDF scan cần OCR (chưa hỗ trợ). Chi tiết typical có sẵn là bản vẽ minh họa theo thông số option; muốn đúng nét AFC thì dùng <b>+ Thêm option grating</b> lấy từ bản vẽ AFC.</p>
+<li><b>F. Xuất file &amp; sửa CAD</b> - <b>Tạo bản vẽ</b>, xem từng tờ, <b>✏ Sửa CAD</b> (chọn, kéo để dời, sao chép, Scale (K), Del xóa, nháy đúp sửa chữ, thêm chữ, vẽ line, Ctrl+Z / Ctrl+Y), rồi tải PDF / DXF / MTO.xlsx, hoặc tất cả trong ZIP (kèm file AFC đầu vào).</li></ol>
+<p>Giới hạn: DWG đọc bằng LibreDWG trong trình duyệt - block tham chiếu (INSERT) có thể bị thiếu, khi đó lưu DXF hoặc in PDF từ AutoCAD rồi nhập lại. PDF scan cần OCR (chưa hỗ trợ).</p>
 <p>File được xử lý ngay trong trình duyệt. Dùng <b>Lưu dự án</b> / <b>Mở dự án</b> để giữ dữ liệu (JSON), gồm cả option tự thêm và chỉnh sửa CAD.</p></div></div></div>
 
 <script type="module">
@@ -553,7 +559,7 @@ const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs
 const PDFJS_W = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs";
 const PDFLIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const VERSION = "2.0.0";
+const VERSION = "2.1.0";
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? (n/1024).toFixed(0)+" KB" : n+" B";
@@ -1396,7 +1402,7 @@ function runQC(L, sheets) {
   if (!S.grat.length) add("ERROR", "Data", "No grating data");
   (S.extractWarn || []).forEach(m => add("WARNING", "AFC", m));
   S.grat.forEach(g => recIssues(g).forEach(x => add(x.s, g.tag || "(no tag)", x.m)));
-  if (!getOpt(S.opt)) add("NEED CONFIRMATION", "Option grating", "Chưa chọn option grating (bước D)");
+  if (!getOpt(S.opt)) add(allOpts().length ? "NEED CONFIRMATION" : "WARNING", "Option grating", allOpts().length ? "Chưa chọn option grating (bước D)" : "Chưa có option grating - bản vẽ không có chi tiết typical (thêm ở bước D)");
   [["gtype", "Loại grating"], ["bb_size", "Bearing bar"], ["bb_pitch", "Bước bearing bar"]].forEach(([k, l]) => { if (!S.spec[k]) add("NEED CONFIRMATION", "Thông số grating", `${l} chưa có (bước D)`); });
   [["project", "Tên dự án"], ["title", "Tên bản vẽ"], ["dwg_no", "Số bản vẽ"], ["rev", "Rev"]].forEach(([k, l]) => { if (!S.proj[k]) add("WARNING", "Khung tên", `${l} đang trống (bước B)`); });
   if (S.tpl) { const need = ["{{PROJECT}}","{{DWG_NO}}","{{TITLE}}","{{REV}}","{{DATE}}","{{SHEET}}"]; const miss = need.filter(p => !S.tpl.placeholders.includes(p));
@@ -1612,9 +1618,11 @@ const outFiles = {
   report: async () => ["Grating Check Report.xlsx", await makeXlsx(reportSheets()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
 };
 async function buildZip() { const Z = await loadScript(JSZIP, "JSZip"), z = new Z(), base = dwgBase();
-  const parts = [await outFiles.pdfAll(), await outFiles.mto(), await outFiles.index(), await outFiles.report()];
+  const parts = [await outFiles.pdfAll(), await outFiles.mto()];
   for (let i = 0; i < S.sheets.length; i++) { parts.push(await outFiles.pdf(i)); parts.push(await outFiles.dxf(i)); prog((i + 1) / S.sheets.length, "Đang tạo file…"); await tick(); }
   for (const [n, d] of parts) z.file(n.endsWith(".pdf") && /_SH\d+\.pdf$/.test(n) ? "PDF/" + n : n.endsWith(".dxf") ? "DXF/" + n : n, d);
+  let nAfc = 0; for (const f of S.files) { if (!f.file) continue; z.file("AFC/" + String(f.rel || f.name).replace(/^[\\/]+/, ""), f.file); nAfc++; }
+  if (S.files.length && !nAfc) log("WARN", "ZIP: file AFC không còn trong bộ nhớ (dự án mở lại từ file) - thêm lại file AFC ở bước A nếu cần kèm vào ZIP");
   z.file("README.txt", `Grating combined fabrication drawing - ${S.proj.project || ""}\r\nGenerated by GRATING TOOL ${VERSION} (HTML) on ${new Date().toLocaleString()}\r\nSheets: ${S.sheets.length}, scale 1:${S.L.k}\r\nDXF: 1 drawing unit = 1 mm on the sheet (geometry drawn at 1:${S.L.k}). DWG: convert the DXF files with ODA File Converter or AutoCAD.\r\n`);
   prog(0, "Ready"); return [base + "_" + new Date().toISOString().slice(0, 10) + ".zip", await z.generateAsync({type: "uint8array", compression: "DEFLATE"}), "application/zip"]; }
 function renderDownloads() {
@@ -1623,7 +1631,7 @@ function renderDownloads() {
   const dxfDirect = !INFRAME || !downloads;
   $("#dlList").innerHTML = `<button data-o="pdfAll">PDF - tất cả các tờ (1 file)</button>` + S.sheets.map((s, i) => `<button data-o="pdf" data-i="${i}">PDF - ${fileBase(i)}.pdf</button>`).join("") +
     S.sheets.map((s, i) => `<button data-o="dxf" data-i="${i}" ${dxfDirect ? "" : 'title="trong trình xem này DXF được lưu trong file ZIP"'}>DXF - ${fileBase(i)}.dxf</button>`).join("") +
-    `<button data-o="mto">MTO (Excel)</button><button data-o="index">Danh mục bản vẽ (Excel)</button><button data-o="report">Báo cáo kiểm tra (Excel)</button><button disabled title="trình duyệt không ghi được DWG">DWG - mở DXF bằng AutoCAD rồi lưu DWG</button>`;
+    `<button data-o="mto">MTO (Excel)</button><button disabled title="trình duyệt không ghi được DWG">DWG - mở DXF bằng AutoCAD rồi lưu DWG</button>`;
   $$("#dlList [data-o]").forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await outFiles[b.dataset.o](+b.dataset.i); await save(...r); } catch (e) { log("ERROR", "Xuất file lỗi: " + e.message); } b.disabled = false; });
   $("#dlNote").textContent = (downloads ? "Mỗi lần lưu sẽ hỏi xác nhận. " : "") + (dxfDirect ? "" : "Trong trình xem này file .dxf nằm trong ZIP. ") + "DXF: 1 đơn vị = 1 mm trên giấy. File AFC và khung gốc không bao giờ bị ghi đè." + (S.sheets.some(s => s.edited) ? " Có tờ đã sửa CAD - file xuất dùng bản đã sửa." : "");
 }
@@ -1677,20 +1685,9 @@ function wmFrameCell(dl, s, [x0, x1, y, h], f, L = "TEXT", bold = false) {
 }
 
 // ---------------------------------------------------------------- grating options
-const OPT_BUILTIN = [
-  {id: "b32x5", name: "32THK · bearing bar 32x5 @30 · cross bar 6mm vuông xoắn @100", style: "bar",
-    spec: {gtype: "32 THK GRATING", thk: "32", bb_size: "32x5", bb_pitch: "30", cb: "6mm SQUARE TWISTED", cb_pitch: "100", edge: "32x5", serr: "", finish: "HOT DIP GALVANIZED", std: "",
-      fixing: "GR204 1.6 THK GRATING CLIP", bolt: "GR203 1/4\" x 30 LG HEX BOLT WITH NUT & WASHER", clips: ""},
-    clip: {w: 41.2, h: 25, hole: "5/16\"Ø HOLE", a: 11.2, b: 18.8, c: 11.2, dep: 15, gap: 6, scale: "1:2"}},
-  {id: "b32x3", name: "32THK · bearing bar 32x3 răng cưa @20 · cross bar 6mm vuông xoắn @100", style: "bar",
-    spec: {gtype: "32 THK GRATING", thk: "32", bb_size: "32x3", bb_pitch: "20", cb: "6mm SQUARE TWISTED", cb_pitch: "100", edge: "32x3", serr: "SERRATED", finish: "HOT DIP GALVANIZED", std: "",
-      fixing: "GR204 1.6 THK CLIP", bolt: "GR203 1/4\" x 1-1/4\" LG HEX BOLT WITH NUT & WASHER", clips: ""},
-    clip: {w: 28, h: 25, hole: "Ø7 HOLE", a: 8, b: 12, c: 8, dep: 15, gap: 6, scale: "1:5"}},
-  {id: "ef30", name: "30THK electroforged · loading bar 30x3 răng cưa · safety mesh 19mm (EN ISO 14122-2) · HDG", style: "ef",
-    spec: {gtype: "30 THK ELECTROFORGED GRATING", thk: "30", bb_size: "30x3", bb_pitch: "19", cb: "TWISTED SPACER", cb_pitch: "100", edge: "30x3", serr: "SERRATED", finish: "HOT DIP GALVANIZED", std: "EN ISO 14122-2",
-      fixing: "", bolt: "", clips: ""}}];
+const OPT_BUILTIN = []; // person removed all built-in options (2026-12-14) - only options added from PDF / DXF / DWG
 S.optCustom = store.get("gt3_opts", []) || [];
-S.opt = store.get("gt3_opt", "b32x5");
+S.opt = store.get("gt3_opt", "") || "";
 const allOpts = () => [...OPT_BUILTIN, ...S.optCustom];
 const getOpt = id => allOpts().find(o => o.id === id) || null;
 function saveOpts() { try { localStorage.setItem("gt3_opts", JSON.stringify(S.optCustom)); } catch (e) { log("WARN", "Không lưu được option vào bộ nhớ trình duyệt (quá lớn) - vẫn lưu trong file dự án (Lưu dự án)."); } store.set("gt3_opt", S.opt); }
@@ -1839,7 +1836,7 @@ function placeDetail(dl, det, box, issues, item, maxS = 2.2) {
 // ---------- option step UI (D)
 const SPEC_HINT = {clips: "VD 4 - dùng để tính bu lông / clip trong MTO (để trống = không tính)"};
 function renderOpts() {
-  const cur = S.opt; $("#optList").innerHTML = allOpts().map(o => `<label class="opt ${o.id === cur ? "on" : ""}"><input type="radio" name="gopt" value="${esc(o.id)}" ${o.id === cur ? "checked" : ""}><span><b>${esc(o.name)}</b>${o.custom ? ' <span class="badge">tự thêm</span>' : ""}<br><span class="small muted">${esc([o.spec.gtype, o.spec.bb_size && "BB " + o.spec.bb_size + (o.spec.bb_pitch ? " @" + o.spec.bb_pitch : ""), o.spec.fixing, o.spec.std, o.src].filter(Boolean).join(" · "))}</span></span></label>`).join("");
+  const cur = S.opt; $("#optList").innerHTML = allOpts().length ? "" : '<div class="small muted">Chưa có option grating. Bấm <b>+ Thêm option grating (PDF / CAD)</b> để lấy chi tiết typical từ bản vẽ.</div>'; $("#optList").innerHTML += allOpts().map(o => `<label class="opt ${o.id === cur ? "on" : ""}"><input type="radio" name="gopt" value="${esc(o.id)}" ${o.id === cur ? "checked" : ""}><span><b>${esc(o.name)}</b>${o.custom ? ' <span class="badge">tự thêm</span>' : ""}<br><span class="small muted">${esc([o.spec.gtype, o.spec.bb_size && "BB " + o.spec.bb_size + (o.spec.bb_pitch ? " @" + o.spec.bb_pitch : ""), o.spec.fixing, o.spec.std, o.src].filter(Boolean).join(" · "))}</span></span></label>`).join("");
   $$("#optList input[name=gopt]").forEach(r => r.onchange = async () => { await selectOpt(r.value); });
   $("#bOptDel").disabled = !getOpt(cur)?.custom; renderSpec(); drawOptPreview(); navBadges();
 }
@@ -1854,7 +1851,7 @@ function renderSpec() {
 function drawOptPreview() { const cv = $("#optCv"); if (!cv || !$("#sD").classList.contains("on")) return; const d = detailFor();
   if (!d) { cv.width = 10; cv.height = 10; return; } const pad = 3; drawDL(cv, d.dl, {x0: -pad, y0: -pad, x1: d.w + pad, y1: d.h + pad}); }
 $("#bOptDel").onclick = async () => { const o = getOpt(S.opt); if (!o?.custom) return; if (!await ask("Xóa option", `Xóa option <b>${esc(o.name)}</b>?`, "Xóa")) return;
-  S.optCustom = S.optCustom.filter(x => x.id !== o.id); S.opt = "b32x5"; S.spec = {...getOpt("b32x5").spec}; saveOpts(); saveLocal(); renderOpts(); };
+  S.optCustom = S.optCustom.filter(x => x.id !== o.id); S.opt = S.optCustom[0]?.id || ""; if (S.opt) S.spec = {...getOpt(S.opt).spec}; saveOpts(); saveLocal(); S.out = null; renderOpts(); };
 $("#bOptReset").onclick = async () => { const o = getOpt(S.opt); if (!o) return; S.spec = {...o.spec}; S.specSrc = {}; saveLocal(); S.out = null; renderSpec(); drawOptPreview(); };
 
 // ---------------------------------------------------------------- DWG reader (LibreDWG compiled to WebAssembly, loaded from the CDN on first use)
@@ -2056,7 +2053,7 @@ function cadDbl(p) { const hit = cadPick(p); if (hit && hit.k === "T") cadTextDl
 function cadInfo() { const n = cadView.sel.size; $("#cadSelN").textContent = n ? `Đang chọn ${n}` : ""; }
 function cadOverlay(g, V) { if (CADX.win) { const w = CADX.win, a = V.px(w.a[0], w.a[1]), b = V.px(w.b[0], w.b[1]), inside = w.b[0] >= w.a[0]; g.fillStyle = inside ? "rgba(30,111,255,.08)" : "rgba(10,160,60,.08)"; g.strokeStyle = inside ? "#1e6fff" : "#0aa03c"; g.setLineDash(inside ? [] : [6, 4]); g.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.setLineDash([]); }
   if (CADX.tool === "line" && CADX.pts.length && CADX.mouse) { const a = V.px(...CADX.pts[CADX.pts.length - 1]), b = V.px(...CADX.mouse); g.strokeStyle = "#1e6fff"; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); } }
-const CAD_HINT = {select: "Bấm để chọn (Shift = chọn thêm). Kéo chỗ trống: trái→phải chọn đối tượng nằm trọn trong khung, phải→trái chọn đối tượng chạm khung. Kéo đối tượng đã chọn để dời; phím mũi tên dời 1 mm (Shift 10 mm). Nháy đúp vào chữ để sửa. Del = xóa. Lăn chuột = phóng to, kéo chuột phải / giữa = di chuyển.",
+const CAD_HINT = {select: "Bấm để chọn (Shift = chọn thêm). Kéo chỗ trống: trái→phải chọn đối tượng nằm trọn trong khung, phải→trái chọn đối tượng chạm khung. Kéo đối tượng đã chọn để dời; phím mũi tên dời 1 mm (Shift 10 mm). Nháy đúp vào chữ để sửa. Del = xóa. K = Scale đối tượng đang chọn. Lăn chuột = phóng to, kéo chuột phải / giữa = di chuyển.",
   line: "Bấm điểm đầu rồi các điểm tiếp theo. Esc hoặc chọn công cụ khác để dừng.", text: "Bấm vào vị trí đặt chữ."};
 function cadSetTool(t) { CADX.tool = t; CADX.pts = []; CADX.mouse = null; $$("#cadBar [data-ct]").forEach(b => b.classList.toggle("on", b.dataset.ct === t)); $("#cadHint").textContent = CAD_HINT[t]; cadView?.draw(); }
 function cadToggle(on) { CADX.on = on; $("#cadPane").hidden = !on; $("#shCv").hidden = on; $("#bCad").classList.toggle("on", on); $("#bCad").textContent = on ? "✓ Xong sửa CAD" : "✏ Sửa CAD";
@@ -2065,6 +2062,17 @@ function cadOpen() { const sh = cadSheet(); if (!sh) return; cadView.dl = sh.dl;
   $("#cadState").textContent = sh.edited ? `Tờ ${S.shIdx + 1}: đã sửa CAD` : `Tờ ${S.shIdx + 1}`; }
 function cadDel() { if (!cadView?.sel.size) return; cadPush(); const sh = cadSheet(), n = cadView.sel.size; sh.dl.it = sh.dl.it.filter(i => !cadView.sel.has(i)); cadView.dl = sh.dl; cadView.sel.clear(); cadDone("xóa " + n + " đối tượng"); cadInfo(); }
 function cadCopy() { if (!cadView?.sel.size) return; cadPush(); const sh = cadSheet(), cp = [...cadView.sel].map(i => moveItem(JSON.parse(JSON.stringify(i)), 5, -5)); sh.dl.it.push(...cp); cadView.sel = new Set(cp); cadDone("sao chép " + cp.length + " đối tượng (lệch 5 mm, kéo để đặt)"); cadInfo(); }
+function cadScale(f, base) { if (!cadView?.sel.size || !(f > 0) || f === 1) return; cadPush();
+  const sel = [...cadView.sel], bb = sel.map(itemBox).reduce((a, b) => ({x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1)}));
+  const [bx, by] = base === "bl" ? [bb.x0, bb.y0] : base === "tl" ? [bb.x0, bb.y1] : [(bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2];
+  for (const i of sel) { if (i.p) i.p = i.p.map(([x, y]) => [bx + (x - bx) * f, by + (y - by) * f]); if ("x" in i) { i.x = bx + (i.x - bx) * f; i.y = by + (i.y - by) * f; } if ("r" in i) i.r *= f; if ("h" in i) i.h *= f; }
+  cadDone(`scale ${sel.length} đối tượng x${r1(f * 1000) / 1000}`); }
+function parseScale(v) { v = String(v || "").trim().replace(",", "."); let m = v.match(/^1\s*:\s*([\d.]+)\s*(?:>|->|→|sang|to)\s*1\s*:\s*([\d.]+)$/i); if (m) return (+m[1]) / (+m[2]);
+  m = v.match(/^([\d.]+)\s*[:/]\s*([\d.]+)$/); if (m) return (+m[1]) / (+m[2]); m = v.match(/^([\d.]+)\s*%$/); if (m) return +m[1] / 100; return +v; }
+function cadScaleDlg() { if (!cadView?.sel.size) { log("WARN", "CAD: chọn đối tượng trước rồi bấm Scale"); return; } $("#mScl").hidden = false; $("#scV").focus(); $("#scV").select();
+  const upd = () => { const f = parseScale($("#scV").value); $("#scInfo").textContent = f > 0 && isFinite(f) ? "hệ số x" + r1(f * 1000) / 1000 + (f < 1 ? " (thu nhỏ)" : f > 1 ? " (phóng to)" : "") : "giá trị không hợp lệ"; }; $("#scV").oninput = upd; upd();
+  $("#scOk").onclick = () => { const f = parseScale($("#scV").value); if (!(f > 0) || !isFinite(f)) return; $("#mScl").hidden = true; cadScale(f, $("#scB").value); cadView.draw(); };
+  $("#scNo").onclick = () => $("#mScl").hidden = true; $("#scV").onkeydown = e => { if (e.key === "Enter") $("#scOk").click(); else if (e.key === "Escape") $("#scNo").click(); }; }
 function cadNudge(dx, dy) { if (!cadView?.sel.size) return; cadPush(); for (const i of cadView.sel) { const o = moveItem(i, dx, dy); Object.assign(i, o); } cadDone(); }
 function cadUndo(redo) { const A = redo ? CADX.redo : CADX.undo, B = redo ? CADX.undo : CADX.redo, st = A.pop(); if (!st) return; const sh = S.sheets[st.idx]; if (!sh) return;
   B.push({idx: st.idx, it: JSON.stringify(sh.dl.it)}); sh.dl.it = JSON.parse(st.it); if (st.idx !== S.shIdx) { S.shIdx = st.idx; } cadOpen(); cadDone(redo ? "làm lại" : "hoàn tác"); }
@@ -2075,14 +2083,15 @@ function cadTextDlg(item, at) { $("#mTxt").hidden = false; $("#txV").value = ite
   $("#txNo").onclick = () => $("#mTxt").hidden = true; }
 $("#bCad").onclick = () => { if (!S.out || !S.sheets.length) { ask("Sửa CAD", "Bấm <b>Tạo bản vẽ</b> trước, sau đó sửa CAD trên từng tờ."); return; } cadToggle(!CADX.on); };
 $$("#cadBar [data-ct]").forEach(b => b.onclick = () => cadSetTool(b.dataset.ct));
-$("#cadDel").onclick = cadDel; $("#cadCopy").onclick = cadCopy; $("#cadUndo").onclick = () => cadUndo(false); $("#cadRedo").onclick = () => cadUndo(true);
+$("#cadDel").onclick = cadDel; $("#cadCopy").onclick = cadCopy; $("#cadScale").onclick = cadScaleDlg; $("#cadUndo").onclick = () => cadUndo(false); $("#cadRedo").onclick = () => cadUndo(true);
 $("#cadFit").onclick = () => cadOpen(); $("#cadLock").onchange = e => { CADX.lockFrame = e.target.checked; cadView.sel.clear(); cadView.draw(); cadInfo(); };
 $("#cadReset").onclick = async () => { const sh = cadSheet(); if (!sh?.edited) return; if (!await ask("Bỏ sửa CAD", `Bỏ mọi chỉnh sửa CAD của tờ ${S.shIdx + 1} và vẽ lại tờ này từ dữ liệu?`, "Bỏ sửa")) return;
   const L = layout(), sheets = composeSheets(L), ns = sheets[S.shIdx]; if (ns) { cadPush(); sh.dl = ns.dl; sh.edited = false; saveCad(); cadOpen(); log("INFO", `CAD: tờ ${S.shIdx + 1} vẽ lại từ dữ liệu`); } };
 $("#cadDxf").onclick = async () => { try { await save(...await outFiles.dxf(S.shIdx)); } catch (e) { log("ERROR", e.message); } };
 $("#cadPdf").onclick = async () => { try { await save(...await outFiles.pdf(S.shIdx)); } catch (e) { log("ERROR", e.message); } };
-document.addEventListener("keydown", e => { if (!CADX.on || $("#sF").classList.contains("on") === false || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || !$("#mTxt").hidden) return;
+document.addEventListener("keydown", e => { if (!CADX.on || $("#sF").classList.contains("on") === false || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || !$("#mTxt").hidden || !$("#mScl").hidden) return;
   const k = e.key; if (k === "Delete" || k === "Backspace") { e.preventDefault(); cadDel(); } else if (k === "Escape") { CADX.pts = []; CADX.mouse = null; cadView.sel.clear(); cadSetTool("select"); cadInfo(); }
+  else if (!e.ctrlKey && !e.metaKey && k.toLowerCase() === "k") { e.preventDefault(); cadScaleDlg(); }
   else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); cadUndo(e.shiftKey); } else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "y") { e.preventDefault(); cadUndo(true); }
   else if (k.startsWith("Arrow")) { e.preventDefault(); const s = e.shiftKey ? 10 : 1; cadNudge(k === "ArrowLeft" ? -s : k === "ArrowRight" ? s : 0, k === "ArrowDown" ? -s : k === "ArrowUp" ? s : 0); } });
 // edited sheets are kept with the project (browser storage + project file)
