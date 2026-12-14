@@ -1604,17 +1604,318 @@ footer{background:#20252e}
 .log{background:#20252e}
 .dlg{background:#20252e}
 [style*="background:#fff"],[style*="background: #fff"],[style*="background-color:#fff"]{background:#20252e!important}
-[style*="background:#f2f7ff"],[style*="background: #f2f7ff"],[style*="background-color:#f2f7ff"]{background:#1b283c!important}
 [style*="background:#e1f3e6"],[style*="background: #e1f3e6"],[style*="background-color:#e1f3e6"]{background:#1b3c24!important}
-[style*="background:#e3edfb"],[style*="background: #e3edfb"],[style*="background-color:#e3edfb"]{background:#1b293c!important}
-[style*="background:#fff8e6"],[style*="background: #fff8e6"],[style*="background-color:#fff8e6"]{background:#3c331b!important}
-[style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
 [style*="background:#f7f8fb"],[style*="background: #f7f8fb"],[style*="background-color:#f7f8fb"]{background:#1b233c!important}
-[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
-[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
+[style*="background:#eef1f6"],[style*="background: #eef1f6"],[style*="background-color:#eef1f6"]{background:#1b273c!important}
+[style*="background:#e3edfb"],[style*="background: #e3edfb"],[style*="background-color:#e3edfb"]{background:#1b293c!important}
 [style*="background:#eef0f4"],[style*="background: #eef0f4"],[style*="background-color:#eef0f4"]{background:#262c37!important}
+[style*="background:#fff8e6"],[style*="background: #fff8e6"],[style*="background-color:#fff8e6"]{background:#3c331b!important}
+[style*="background:#fbfcfd"],[style*="background: #fbfcfd"],[style*="background-color:#fbfcfd"]{background:#20252e!important}
+[style*="background:#e8f0fb"],[style*="background: #e8f0fb"],[style*="background-color:#e8f0fb"]{background:#1b293c!important}
 [style*="background:#f5f8fd"],[style*="background: #f5f8fd"],[style*="background-color:#f5f8fd"]{background:#1b273c!important}
+[style*="background:#f2f7ff"],[style*="background: #f2f7ff"],[style*="background-color:#f2f7ff"]{background:#1b283c!important}
 [style*="background:white"],[style*="background: white"]{background:#20252e!important}
 </style>
+
+<script>window.__JOB_TOOL={id:'grating',name:'Grating',save:function(){document.getElementById('bSaveData').click()},open:function(){document.getElementById('bLoadData').click()},ready:function(){return !!document.getElementById('bLoadData')}};</script>
+<script id="fabJobs">
+/* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
+   Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.
+   Không đổi chức năng của công cụ: chỉ bắt file .json mà công cụ tự tạo khi bấm Lưu,
+   và đưa file đó lại vào chức năng Mở dự án của công cụ. */
+(function () {
+  'use strict';
+  var T = window.__JOB_TOOL || null;            // null = trang chính
+  var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
+  var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
+
+  /* ---------- IndexedDB ---------- */
+  var dbp = null;
+  function db() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (res, rej) {
+      var r = indexedDB.open(DBN, 1);
+      r.onupgradeneeded = function () {
+        var d = r.result;
+        if (!d.objectStoreNames.contains('jobs')) d.createObjectStore('jobs', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('files')) d.createObjectStore('files', { keyPath: 'id' }).createIndex('job', 'job');
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    return dbp;
+  }
+  function tx(store, mode, fn) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction(store, mode), s = t.objectStore(store), out;
+        var r = fn(s); if (r) r.onsuccess = function () { out = r.result; };
+        t.oncomplete = function () { res(out); };
+        t.onerror = function () { rej(t.error); }; t.onabort = function () { rej(t.error || new Error('Lỗi lưu: bộ nhớ trình duyệt có thể đã đầy')); };
+      });
+    });
+  }
+  var all = function (st) { return tx(st, 'readonly', function (s) { return s.getAll(); }); };
+  var get = function (st, id) { return tx(st, 'readonly', function (s) { return s.get(id); }); };
+  var put = function (st, v) { return tx(st, 'readwrite', function (s) { return s.put(v); }); };
+  var del = function (st, id) { return tx(st, 'readwrite', function (s) { return s.delete(id); }); };
+  var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+  function filesOf(job) { return tx('files', 'readonly', function (s) { return s.index('job').getAll(job); }); }
+  function touchJob(id) { return get('jobs', id).then(function (j) { if (j) { j.updated = Date.now(); return put('jobs', j); } }); }
+  async function jobs() { var a = await all('jobs'); a.sort(function (x, y) { return x.name.localeCompare(y.name, 'vi', { numeric: true }); }); return a; }
+  async function newJob(name) { var j = { id: uid(), name: name, created: Date.now(), updated: Date.now() }; await put('jobs', j); return j; }
+  async function delJob(id) { var f = await filesOf(id); for (var i = 0; i < f.length; i++) await del('files', f[i].id); await del('jobs', id); }
+  function curJob() { return localStorage.getItem(CUR) || ''; }
+  function setCur(id) { localStorage.setItem(CUR, id || ''); }
+
+  /* ---------- tiện ích ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function sz(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function dt(t) { var d = new Date(t), p = function (x) { return String(x).padStart(2, '0'); }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function dl(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); origClick.call(a); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
+  function toast(msg, bad) {
+    var t = document.createElement('div'); t.className = 'fjx-toast' + (bad ? ' bad' : ''); t.textContent = msg; document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, bad ? 7000 : 4000);
+  }
+
+  /* ---------- bắt file công cụ lưu ra / đưa file vào công cụ ---------- */
+  var origClick = HTMLAnchorElement.prototype.click, origInClick = HTMLInputElement.prototype.click, origURL = URL.createObjectURL;
+  var nativeSave = window.showSaveFilePicker, nativeOpen = window.showOpenFilePicker;
+  var cap = null, opn = null, blobs = new Map();
+
+  function fakeHandle(rec) {
+    var h = {
+      kind: 'file', name: rec.name, __fjx: rec.id,
+      getFile: async function () { var r = await get('files', rec.id); return new File([r ? r.data : ''], rec.name, { type: 'application/json', lastModified: r ? r.saved : Date.now() }); },
+      createWritable: async function () {
+        var parts = [];
+        return {
+          write: async function (d) { if (d && typeof d === 'object' && d.type === 'write') d = d.data; if (d && typeof d === 'object' && (d.type === 'seek' || d.type === 'truncate')) return; parts.push(d); },
+          seek: async function () {}, truncate: async function () {}, abort: async function () { parts = []; },
+          close: async function () { await storeRec(rec, new Blob(parts, { type: 'application/json' })); }
+        };
+      },
+      queryPermission: async function () { return 'granted'; }, requestPermission: async function () { return 'granted'; },
+      isSameEntry: async function (o) { return !!o && o.__fjx === rec.id; }
+    };
+    return h;
+  }
+  async function storeRec(rec, blob) {
+    rec.data = blob; rec.size = blob.size; rec.saved = Date.now();
+    await put('files', rec); await touchJob(rec.job);
+    var j = await get('jobs', rec.job);
+    toast('Đã lưu vào Job "' + (j ? j.name : '?') + '": ' + rec.name);
+    if (cap && cap.rec === rec) disarmSave(true);
+    refresh();
+  }
+  async function recFor(job, name) {
+    var ex = (await filesOf(job)).filter(function (f) { return f.tool === T.id && f.name === name; })[0];
+    return ex || { id: uid(), job: job, tool: T.id, name: name, size: 0, saved: Date.now(), data: new Blob([]) };
+  }
+  function fixName(n) { n = String(n || '').trim().replace(/[\\/:*?"<>|]+/g, '_'); if (n && !/\.json$/i.test(n)) n += '.json'; return n; }
+
+  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if (cap && o instanceof Blob) blobs.set(u, o); return u; };
+  HTMLAnchorElement.prototype.click = function () {
+    if (cap && this.download && /\.json$/i.test(this.download) && blobs.has(this.href)) {
+      var b = blobs.get(this.href), self = this, c = cap;
+      recFor(c.job, c.name || self.download).then(function (rec) { c.rec = rec; return storeRec(rec, b); }).then(function () { if (cap === c) disarmSave(); }).catch(function (e) { toast('Không lưu được vào Job: ' + e.message, true); disarmSave(); });
+      return;
+    }
+    return origClick.apply(this, arguments);
+  };
+  HTMLInputElement.prototype.click = function () {
+    if (opn && this.type === 'file') {
+      var f = opn.file; disarmOpen();
+      try { var dt2 = new DataTransfer(); dt2.items.add(f); this.files = dt2.files; this.dispatchEvent(new Event('change', { bubbles: true })); this.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { toast('Không mở được: ' + e.message, true); }
+      return;
+    }
+    return origInClick.apply(this, arguments);
+  };
+  function armSave(job, name) {
+    cap = { job: job, name: name, rec: null, timer: setTimeout(function () { disarmSave(); }, 180000) };
+    window.showSaveFilePicker = async function (opts) {
+      var c = cap; disarmSave(); if (!c) return nativeSave ? nativeSave.apply(window, arguments) : Promise.reject(new DOMException('Hủy', 'AbortError'));
+      var rec = await recFor(c.job, c.name || fixName(opts && opts.suggestedName) || (T.id + '_project.json'));
+      cap = { job: c.job, rec: rec, timer: setTimeout(function () { disarmSave(); }, 180000) };   // chờ công cụ ghi xong
+      return fakeHandle(rec);
+    };
+    refresh();
+  }
+  function disarmSave() {
+    if (cap && cap.timer) clearTimeout(cap.timer);
+    cap = null; blobs.clear();
+    if (nativeSave) window.showSaveFilePicker = nativeSave; else { try { delete window.showSaveFilePicker; } catch (e) { window.showSaveFilePicker = undefined; } }
+    refresh();
+  }
+  function armOpen(rec, file) {
+    opn = { rec: rec, file: file, timer: setTimeout(disarmOpen, 60000) };
+    window.showOpenFilePicker = async function () { var o = opn; disarmOpen(); if (!o) return nativeOpen ? nativeOpen.apply(window, arguments) : Promise.reject(new DOMException('Hủy', 'AbortError')); return [fakeHandle(o.rec)]; };
+  }
+  function disarmOpen() {
+    if (opn && opn.timer) clearTimeout(opn.timer); opn = null;
+    if (nativeOpen) window.showOpenFilePicker = nativeOpen; else { try { delete window.showOpenFilePicker; } catch (e) { window.showOpenFilePicker = undefined; } }
+  }
+  async function openRec(id) {
+    var r = await get('files', id); if (!r) return toast('Không tìm thấy file trong Job', true);
+    var f = new File([r.data], r.name, { type: 'application/json', lastModified: r.saved });
+    setCur(r.job); hide();
+    armOpen(r, f);
+    try { await T.open(f); } catch (e) { disarmOpen(); toast('Không mở được: ' + e.message, true); }
+    setTimeout(function () { if (opn && opn.rec === r) disarmOpen(); }, 3000);
+    setTimeout(refresh, 500);
+  }
+  async function saveNow() {
+    var job = curJob(); if (!job || !(await get('jobs', job))) return toast('Chọn hoặc tạo Job trước', true);
+    var name = fixName(($('fjxName') || {}).value);
+    if (name) { var ex = (await filesOf(job)).some(function (f) { return f.tool === T.id && f.name === name; }); if (ex && !confirm('Job này đã có "' + name + '". Ghi đè?')) return; }
+    armSave(job, name);
+    try { await T.save(); } catch (e) { disarmSave(); toast('Công cụ không lưu được: ' + e.message, true); }
+  }
+
+  /* ---------- sao lưu / nhập ---------- */
+  async function backup(jobId) {
+    var js = jobId ? [await get('jobs', jobId)] : await jobs(), fs = [];
+    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) fs.push({ id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, size: f[k].size, saved: f[k].saved, text: await f[k].data.text() }); }
+    var o = { format: 'FABTOOLS-JOBS', version: 1, exported: new Date().toISOString(), jobs: js, files: fs };
+    var d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    dl(new Blob([JSON.stringify(o)], { type: 'application/json' }), (jobId ? 'JOB_' + js[0].name.replace(/[\\/:*?"<>|]+/g, '_') : 'TAT_CA_JOB') + '_saoluu_' + stamp + '.json');
+  }
+  async function restore(file) {
+    var o; try { o = JSON.parse(await file.text()); } catch (e) { return toast('File không đọc được', true); }
+    if (!o || o.format !== 'FABTOOLS-JOBS') return toast('Đây không phải file sao lưu Job', true);
+    var nj = 0, nf = 0;
+    for (var i = 0; i < o.jobs.length; i++) { var j = o.jobs[i], ex = await get('jobs', j.id); if (!ex) { await put('jobs', j); nj++; } }
+    for (var k = 0; k < o.files.length; k++) {
+      var f = o.files[k], cur = await get('files', f.id);
+      if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, size: f.size, saved: f.saved, data: new Blob([f.text], { type: 'application/json' }) }); nf++; }
+    }
+    toast('Đã nhập: ' + nj + ' Job mới, ' + nf + ' file mới / mới hơn'); refresh();
+  }
+
+  /* ---------- giao diện ---------- */
+  var css = '#fjxBtn{position:fixed;right:14px;bottom:52px;z-index:2147483000;background:#2f6db8;color:#fff;border:1px solid #2f6db8;border-radius:18px;padding:6px 14px;font:600 13px "Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.45);max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#fjxBtn:hover{background:#3a7fd6}' +
+    '#fjxBg{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}#fjxBg.on{display:flex}' +
+    '#fjx{background:#20252e;color:#d6dce5;border:1px solid #353d4a;border-radius:10px;width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;font:13.5px/1.45 "Segoe UI",Arial,sans-serif;box-shadow:0 16px 48px rgba(0,0,0,.6)}' +
+    '#fjx .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #353d4a;background:#0d1117;border-radius:10px 10px 0 0}#fjx .hd b{font-size:15px;flex:1}' +
+    '#fjx .bd{padding:12px 16px;overflow:auto}#fjx .ft{padding:10px 16px;border-top:1px solid #353d4a;display:flex;flex-wrap:wrap;gap:8px;align-items:center}' +
+    '#fjx button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:5px 11px;font:inherit;cursor:pointer;min-height:0}#fjx button:hover{border-color:#5b8fd6}' +
+    '#fjx button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#fjx button.g{background:#11806f;border-color:#11806f;color:#fff}#fjx button.r{color:#ff7b72}#fjx button.sm{padding:2px 8px;font-size:12px}' +
+    '#fjx input,#fjx select{background:#181d25;color:#d6dce5;border:1px solid #3c4553;border-radius:5px;padding:5px 8px;font:inherit}' +
+    '#fjx .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}#fjx .row select{min-width:220px;flex:1}#fjx .row input{flex:1;min-width:200px}' +
+    '#fjx h4{margin:14px 0 6px;font-size:13px;color:#a9b4c6;text-transform:uppercase;letter-spacing:.4px}' +
+    '#fjx table{width:100%;border-collapse:collapse}#fjx th,#fjx td{text-align:left;padding:5px 6px;border-bottom:1px solid #2d3440;vertical-align:middle}#fjx th{background:#262c37;color:#a9b4c6;font-weight:600;font-size:12px}' +
+    '#fjx td.a{white-space:nowrap;text-align:right}#fjx .mu{color:#8d98aa;font-size:12px}#fjx .note{background:#1d2735;border:1px solid #2e4260;color:#b5c6de;border-radius:6px;padding:7px 10px;font-size:12.5px}' +
+    '#fjx .wait{background:#3a2f17;border:1px solid #6b5420;color:#f1dcaa;border-radius:6px;padding:7px 10px;margin-top:8px;display:flex;gap:8px;align-items:center}' +
+    '#fjx .tg{display:inline-block;font-size:11px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:4px;padding:0 6px;margin-right:6px}' +
+    '#fjx a{color:#7fb0ff}' +
+    '.fjx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:2147483002;background:#1d3326;border:1px solid #2f5a3e;color:#cfe9d6;padding:8px 16px;border-radius:6px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)}.fjx-toast.bad{background:#3b1f1d;border-color:#6e3430;color:#f3c4bf}';
+  function $(id) { return document.getElementById(id); }
+  var bg, box, btn, inline = null;
+
+  function build() {
+    var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    bg = document.createElement('div'); bg.id = 'fjxBg'; bg.innerHTML = '<div id="fjx"></div>'; document.body.appendChild(bg);
+    box = $('fjx');
+    bg.addEventListener('mousedown', function (e) { if (e.target === bg) hide(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bg.classList.contains('on')) hide(); });
+    if (T) { btn = document.createElement('button'); btn.id = 'fjxBtn'; btn.type = 'button'; btn.onclick = show; document.body.appendChild(btn); }
+    else { inline = $('jobsHub'); }
+    var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json'; fi.id = 'fjxIn'; fi.style.display = 'none';
+    fi.onchange = function () { var f = fi.files[0]; fi.value = ''; if (f) restore(f); }; document.body.appendChild(fi);
+    refresh();
+  }
+  function show() { bg.classList.add('on'); refresh(); }
+  function hide() { if (bg) bg.classList.remove('on'); }
+
+  async function refresh() {
+    if (!box) return;
+    var js = await jobs(), cj = curJob();
+    if (cj && !js.some(function (j) { return j.id === cj; })) { cj = ''; setCur(''); }
+    if (!cj && js.length) { cj = js[0].id; setCur(cj); }
+    var cur = js.filter(function (j) { return j.id === cj; })[0];
+    if (btn) btn.textContent = '📁 Job: ' + (cur ? cur.name : 'chưa chọn');
+    if (T) await renderTool(js, cur); else await renderHub(js);
+  }
+  function jobBar(js, cur) {
+    return '<div class="row"><select id="fjxSel">' + (js.length ? js.map(function (j) { return '<option value="' + j.id + '"' + (cur && j.id === cur.id ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') : '<option value="">(chưa có Job nào)</option>') + '</select>' +
+      '<button class="g" data-a="new">+ Job mới</button><button data-a="ren"' + (cur ? '' : ' disabled') + '>Đổi tên</button><button class="r" data-a="deljob"' + (cur ? '' : ' disabled') + '>Xóa Job</button></div>';
+  }
+  var NOTE = '<div class="note">Job và file chỉ lưu trong <b>trình duyệt này trên máy này</b> (dùng chung cho mọi công cụ trên link). Máy khác hoặc trình duyệt khác sẽ không thấy. Xóa dữ liệu duyệt web sẽ mất, nên bấm <b>Sao lưu</b> định kỳ.</div>';
+  async function renderTool(js, cur) {
+    var mine = [], other = {};
+    if (cur) (await filesOf(cur.id)).forEach(function (f) { if (f.tool === T.id) mine.push(f); else other[f.tool] = (other[f.tool] || 0) + 1; });
+    mine.sort(function (a, b) { return b.saved - a.saved; });
+    var o = Object.keys(other).map(function (k) { return (TOOLS[k] || k) + ': ' + other[k]; }).join(', ');
+    box.innerHTML = '<div class="hd"><b>📁 Job – ' + esc(T.name) + '</b><button data-a="x">✕</button></div><div class="bd">' + NOTE + jobBar(js, cur) +
+      (cur ? '<h4>Lưu dự án đang làm vào Job "' + esc(cur.name) + '"</h4><div class="row"><input id="fjxName" placeholder="Tên file (để trống = tên công cụ tự đặt)"><button class="p" data-a="save">💾 Lưu vào Job</button></div>' +
+        (T.hint ? '<div class="mu">' + T.hint + '</div>' : '') +
+        (cap ? '<div class="wait">⏳ Đang chờ công cụ lưu. Nếu công cụ hiện hộp thoại thì trả lời hộp thoại đó.<button class="sm" data-a="cancel">Hủy</button></div>' : '') +
+        '<h4>Dự án ' + esc(T.name) + ' trong Job (' + mine.length + ')</h4>' +
+        (mine.length ? '<table><tr><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + mine.map(function (f) {
+          return '<tr><td>' + esc(f.name) + '</td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
+        }).join('') + '</table>' : '<div class="mu">Chưa có file nào của công cụ này trong Job.</div>') +
+        (o ? '<div class="mu" style="margin-top:8px">Công cụ khác trong Job này: ' + esc(o) + '. Xem tất cả ở <a href="' + BASE + '">trang chính</a>.</div>' : '')
+        : '<div class="mu" style="margin-top:8px">Bấm <b>+ Job mới</b> để tạo thư mục cho job đầu tiên.</div>') +
+      '</div><div class="ft"><button data-a="bk1"' + (cur ? '' : ' disabled') + '>Sao lưu Job này</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button><span class="mu" style="flex:1;text-align:right"><a href="' + BASE + '">← Trang chính</a></span></div>';
+    wire(box, cur);
+  }
+  async function renderHub(js) {
+    var el = inline; if (!el) return;
+    var h = '<div id="fjx" style="width:auto;max-height:none;box-shadow:none"><div class="hd"><b>📁 Kho Job</b></div><div class="bd">' + NOTE +
+      '<div class="row"><button class="g" data-a="new">+ Job mới</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button></div>';
+    if (!js.length) h += '<div class="mu" style="margin-top:8px">Chưa có Job nào. Tạo Job ở đây hoặc bằng nút <b>📁 Job</b> góc phải dưới trong mỗi công cụ.</div>';
+    for (var i = 0; i < js.length; i++) {
+      var j = js[i], f = (await filesOf(j.id)).sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
+      h += '<h4 style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:#d6dce5">📁 ' + esc(j.name) + ' <span class="mu">(' + f.length + ' file, sửa ' + dt(j.updated) + ')</span><span style="flex:1"></span>' +
+        '<button class="sm" data-a="ren" data-j="' + j.id + '">Đổi tên</button><button class="sm" data-a="bk1" data-j="' + j.id + '">Sao lưu</button><button class="sm r" data-a="deljob" data-j="' + j.id + '">Xóa</button></h4>';
+      h += f.length ? '<table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + f.map(function (x) {
+        return '<tr><td><span class="tg">' + esc(TOOLS[x.tool] || x.tool) + '</span></td><td>' + esc(x.name) + '</td><td class="mu">' + dt(x.saved) + '</td><td class="mu">' + sz(x.size) + '</td><td class="a"><a href="' + BASE + x.tool + '/?jobfile=' + x.id + '&v=' + Date.now() + '"><button class="sm g">Mở</button></a> <button class="sm" data-a="dl" data-id="' + x.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + x.id + '">Xóa</button></td></tr>';
+      }).join('') + '</table>' : '<div class="mu">Job trống. Mở một công cụ, bấm 📁 Job rồi Lưu vào Job.</div>';
+    }
+    el.innerHTML = h + '</div></div>';
+    wire(el, null);
+  }
+  function wire(root, cur) {
+    var sel = root.querySelector('#fjxSel'); if (sel) sel.onchange = function () { setCur(sel.value); refresh(); };
+    root.querySelectorAll('[data-a]').forEach(function (b) {
+      b.onclick = async function (e) {
+        e.preventDefault(); var a = b.getAttribute('data-a'), id = b.getAttribute('data-id'), jid = b.getAttribute('data-j') || (cur && cur.id);
+        try {
+          if (a === 'x') hide();
+          else if (a === 'new') { var n = prompt('Tên Job mới (vd số job / dự án):', ''); if (n && n.trim()) { var j = await newJob(n.trim()); setCur(j.id); refresh(); } }
+          else if (a === 'ren') { var jj = await get('jobs', jid); var nn = jj && prompt('Đổi tên Job:', jj.name); if (nn && nn.trim()) { jj.name = nn.trim(); await put('jobs', jj); refresh(); } }
+          else if (a === 'deljob') { var jd = await get('jobs', jid); var c = (await filesOf(jid)).length; if (jd && confirm('Xóa Job "' + jd.name + '" và ' + c + ' file trong đó? Không hoàn tác được (nên Sao lưu trước).')) { await delJob(jid); refresh(); } }
+          else if (a === 'save') await saveNow();
+          else if (a === 'cancel') disarmSave();
+          else if (a === 'open') await openRec(id);
+          else if (a === 'dl') { var r = await get('files', id); if (r) dl(r.data, r.name); }
+          else if (a === 'delf') { var rf = await get('files', id); if (rf && confirm('Xóa file "' + rf.name + '" khỏi Job?')) { await del('files', id); refresh(); } }
+          else if (a === 'bk1') await backup(jid);
+          else if (a === 'bkall') await backup(null);
+          else if (a === 'imp') origInClick.call($('fjxIn'));
+        } catch (err) { toast('Lỗi: ' + (err && err.message || err), true); }
+      };
+    });
+  }
+
+  /* ---------- mở file từ trang chính (?jobfile=...) ---------- */
+  async function autoOpen() {
+    var id = new URLSearchParams(location.search).get('jobfile'); if (!id || !T) return;
+    history.replaceState(null, '', location.pathname);
+    var t0 = Date.now();
+    while (!(T.ready ? T.ready() : true) && Date.now() - t0 < 60000) await new Promise(function (r) { setTimeout(r, 300); });
+    await new Promise(function (r) { setTimeout(r, 800); });
+    openRec(id);
+  }
+
+  window.FabJobs = { refresh: refresh, show: show };
+  function start() { build(); autoOpen(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+</script>
 </body>
 </html>
