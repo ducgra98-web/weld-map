@@ -504,7 +504,7 @@ function insertStamp(at) {
 function sigInStamp(st, a, id) {
   const lx = st.w * 0.75 - st.w / 2, ly = st.h * 0.48 - st.h / 2, t = st.rot * Math.PI / 180;
   const cx = st.x + st.w / 2 + lx * Math.cos(t) - ly * Math.sin(t), cy = st.y + st.h / 2 + lx * Math.sin(t) + ly * Math.cos(t);
-  const bw = st.w * 0.42, bh = st.h * 0.42, k = Math.min(bw / a.w, bh / a.h), w = a.w * k, h = a.h * k;
+  const bw = st.w * 0.5, bh = st.h * 0.5, k = Math.min(bw / a.w, bh / a.h), w = a.w * k, h = a.h * k;
   return { id: id || uid(), page: st.page, kind: 'img', asset: a.id, x: cx - w / 2, y: cy - h / 2, w, h, rot: st.rot, op: 1, inStamp: st.id, boxW: bw, boxH: bh };
 }
 function renderStampSig() { const v = $('st_sig').value || lsGet(LS.opt, {}).stSig || ''; $('st_sig').innerHTML = assetOptions(v, 'sig'); }
@@ -942,7 +942,7 @@ function fillFit() { $('fitW').value = FIT.w; $('fitH').value = FIT.h; $('fitDy'
   pushUndo(); auto.forEach(o => { const s = SL.find(x => x.id === o.slot), a = S.assets[o.asset]; if (!s || !a) return; const n = placeInCell(s, a, o.cell, o.page); n.id = o.id; Object.assign(o, n); }); refreshObjs();
 }));
 ['st_l1', 'st_l2', 'st_job', 'st_col', 'st_vcol'].forEach(id => $(id).addEventListener('change', () => { Object.assign(STD, stampFromForm()); lsSet(LS.stamp, Object.assign({}, STD, { date: '' })); }));
-$('st_sig').addEventListener('change', () => { const o = lsGet(LS.opt, {}); o.stSig = $('st_sig').value; lsSet(LS.opt, o); });
+$('st_sig').addEventListener('change', () => { const o = lsGet(LS.opt, {}); o.stSig = $('st_sig').value; o.stSigSet = 1; lsSet(LS.opt, o); });
 ['optWhite', 'optTrim'].forEach(id => $(id).addEventListener('change', () => { const o = lsGet(LS.opt, {}); o[id] = $(id).checked; lsSet(LS.opt, o); }));
 
 $('bOpen').onclick = async () => { const f = await pickFile('fPdf'); if (f) openPdfFile(f); };
@@ -1020,10 +1020,9 @@ async function seedDefaults() {
       const a = { id: d.id, kind: 'sig', name: d.name, src: d.src, w: d.w, h: d.h, added: 1 + D.indexOf(d) };
       try { await LIB.put(a); } catch (e) { }
       S.assets[a.id] = a; done[d.id] = 1;
-      const sl = SL.find(x => norm(x.label) === norm(d.slot));
-      if (sl && !sl.asset) sl.asset = a.id; else if (!sl) SL.push({ id: 's' + uid(), label: d.slot, asset: a.id });
-      if (d.stamp) { const o = lsGet(LS.opt, {}); if (!o.stSig) { o.stSig = a.id; lsSet(LS.opt, o); } }
-    } else if (!S.assets[d.id]) continue;
+      if (d.slot) { const sl = SL.find(x => norm(x.label) === norm(d.slot)); if (sl && !sl.asset) sl.asset = a.id; else if (!sl) SL.push({ id: 's' + uid(), label: d.slot, asset: a.id }); }
+    }
+    if (d.stamp && S.assets[d.id]) { const o = lsGet(LS.opt, {}); if (!o.stSig || (o.stSig.startsWith('def-') && !o.stSigSet)) { o.stSig = d.id; lsSet(LS.opt, o); } }
   }
   lsSet('signstamp-defs-seeded', done); saveSlots();
 }
