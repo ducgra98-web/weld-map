@@ -1627,8 +1627,8 @@ footer{background:#20252e}
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
-  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF' };
+  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT', 'sign-stamp': 'KÝ' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -1804,6 +1804,7 @@ footer{background:#20252e}
     if (/"app"\s*:\s*"PIPING ISO SPOOL CUTTING TOOL"/.test(h) || /_cutting_project\.json$/i.test(name)) return 'pipe-cutting';
     if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
     if (/"tool"\s*:\s*"GRATING TOOL"/.test(text) || /^GratingTool_project/i.test(name)) return 'grating';
+    if (/"format"\s*:\s*"SIGNSTAMP-PROJECT"/.test(h) || /_kyduyet\.json$/i.test(name)) return 'sign-stamp';
     if (/\.plateproj\.json$/i.test(name) || /^\{"v":2,"name":/.test(h)) return 'steel-cutting';
     return '';
   }

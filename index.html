@@ -36,11 +36,12 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
 <div class="sh"><h2>CÔNG CỤ</h2></div>
 <div class="hint">Chọn công cụ để mở. Trong mỗi công cụ có nút <b>📁 Job</b> ở góc phải dưới để lưu dự án vào Job.</div>
 <div class="grid">
-<a class="tool" href="weld-map/?v=202612140259"><span class="tag">WELD MAP</span><h3>Weld Map Generator</h3><p>Tạo Weld Map từ bản vẽ PDF: ô W, bảng Weld Map, WPS, NDT, xuất PDF, Excel, DXF.</p></a>
-<a class="tool" href="pipe-cutting/?v=202612140259"><span class="tag">PIPE</span><h3>Pipe Cutting Tool</h3><p>Bóc tách ống, cắt ống và MTO từ bản vẽ ISO.</p></a>
-<a class="tool" href="steel-cutting/?v=202612140259"><span class="tag">PLATE / STEEL</span><h3>Steel Plate Cutting &amp; MTO</h3><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
-<a class="tool" href="bolt-tightening/?v=202612140259"><span class="tag">BOLT</span><h3>Bolt Tightening Tool</h3><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
-<a class="tool" href="grating/?v=202612140259"><span class="tag">GRATING</span><h3>Grating Tool</h3><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
+<a class="tool" href="weld-map/?v=202612140330"><span class="tag">WELD MAP</span><h3>Weld Map Generator</h3><p>Tạo Weld Map từ bản vẽ PDF: ô W, bảng Weld Map, WPS, NDT, xuất PDF, Excel, DXF.</p></a>
+<a class="tool" href="pipe-cutting/?v=202612140330"><span class="tag">PIPE</span><h3>Pipe Cutting Tool</h3><p>Bóc tách ống, cắt ống và MTO từ bản vẽ ISO.</p></a>
+<a class="tool" href="steel-cutting/?v=202612140330"><span class="tag">PLATE / STEEL</span><h3>Steel Plate Cutting &amp; MTO</h3><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
+<a class="tool" href="bolt-tightening/?v=202612140330"><span class="tag">BOLT</span><h3>Bolt Tightening Tool</h3><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
+<a class="tool" href="grating/?v=202612140330"><span class="tag">GRATING</span><h3>Grating Tool</h3><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
+<a class="tool" href="sign-stamp/?v=202612140330"><span class="tag">KÝ DUYỆT</span><h3>Ký duyệt bản vẽ PDF</h3><p>Tự tìm ô N.T.P.D / V.M.C / N.T.D và chèn chữ ký hàng loạt, đóng dấu APPROVED, xuất PDF giữ nguyên vector.</p></a>
 </div>
 </main>
 </div>
@@ -54,8 +55,8 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
-  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF' };
+  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT', 'sign-stamp': 'KÝ' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -231,6 +232,7 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
     if (/"app"\s*:\s*"PIPING ISO SPOOL CUTTING TOOL"/.test(h) || /_cutting_project\.json$/i.test(name)) return 'pipe-cutting';
     if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
     if (/"tool"\s*:\s*"GRATING TOOL"/.test(text) || /^GratingTool_project/i.test(name)) return 'grating';
+    if (/"format"\s*:\s*"SIGNSTAMP-PROJECT"/.test(h) || /_kyduyet\.json$/i.test(name)) return 'sign-stamp';
     if (/\.plateproj\.json$/i.test(name) || /^\{"v":2,"name":/.test(h)) return 'steel-cutting';
     return '';
   }
