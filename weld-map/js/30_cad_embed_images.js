@@ -1,0 +1,2 @@
+async function cadEmbedImages(doc){for(const pg of doc.getPages()){if(!pg.__cadImgs)continue;for(const e of pg.__cadImgs){try{const im=await doc.embedPng(e.src);const name=pg.node.newXObject('Image',im.ref);const m=e.m;
+  pg.pushOperators(PDFLib.pushGraphicsState(),PDFLib.concatTransformationMatrix(m[0],m[1],m[2],m[3],m[4],m[5]),PDFLib.drawObject(name),PDFLib.popGraphicsState())}catch(err){console.warn(err)}}}}
