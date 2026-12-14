@@ -2837,7 +2837,7 @@ footer{background:#20252e}
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Sign & Stamp' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -3014,6 +3014,7 @@ footer{background:#20252e}
     if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
     if (/"tool"\s*:\s*"GRATING TOOL"/.test(text) || /^GratingTool_project/i.test(name)) return 'grating';
     if (/\.plateproj\.json$/i.test(name) || /^\{"v":2,"name":/.test(h)) return 'steel-cutting';
+    if (/"format"\s*:\s*"SIGNSTAMP-PROJECT"/.test(h) || /_SIGNSTAMP\.json$/i.test(name)) return 'sign-stamp';
     return '';
   }
   function fileUrl(f) { return BASE + f.tool + '/?jobfile=' + f.id + '&v=' + Date.now(); }

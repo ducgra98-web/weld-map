@@ -31,6 +31,7 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
 <a class="tool" href="steel-cutting/?v=202612140244"><span class="tag">PLATE / STEEL</span><h2>Steel Plate Cutting &amp; MTO</h2><p>Bóc tách thép tấm, cutting list và MTO.</p></a>
 <a class="tool" href="bolt-tightening/?v=202612140244"><span class="tag">BOLT</span><h2>Bolt Tightening Tool</h2><p>Đánh dấu FJ, bu lông, gasket MTO, lực siết và báo cáo siết bu lông.</p></a>
 <a class="tool" href="grating/?v=202612140244"><span class="tag">GRATING</span><h2>Grating Tool</h2><p>Bóc tách grating: panel, kích thước và MTO.</p></a>
+<a class="tool" href="sign-stamp/?v=202612141200"><span class="tag">SIGN / STAMP</span><h2>Sign &amp; Stamp</h2><p>Chèn chữ ký và dấu APPROVED vào bản vẽ PDF: tự nhận diện bảng Revision, xuất PDF giữ nguyên vector.</p></a>
 </main>
 <section style="max-width:1100px;width:100%;margin:0 auto;padding:4px 32px 20px"><div id="jobsHub"></div></section>
 <footer>Dữ liệu dự án chỉ lưu trên máy của bạn, không gửi đi đâu. Nếu thấy bản cũ, bấm Ctrl+F5.</footer>
@@ -43,7 +44,7 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Sign & Stamp' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -220,6 +221,7 @@ footer{max-width:1100px;width:100%;margin:0 auto;padding:16px 32px 24px;color:va
     if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
     if (/"tool"\s*:\s*"GRATING TOOL"/.test(text) || /^GratingTool_project/i.test(name)) return 'grating';
     if (/\.plateproj\.json$/i.test(name) || /^\{"v":2,"name":/.test(h)) return 'steel-cutting';
+    if (/"format"\s*:\s*"SIGNSTAMP-PROJECT"/.test(h) || /_SIGNSTAMP\.json$/i.test(name)) return 'sign-stamp';
     return '';
   }
   function fileUrl(f) { return BASE + f.tool + '/?jobfile=' + f.id + '&v=' + Date.now(); }
