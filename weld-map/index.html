@@ -5471,7 +5471,8 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
     var job = curJob(); if (!job || !(await get('jobs', job))) return toast('Chọn hoặc tạo Job trước', true);
     var name = fixName(($('fjxName') || {}).value);
     if (name) { var ex = (await filesOf(job)).some(function (f) { return f.tool === T.id && f.name === name; }); if (ex && !confirm('Job này đã có "' + name + '". Ghi đè?')) return; }
-    armSave(job, name);
+    armSave(job, name); hide();
+    toast('Đang lưu vào Job… nếu công cụ hỏi thì trả lời hộp thoại của công cụ');
     try { await T.save(); } catch (e) { disarmSave(); toast('Công cụ không lưu được: ' + e.message, true); }
   }
 
@@ -5493,6 +5494,32 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
       if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, size: f.size, saved: f.saved, data: new Blob([f.text], { type: 'application/json' }) }); nf++; }
     }
     toast('Đã nhập: ' + nj + ' Job mới, ' + nf + ' file mới / mới hơn'); refresh();
+  }
+
+  /* ---------- nhận biết file thuộc công cụ nào ---------- */
+  function detect(text, name) {
+    var h = text.slice(0, 4000);
+    if (/"format"\s*:\s*"FABTOOLS-JOBS"/.test(h)) return 'backup';
+    if (/"format"\s*:\s*"JEN-AEC-TP-WELDMAP"/.test(text.slice(0, 200000)) || /_PROJECT\.json$/.test(name)) return 'weld-map';
+    if (/"app"\s*:\s*"PIPING ISO SPOOL CUTTING TOOL"/.test(h) || /_cutting_project\.json$/i.test(name)) return 'pipe-cutting';
+    if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
+    if (/"tool"\s*:\s*"GRATING TOOL"/.test(text) || /^GratingTool_project/i.test(name)) return 'grating';
+    if (/\.plateproj\.json$/i.test(name) || /^\{"v":2,"name":/.test(h)) return 'steel-cutting';
+    return '';
+  }
+  function fileUrl(f) { return BASE + f.tool + '/?jobfile=' + f.id + '&v=' + Date.now(); }
+  async function importLocal(file) {
+    var text = await file.text(), tool = detect(text, file.name);
+    if (tool === 'backup') return restore(file);
+    if (!tool) return toast('Không nhận ra file "' + file.name + '" thuộc công cụ nào', true);
+    var job = curJob();
+    if (!job || !(await get('jobs', job))) { var js = await jobs(); job = js.length ? js[0].id : (await newJob('Nhập từ máy')).id; setCur(job); }
+    var ex = (await filesOf(job)).filter(function (f) { return f.tool === tool && f.name === file.name; })[0];
+    var rec = ex || { id: uid(), job: job, tool: tool, name: file.name };
+    rec.data = new Blob([text], { type: 'application/json' }); rec.size = rec.data.size; rec.saved = Date.now();
+    await put('files', rec); await touchJob(job);
+    toast('Mở bằng ' + TOOLS[tool] + '…');
+    location.href = fileUrl(rec);
   }
 
   /* ---------- giao diện ---------- */
@@ -5522,10 +5549,12 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
     box = $('fjx');
     bg.addEventListener('mousedown', function (e) { if (e.target === bg) hide(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bg.classList.contains('on')) hide(); });
-    if (T) { btn = document.createElement('button'); btn.id = 'fjxBtn'; btn.type = 'button'; btn.onclick = show; document.body.appendChild(btn); }
-    else { inline = $('jobsHub'); }
+    if (T) { btn = document.createElement('button'); btn.id = 'fjxBtn'; btn.type = 'button'; btn.onclick = function () { if (cap) { disarmSave(); toast('Đã hủy lưu vào Job'); } else show(); }; document.body.appendChild(btn); }
+    else { inline = $('jobsHub');
+      document.addEventListener('dragover', function (e) { e.preventDefault(); });
+      document.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) importLocal(f); }); }
     var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json'; fi.id = 'fjxIn'; fi.style.display = 'none';
-    fi.onchange = function () { var f = fi.files[0]; fi.value = ''; if (f) restore(f); }; document.body.appendChild(fi);
+    fi.onchange = function () { var f = fi.files[0]; fi.value = ''; if (!f) return; if (fi.__mode === 'open') importLocal(f); else restore(f); }; document.body.appendChild(fi);
     refresh();
   }
   function show() { bg.classList.add('on'); refresh(); }
@@ -5537,7 +5566,7 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
     if (cj && !js.some(function (j) { return j.id === cj; })) { cj = ''; setCur(''); }
     if (!cj && js.length) { cj = js[0].id; setCur(cj); }
     var cur = js.filter(function (j) { return j.id === cj; })[0];
-    if (btn) btn.textContent = '📁 Job: ' + (cur ? cur.name : 'chưa chọn');
+    if (btn) btn.textContent = cap ? '⏳ Đang lưu vào Job… (bấm để hủy)' : '📁 Job: ' + (cur ? cur.name : 'chưa chọn');
     if (T) await renderTool(js, cur); else await renderHub(js);
   }
   function jobBar(js, cur) {
@@ -5546,19 +5575,21 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
   }
   var NOTE = '<div class="note">Job và file chỉ lưu trong <b>trình duyệt này trên máy này</b> (dùng chung cho mọi công cụ trên link). Máy khác hoặc trình duyệt khác sẽ không thấy. Xóa dữ liệu duyệt web sẽ mất, nên bấm <b>Sao lưu</b> định kỳ.</div>';
   async function renderTool(js, cur) {
-    var mine = [], other = {};
-    if (cur) (await filesOf(cur.id)).forEach(function (f) { if (f.tool === T.id) mine.push(f); else other[f.tool] = (other[f.tool] || 0) + 1; });
+    var mine = [], others = [];
+    if (cur) (await filesOf(cur.id)).forEach(function (f) { if (f.tool === T.id) mine.push(f); else others.push(f); });
+    others.sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
     mine.sort(function (a, b) { return b.saved - a.saved; });
-    var o = Object.keys(other).map(function (k) { return (TOOLS[k] || k) + ': ' + other[k]; }).join(', ');
     box.innerHTML = '<div class="hd"><b>📁 Job – ' + esc(T.name) + '</b><button data-a="x">✕</button></div><div class="bd">' + NOTE + jobBar(js, cur) +
       (cur ? '<h4>Lưu dự án đang làm vào Job "' + esc(cur.name) + '"</h4><div class="row"><input id="fjxName" placeholder="Tên file (để trống = tên công cụ tự đặt)"><button class="p" data-a="save">💾 Lưu vào Job</button></div>' +
         (T.hint ? '<div class="mu">' + T.hint + '</div>' : '') +
         (cap ? '<div class="wait">⏳ Đang chờ công cụ lưu. Nếu công cụ hiện hộp thoại thì trả lời hộp thoại đó.<button class="sm" data-a="cancel">Hủy</button></div>' : '') +
         '<h4>Dự án ' + esc(T.name) + ' trong Job (' + mine.length + ')</h4>' +
         (mine.length ? '<table><tr><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + mine.map(function (f) {
-          return '<tr><td>' + esc(f.name) + '</td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
+          return '<tr><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
         }).join('') + '</table>' : '<div class="mu">Chưa có file nào của công cụ này trong Job.</div>') +
-        (o ? '<div class="mu" style="margin-top:8px">Công cụ khác trong Job này: ' + esc(o) + '. Xem tất cả ở <a href="' + BASE + '">trang chính</a>.</div>' : '')
+        (others.length ? '<h4>File của công cụ khác trong Job (' + others.length + ')</h4><table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th></th></tr>' + others.map(function (f) {
+          return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
+        }).join('') + '</table>' : '')
         : '<div class="mu" style="margin-top:8px">Bấm <b>+ Job mới</b> để tạo thư mục cho job đầu tiên.</div>') +
       '</div><div class="ft"><button data-a="bk1"' + (cur ? '' : ' disabled') + '>Sao lưu Job này</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button><span class="mu" style="flex:1;text-align:right"><a href="' + BASE + '">← Trang chính</a></span></div>';
     wire(box, cur);
@@ -5566,16 +5597,17 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
   async function renderHub(js) {
     var el = inline; if (!el) return;
     var h = '<div id="fjx" style="width:auto;max-height:none;box-shadow:none"><div class="hd"><b>📁 Kho Job</b></div><div class="bd">' + NOTE +
-      '<div class="row"><button class="g" data-a="new">+ Job mới</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button></div>';
+      '<div class="row"><button class="g" data-a="new">+ Job mới</button><button class="p" data-a="loc">📂 Mở file dự án từ máy…</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button></div>';
     if (!js.length) h += '<div class="mu" style="margin-top:8px">Chưa có Job nào. Tạo Job ở đây hoặc bằng nút <b>📁 Job</b> góc phải dưới trong mỗi công cụ.</div>';
     for (var i = 0; i < js.length; i++) {
       var j = js[i], f = (await filesOf(j.id)).sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
       h += '<h4 style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:14px;color:#d6dce5">📁 ' + esc(j.name) + ' <span class="mu">(' + f.length + ' file, sửa ' + dt(j.updated) + ')</span><span style="flex:1"></span>' +
         '<button class="sm" data-a="ren" data-j="' + j.id + '">Đổi tên</button><button class="sm" data-a="bk1" data-j="' + j.id + '">Sao lưu</button><button class="sm r" data-a="deljob" data-j="' + j.id + '">Xóa</button></h4>';
       h += f.length ? '<table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + f.map(function (x) {
-        return '<tr><td><span class="tg">' + esc(TOOLS[x.tool] || x.tool) + '</span></td><td>' + esc(x.name) + '</td><td class="mu">' + dt(x.saved) + '</td><td class="mu">' + sz(x.size) + '</td><td class="a"><a href="' + BASE + x.tool + '/?jobfile=' + x.id + '&v=' + Date.now() + '"><button class="sm g">Mở</button></a> <button class="sm" data-a="dl" data-id="' + x.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + x.id + '">Xóa</button></td></tr>';
+        return '<tr><td><span class="tg">' + esc(TOOLS[x.tool] || x.tool) + '</span></td><td><a href="' + fileUrl(x) + '">' + esc(x.name) + '</a></td><td class="mu">' + dt(x.saved) + '</td><td class="mu">' + sz(x.size) + '</td><td class="a"><a href="' + BASE + x.tool + '/?jobfile=' + x.id + '&v=' + Date.now() + '"><button class="sm g">Mở</button></a> <button class="sm" data-a="dl" data-id="' + x.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + x.id + '">Xóa</button></td></tr>';
       }).join('') + '</table>' : '<div class="mu">Job trống. Mở một công cụ, bấm 📁 Job rồi Lưu vào Job.</div>';
     }
+    h += '<div class="mu" style="margin-top:10px">Có thể kéo thả file dự án .json từ máy vào trang này: tự nhận ra công cụ, cất vào Job đang chọn rồi mở đúng công cụ đó.</div>';
     el.innerHTML = h + '</div></div>';
     wire(el, null);
   }
@@ -5596,7 +5628,9 @@ document.addEventListener('click',e=>{const t=e.target&&e.target.closest&&e.targ
           else if (a === 'delf') { var rf = await get('files', id); if (rf && confirm('Xóa file "' + rf.name + '" khỏi Job?')) { await del('files', id); refresh(); } }
           else if (a === 'bk1') await backup(jid);
           else if (a === 'bkall') await backup(null);
-          else if (a === 'imp') origInClick.call($('fjxIn'));
+          else if (a === 'imp') { $('fjxIn').__mode = 'restore'; origInClick.call($('fjxIn')); }
+          else if (a === 'loc') { $('fjxIn').__mode = 'open'; origInClick.call($('fjxIn')); }
+          else if (a === 'go') { var g = await get('files', id); if (g) { if (T && g.tool === T.id) await openRec(id); else location.href = fileUrl(g); } }
         } catch (err) { toast('Lỗi: ' + (err && err.message || err), true); }
       };
     });
