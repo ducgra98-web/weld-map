@@ -1,0 +1,1580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRATING TOOL</title>
+<style>
+/* VOICE: plant-floor engineering software - calm, exact, dense but legible
+   IDEA: a drawing register / transmittal: AFC logged, data confirmed, sheets issued
+   PICTURE: the register tables and the live sheet preview
+   COLOUR and TYPE: drafting navy + white, status stamps green/amber/red/violet; system UI sans
+   LAYOUT: section rail left (A-E workflow), work area, progress + log footer */
+:root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;
+--pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--need:#6a3fb5;--pend:#7a8294;--head:#0f1d33}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:13.5px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button{padding:6px 12px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer;min-height:32px;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--pri)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #4c8be0;outline-offset:1px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--pri);color:#fff;border-color:var(--pri)}.acc{background:var(--acc);color:#fff;border-color:var(--acc)}.dng{color:var(--err)}
+input,select{padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:#fff;min-height:30px}
+.muted{color:var(--muted)}.grow{flex:1}.small{font-size:12px}
+header{display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--head);color:#fff;flex-wrap:wrap}
+.brand{font-weight:700;font-size:15px;letter-spacing:.4px}.brand small{color:#9fb0cc;font-weight:400;margin-left:6px}
+.mode{font-size:12px;color:#cfd9ea;background:#22375a;padding:3px 10px;border-radius:10px}
+header .act{margin-left:auto;display:flex;gap:6px}header .act button{background:#22375a;color:#fff;border-color:#35527f}
+.wrap{flex:1;display:flex;min-height:0}
+nav{flex:0 0 196px;background:#fff;border-right:1px solid var(--line);padding:8px 0}
+nav a{display:flex;justify-content:space-between;gap:6px;align-items:center;padding:9px 14px;color:var(--ink);text-decoration:none;border-left:3px solid transparent}
+nav a.on{background:#e8f0fb;border-left-color:var(--pri);font-weight:600}
+.badge{background:#eef0f4;color:var(--muted);border-radius:8px;padding:1px 7px;font-size:11px;white-space:nowrap}.badge.ok{background:#e1f3e6;color:var(--pass)}
+main{flex:1;display:flex;padding:12px 14px;overflow:hidden}
+.sec{display:none;flex:1;flex-direction:column;min-height:0}.sec.on{display:flex}
+.sh{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}.sh h2{margin:0;font-size:16px}
+.chip{display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;font-weight:600;white-space:nowrap;color:#fff}
+.s-PASS{background:var(--pass)}.s-WARNING{background:var(--warn)}.s-ERROR{background:var(--err)}.s-NEED{background:var(--need)}.s-PENDING{background:var(--pend)}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.sep{width:1px;height:24px;background:var(--line);margin:0 3px}
+.chk{display:flex;gap:5px;align-items:center;color:var(--muted)}
+.split{flex:1;display:flex;gap:10px;min-height:0}
+.tw{flex:1 1 0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;position:relative}
+.tw.drag{outline:3px dashed #4c8be0;outline-offset:-6px;background:#f2f7ff}
+table{width:100%;border-collapse:collapse}
+th,td{padding:5px 7px;border-bottom:1px solid #edf0f4;text-align:left;white-space:nowrap;vertical-align:middle}
+th{position:sticky;top:0;background:#f7f8fb;font-size:12px;color:var(--muted);z-index:1}
+td.msg{white-space:normal;min-width:200px;max-width:340px;font-size:12px;color:#3a4254}
+td.nm{max-width:290px;overflow:hidden;text-overflow:ellipsis}.r{text-align:right;font-variant-numeric:tabular-nums}.c{text-align:center}
+#tbl tbody tr{cursor:pointer}#tbl tbody tr:hover{background:#f5f8fd}tbody tr.sel{background:#e3edfb}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.det{flex:0 0 min(560px,42%);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.det h3{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:14px;word-break:break-all}
+.kv{display:grid;grid-template-columns:124px minmax(0,1fr);gap:3px 8px;padding:10px 12px;font-size:12px}.kv div:nth-child(odd){color:var(--muted)}.kv div{word-break:break-word}
+.subh{padding:8px 12px 2px;font-weight:600;font-size:12px;color:var(--muted)}
+.cks{padding:0 12px 8px}.cks div{display:flex;gap:8px;align-items:flex-start;padding:3px 0;font-size:12px}
+.prev{padding:8px 12px;border-top:1px solid var(--line)}.prev canvas{width:100%;border:1px solid var(--line);background:#fff;display:block}
+.pb{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.pages{width:100%;font-size:11px}.pages td,.pages th{padding:3px 5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px}
+.card h4{margin:0 0 8px;font-size:13px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px}
+.fgrid label{display:flex;flex-direction:column;font-size:11.5px;color:var(--muted);gap:2px}
+.fgrid label input,.fgrid label select{color:var(--ink);font-size:13px}
+.src{font-size:10.5px;color:#8a93a6}
+.scroll{overflow:auto;flex:1;min-height:0}
+#gt input,#gt select{min-height:28px;padding:3px 5px;font-size:12.5px}
+#gt td{padding:3px 4px}#gt .num{width:72px;text-align:right}#gt .tag{width:84px}#gt .mat{width:112px}#gt .typ{width:128px}#gt .rem{width:150px}#gt .qty{width:52px;text-align:right}
+#gt tr.edited td{background:#fff8e6}#gt tr.conf td:first-child{box-shadow:inset 3px 0 var(--pass)}
+.g2{display:grid;grid-template-columns:230px 170px;gap:6px 10px;margin:6px 0;align-items:center}
+footer{border-top:1px solid var(--line);background:#fff}
+.prog{position:relative;height:22px;background:#eef1f6}.prog i{position:absolute;inset:0 auto 0 0;width:0;background:#9cc3f5;transition:width .15s}
+.prog span{position:relative;padding:0 10px;line-height:22px;font-size:12px}
+.log{height:96px;overflow:auto;font:11.5px/1.45 Consolas,monospace;padding:4px 10px;background:#fbfcfd}.log .WARN{color:var(--warn)}.log .ERROR{color:var(--err)}
+.modal{position:fixed;inset:0;background:rgba(10,20,40,.38);display:flex;align-items:center;justify-content:center;z-index:9}.modal[hidden]{display:none}
+.dlg{background:#fff;border-radius:8px;width:min(620px,94vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dlg.wide{width:min(1100px,96vw)}
+.dlg .hd{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dlg .bd{padding:12px 14px;overflow:auto}.dlg .ft{display:flex;gap:6px;padding:10px 14px;border-top:1px solid var(--line);align-items:center}
+textarea{width:100%;height:240px;font:12px Consolas,monospace}
+.cutrow{display:grid;grid-template-columns:110px 90px repeat(4,74px) 34px;gap:5px;align-items:center;margin-bottom:5px}
+.cutrow input,.cutrow select{min-height:28px;padding:3px 5px;font-size:12.5px;width:100%}
+.outgrid{display:flex;gap:10px;flex:1;min-height:0}
+.sheetbox{flex:1;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:0}
+.sheetbox canvas{flex:1;width:100%;min-height:0;background:#fff;border-top:1px solid var(--line);cursor:zoom-in}
+.side{flex:0 0 380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.dl{display:flex;flex-direction:column;gap:5px}.dl button{text-align:left}
+.qc td{white-space:normal;font-size:12px}
+@media(max-width:1000px){nav{flex-basis:56px}nav a{font-size:0;padding:10px}nav a::first-letter{font-size:14px}nav a .badge{display:none}.split,.outgrid{flex-direction:column}.det,.side{flex:1 1 auto;max-height:50%}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">▦ GRATING TOOL<small>v1.0.0-beta.6 · HTML</small></div>
+  <div class="mode">OUTPUT MODE: <b>COMBINED DRAWING</b></div>
+  <div class="act"><button id="bNew">New Project</button><button id="bSaveData">Save Project</button><button id="bLoadData">Open Project</button><button id="bAbout">Help</button></div>
+  <input type="file" id="inProj" accept=".json" hidden>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main>
+    <!-- ================= A. INPUT ================= -->
+    <section class="sec on" id="sA">
+      <div class="sh"><h2>A. INPUT AFC</h2><span id="stats"></span></div>
+      <div class="bar">
+        <button class="pri" data-pick="pdf">Browse PDF</button><button class="pri" data-pick="dwg">Browse DWG</button><button class="pri" data-pick="dxf">Browse DXF</button>
+        <button class="pri" id="bFolder">Import Folder</button><label class="chk"><input type="checkbox" id="rec" checked> include sub-folders</label>
+        <span class="sep"></span><button id="bChkSel">Check Selected</button><button class="acc" id="bChkAll">Check All Files</button>
+        <span class="sep"></span><button class="dng" id="bRemove">Remove from List</button><button id="bClear">Clear List</button><span class="grow"></span>
+        <select id="fK"><option value="">All types</option><option>PDF</option><option>DWG</option><option>DXF</option></select>
+        <select id="fS"><option value="">All status</option><option>PENDING</option><option>PASS</option><option>WARNING</option><option>NEED CONFIRMATION</option><option>ERROR</option></select>
+      </div>
+      <input type="file" id="inPdf" accept=".pdf" multiple hidden><input type="file" id="inDwg" accept=".dwg" multiple hidden>
+      <input type="file" id="inDxf" accept=".dxf" multiple hidden><input type="file" id="inDir" webkitdirectory multiple hidden>
+      <div class="split">
+        <div class="tw" id="tw">
+          <table id="tbl"><thead><tr><th class="c"><input type="checkbox" id="selAll" aria-label="select all"></th><th>#</th><th>File</th><th>Type</th><th>Status</th><th class="r">Size</th><th>Pages / Version</th><th>Content</th><th>Message</th></tr></thead><tbody></tbody></table>
+          <div class="empty" id="empty">No AFC files yet.<br>Use <b>Browse PDF / DWG / DXF</b>, <b>Import Folder</b>, or drag files and folders here.<br><span class="small">Files are read locally in this browser and are never uploaded or modified.</span></div>
+        </div>
+        <aside class="det" id="det"><div class="muted" style="padding:14px">Select a file to see check results and preview.</div></aside>
+      </div>
+    </section>
+
+    <!-- ================= B. TEMPLATE ================= -->
+    <section class="sec" id="sB">
+      <div class="sh"><h2>B. TEMPLATE</h2><span id="tplState" class="badge">built-in template</span></div>
+      <div class="bar"><button class="pri" id="bTpl">Browse Template (DXF)</button><button id="bTplClear">Use built-in template</button>
+        <input type="file" id="inTpl" accept=".dxf,.dwg" hidden><span class="muted small">Company template as ASCII DXF (DWG: convert to DXF first). The template file is never modified.</span></div>
+      <div class="split">
+        <div class="scroll">
+          <div class="card"><h4>Template settings</h4><div class="fgrid" id="tplSet"></div>
+            <p class="small muted">Placeholders filled automatically when present in template TEXT/MTEXT/ATTRIB: <code>{{PROJECT}} {{CLIENT}} {{DWG_NO}} {{TITLE}} {{REV}} {{DATE}} {{SHEET}} {{SHEETS}} {{SCALE}} {{JOB_NO}} {{DRAWN}} {{CHECKED}} {{APPROVED}}</code></p></div>
+          <div class="card"><h4>Template check</h4><div id="tplInfo" class="small">Built-in A-size frame and title block are used.</div></div>
+        </div>
+        <aside class="det"><div class="prev" style="border:0"><div class="pb"><b>Template preview</b></div><canvas id="tplCv" height="60"></canvas></div></aside>
+      </div>
+    </section>
+
+    <!-- ================= C. GRATING DATA ================= -->
+    <section class="sec" id="sC">
+      <div class="sh"><h2>C. GRATING DATA</h2><span id="gStats"></span></div>
+      <div class="bar">
+        <button class="pri" id="bExtract">Extract Data</button><button class="pri" id="bAuto" title="read bearing bar direction, panel orientation and cut-outs from the AFC plan and detail views">Auto-detect from AFC drawings</button><label class="chk"><input type="checkbox" id="autoAfter" checked> after extraction</label><button id="bAddRow">Add Row</button><button class="dng" id="bDelRows">Delete Selected</button>
+        <span class="sep"></span><button class="acc" id="bConfAll">Confirm All</button><button id="bUnconf">Unconfirm All</button>
+        <span class="grow"></span><span class="muted small">Edit cells directly · ✎ = cut-outs · <b style="color:#0e7a6a">AUTO</b> = read from AFC drawings (check, then confirm)</span>
+      </div>
+      <div class="scroll">
+        <div class="card"><h4>Project / title block</h4><div class="fgrid" id="projF"></div></div>
+        <div class="card"><h4>Grating specification (applies to all panels - leave blank if not given in AFC)</h4><div class="fgrid" id="specF"></div></div>
+        <div class="card" style="padding:0"><table id="gt"><thead><tr><th class="c"><input type="checkbox" id="gSelAll" aria-label="select all"></th><th>#</th><th>Grating Tag</th><th>Grating Type</th><th>Thk</th><th>Width W</th><th>Length L</th><th>Qty</th><th>Material</th><th>Bearing bar //</th><th>Cut-outs</th><th>Remarks</th><th>Source</th><th>Status</th><th>Conf.</th></tr></thead><tbody></tbody></table>
+          <div class="empty" id="gEmpty">No grating data yet. Import and check AFC files (A), then press <b>Extract Data</b>, or <b>Add Row</b> to enter data manually.</div></div>
+        <p class="small muted">W is drawn horizontally and L vertically on the fabrication drawing. "Bearing bar //" = the panel side the bearing bars run parallel to (span direction).</p>
+      </div>
+    </section>
+
+    <!-- ================= D. SETTINGS ================= -->
+    <section class="sec" id="sD">
+      <div class="sh"><h2>D. DRAWING SETTINGS</h2></div>
+      <div class="scroll"><div class="card"><div class="g2" id="dset"></div>
+      <p class="small muted">One drawing scale for all sheets. Panels that do not fit move to the next sheet automatically. Text never goes below the minimum heights.</p></div></div>
+    </section>
+
+    <!-- ================= E. OUTPUT ================= -->
+    <section class="sec" id="sE">
+      <div class="sh"><h2>E. OUTPUT</h2><span id="genState" class="badge">not generated</span></div>
+      <div class="bar"><button id="bQC">Run Quality Check</button><button class="acc" id="bGen">Generate Combined Drawing</button>
+        <span class="sep"></span><button id="bZip" disabled>Download all (ZIP)</button></div>
+      <div class="outgrid">
+        <div class="sheetbox"><div class="pb" style="padding:6px 10px;margin:0"><b id="shTitle">Sheet preview</b><span class="grow"></span><button id="shPrev">◀</button><span id="shNo">-</span><button id="shNext">▶</button></div><canvas id="shCv"></canvas></div>
+        <div class="side">
+          <div class="card"><h4>Files</h4><div class="dl" id="dlList"><span class="muted small">Generate the combined drawing first.</span></div>
+            <p class="small muted" id="dlNote"></p></div>
+          <div class="card"><h4>Quality check <span id="qcSum"></span></h4><div style="max-height:46vh;overflow:auto"><table class="qc"><thead><tr><th>Status</th><th>Item</th><th>Message</th></tr></thead><tbody id="qcBody"><tr><td colspan="3" class="muted">Not run yet.</td></tr></tbody></table></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<footer><div class="prog"><i id="pbar"></i><span id="pmsg">Ready</span></div><div class="log" id="log"></div></footer>
+
+<div class="modal" id="mConfirm" hidden><div class="dlg"><div class="hd"><b id="cfT">Confirm</b></div><div class="bd" id="cfB"></div><div class="ft"><span class="grow"></span><button class="pri" id="cfOk">OK</button><button id="cfNo">Cancel</button></div></div></div>
+<div class="modal" id="mCut" hidden><div class="dlg wide"><div class="hd"><b id="cutT">Cut-outs</b><button id="cutX">✕</button></div>
+  <div class="bd" style="display:flex;gap:14px;flex-wrap:wrap"><div style="flex:1 1 470px">
+    <div class="small muted" style="margin-bottom:6px">Coordinates from the panel SW corner (bottom-left), W to the right, L upward. Corner notch: give the corner and its size. Custom: X, Y = SW corner of the cut. Hole: X, Y = centre.</div>
+    <div class="cutrow small muted"><span>Type</span><span>Position</span><span>X</span><span>Y</span><span>W / a / Ø</span><span>L / b</span><span></span></div>
+    <div id="cutRows"></div><button id="cutAdd">+ Add cut-out</button><div id="cutMsg" class="small" style="margin-top:8px"></div></div>
+    <div style="flex:1 1 380px"><canvas id="cutCv" width="760" height="560" style="width:100%;border:1px solid var(--line)"></canvas></div></div>
+  <div class="ft"><span class="muted small" id="cutArea"></span><span class="grow"></span><button class="pri" id="cutOk">Apply</button><button id="cutNo">Cancel</button></div></div></div>
+<div class="modal" id="mZoom" hidden><div class="dlg wide" style="height:92vh"><div class="hd"><b id="zT">Sheet</b><button id="zX">✕</button></div><div class="bd" style="flex:1;overflow:auto;padding:0"><canvas id="zCv"></canvas></div></div></div>
+<div class="modal" id="mAbout" hidden><div class="dlg wide"><div class="hd"><b>How to use</b><button id="abX">✕</button></div><div class="bd small">
+<ol><li><b>A. Input AFC</b> - Browse PDF (or DXF) / Import Folder / drag-drop, then <b>Check All Files</b>.</li>
+<li><b>B. Template</b> (optional) - load the company DXF template; otherwise the built-in frame is used.</li>
+<li><b>C. Grating Data</b> - <b>Extract Data</b> reads grating rows from the AFC material take-off (text layer). <b>Auto-detect from AFC drawings</b> (runs after extraction) reads panel orientation and bearing bar direction from the plan symbols and cut-outs from the AFC detail views; conflicts are marked NEED CONFIRMATION. Check every row against the AFC, correct values, complete what was not found (✎ for cut-outs), fill the specification, then <b>Confirm</b>. Values are never guessed: what the AFC does not state stays blank.</li>
+<li><b>D. Drawing Settings</b> - sheet size, scale, spacing, minimum text heights.</li>
+<li><b>E. Output</b> - <b>Generate Combined Drawing</b> (runs the quality check first), review the sheets, download PDF / DXF / MTO.xlsx / Drawing Index / Check Report, or all as ZIP.</li></ol>
+<p>Limits of this browser edition: DWG content cannot be read in a browser (convert to DXF); scanned PDF needs OCR (not in this version); auto-detect reads vector PDFs: plan with bearing bar symbols (stroked or filled hooks; a tag drawn several times must read the same), W/L from dimension texts or the panel outline at the plan scale, cut-outs from "ITEM - tag DETAIL" views (heavy or single thin pen) or shop-drawing panels with the tag + "xN" inside the outline; grating specification only where the AFC writes it as text (typical detail drawn as a picture stays TBC); cut-outs shown only on a plan (no detail view) are not read - drawings in other styles may need manual input; DXF output is drawn at sheet scale in mm (1 unit = 1 mm on paper); dimensions are lines + text, not associative DIMENSION entities.</p>
+<p>Files are processed locally in this browser. Use Save Project / Open Project to keep the data table (JSON).</p></div></div></div>
+
+<script type="module">
+// ===== AFC vector analysis: bearing bar symbols, panel orientation (plan), cut-outs (detail views)
+// Pure functions - no DOM. Works on PDF.js >= 5 operator lists (constructPath with DrawOPS data).
+const AV = (() => {
+  const D = {moveTo: 0, lineTo: 1, curveTo: 2, quadraticCurveTo: 3, closePath: 4};
+  const mul = (m, n) => [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]];
+  const ap = (m, x, y) => [m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]];
+  const isBlack = c => !c || /^#0{6}$/i.test(c) || c === "#000";
+  const len = s => Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+
+  async function pageGeom(page, OPS) {
+    const ol = await page.getOperatorList(), segs = [];
+    // work in the orientation the drawing is VIEWED in (page /Rotate applied), y up
+    const vp = page.getViewport({scale: 1}), M0 = mul([1, 0, 0, -1, 0, vp.height], vp.transform);
+    const stroke = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]), fill = new Set([OPS.fill, OPS.eoFill]), fills = [];
+    let st = {m: M0, lw: 1, sc: "#000000", fc: "#000000"}; const stack = [];
+    for (let i = 0; i < ol.fnArray.length; i++) {
+      const f = ol.fnArray[i], a = ol.argsArray[i];
+      if (f === OPS.save) stack.push({...st});
+      else if (f === OPS.restore) st = stack.pop() || st;
+      else if (f === OPS.transform) st.m = mul(st.m, a);
+      else if (f === OPS.paintFormXObjectBegin) { stack.push({...st}); if (a && a[0]) st.m = mul(st.m, a[0]); }
+      else if (f === OPS.paintFormXObjectEnd) st = stack.pop() || st;
+      else if (f === OPS.setLineWidth) st.lw = a[0];
+      else if (f === OPS.setStrokeRGBColor) st.sc = typeof a[0] === "string" ? a[0] : "#" + [a[0], a[1], a[2]].map(v => Math.round(v * (v <= 1 ? 255 : 1)).toString(16).padStart(2, "0")).join("");
+      else if (f === OPS.setStrokeGray) st.sc = a[0] === 0 ? "#000000" : "#777777";
+      else if (f === OPS.setFillRGBColor) st.fc = typeof a[0] === "string" ? a[0] : "#" + [a[0], a[1], a[2]].map(v => Math.round(v * (v <= 1 ? 255 : 1)).toString(16).padStart(2, "0")).join("");
+      else if (f === OPS.setFillGray) st.fc = a[0] === 0 ? "#000000" : "#777777";
+      else if (f === OPS.constructPath) {
+        const isFill = !stroke.has(a[0]) && fill.has(a[0]); if (!stroke.has(a[0]) && !isFill) continue;
+        const data = a[1] && a[1][0]; if (!data) continue;
+        const det = Math.sqrt(Math.abs(st.m[0]*st.m[3] - st.m[1]*st.m[2])) || 1, lw = (st.lw || 0) * det;
+        let cur = null, start = null;
+        const push = (p, q, curve) => { if (Math.hypot(q[0]-p[0], q[1]-p[1]) > 1e-6) (isFill ? fills : segs).push({x1: p[0], y1: p[1], x2: q[0], y2: q[1], lw, col: isFill ? st.fc : st.sc, curve: !!curve}); };
+        for (let k = 0; k < data.length;) {
+          const op = data[k++];
+          if (op === D.moveTo) { cur = start = ap(st.m, data[k++], data[k++]); }
+          else if (op === D.lineTo) { const p = ap(st.m, data[k++], data[k++]); if (cur) push(cur, p); cur = p; }
+          else if (op === D.curveTo) { const c1 = [data[k++], data[k++]], c2 = [data[k++], data[k++]], e = [data[k++], data[k++]];
+            if (cur) { const m0 = inv(st.m, cur); let prev = cur; for (let t = 1; t <= 6; t++) { const u = t / 6, v = 1 - u;
+              const x = v*v*v*m0[0] + 3*v*v*u*c1[0] + 3*v*u*u*c2[0] + u*u*u*e[0], y = v*v*v*m0[1] + 3*v*v*u*c1[1] + 3*v*u*u*c2[1] + u*u*u*e[1]; const p = ap(st.m, x, y); push(prev, p, true); prev = p; } cur = prev; } }
+          else if (op === D.quadraticCurveTo) { k += 2; const p = ap(st.m, data[k++], data[k++]); if (cur) push(cur, p, true); cur = p; }
+          else if (op === D.closePath) { if (cur && start) push(cur, start); cur = start; }
+          else break;
+        }
+      }
+    }
+    const tc = await page.getTextContent(), texts = [];
+    for (const t of tc.items) { if (!t.str || !t.str.trim()) continue; const [a, b, , , x, y] = mul(M0, t.transform), rot = Math.round(Math.atan2(b, a) * 180 / Math.PI), h = t.height || Math.hypot(a, b) || 6, w = t.width || 0;
+      const r = rot * Math.PI / 180, cx = x + Math.cos(r) * w / 2 - Math.sin(r) * h * 0.35, cy = y + Math.sin(r) * w / 2 + Math.cos(r) * h * 0.35;
+      texts.push({s: t.str.trim(), x, y, w, h, rot, cx, cy}); }
+    return {segs, texts, fills};
+  }
+  function inv(m, p) { const det = m[0]*m[3] - m[1]*m[2]; const x = p[0] - m[4], y = p[1] - m[5]; return [(m[3]*x - m[2]*y) / det, (-m[1]*x + m[0]*y) / det]; }
+
+  // ---- bearing bar symbols: straight bar with a short hook at each end, hooks on opposite sides
+  function symbols(segs, fills) {
+    const near = (p, q) => Math.abs(p[0]-q[0]) < 0.8 && Math.abs(p[1]-q[1]) < 0.8, out = [];
+    const cand = segs.filter(s => { const l = len(s); return l > 8 && l < 60 && !s.curve; });
+    const grid = new Map(), gk = (x, y) => Math.round(x) + "," + Math.round(y);
+    // hooks may be stroked lines or thin filled wedges/parallelograms
+    for (const t of fills ? segs.concat(fills.filter(f => !f.curve && len(f) < 30)) : segs) { if (t.curve || len(t) >= 30) continue; for (const [x, y] of [[t.x1, t.y1], [t.x2, t.y2]]) { const k = gk(x, y); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(t); } }
+    const around = (x, y) => { const r = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const g = grid.get(gk(x + dx, y + dy)); if (g) r.push(...g); } return r; };
+    for (const s of cand) {
+      const l = len(s), ax = Math.abs(s.y2 - s.y1) < 0.05 * l ? "H" : Math.abs(s.x2 - s.x1) < 0.05 * l ? "V" : null; if (!ax) continue;
+      const hooks = [[s.x1, s.y1], [s.x2, s.y2]].map(e => { const hk = [];
+        for (const t of around(e[0], e[1])) { if (t === s) continue; const lt = len(t); if (!(lt > 0.1 * l && lt < 0.5 * l)) continue;
+          for (const [a, b] of [[[t.x1, t.y1], [t.x2, t.y2]], [[t.x2, t.y2], [t.x1, t.y1]]]) if (near(a, e)) { const v = [b[0]-a[0], b[1]-a[1]];
+            if (ax === "H" && Math.abs(v[1]) > 0.3 * lt) hk.push(v); if (ax === "V" && Math.abs(v[0]) > 0.3 * lt) hk.push(v); } } return hk; });
+      // each end: hooks on one side only (a line crossing the end is an extension line, not a hook); the two ends turn to opposite sides
+      const k = ax === "H" ? 1 : 0, side = hk => hk.length && hk.every(v => v[k] > 0) ? 1 : hk.length && hk.every(v => v[k] < 0) ? -1 : 0;
+      const s0 = side(hooks[0]), s1 = side(hooks[1]); if (s0 && s1 && s0 !== s1) out.push({x: (s.x1 + s.x2) / 2, y: (s.y1 + s.y2) / 2, ax, l});
+    }
+    // de-duplicate (a bar drawn twice)
+    const uniq = out.filter((s, i) => !out.slice(0, i).some(o => Math.hypot(o.x - s.x, o.y - s.y) < 1));
+    // genuine bearing-bar symbols are one block drawn at one size: keep the dominant bar length
+    const hist = {}; uniq.forEach(s => { const k = Math.round(s.l * 2) / 2; hist[k] = (hist[k] || 0) + 1; });
+    let mode = 0, best = 0; for (const k in hist) { const n = uniq.filter(s => Math.abs(s.l - +k) <= 0.08 * +k).length; if (n > best) { best = n; mode = +k; } }
+    // a sheet may carry two symbol sizes (plan and section views): keep every size used at least twice and at least half as often as the main one
+    if (best < 3) return uniq; const cnt = q => uniq.filter(s => Math.abs(s.l - q.l) <= 0.08 * q.l).length;
+    return uniq.filter(s => Math.abs(s.l - mode) <= 0.08 * mode || (cnt(s) >= 2 && cnt(s) >= 0.5 * best));
+  }
+  // ---- grating corner hatch blobs (top-left / bottom-right symbols)
+  function hatchBlobs(segs) {
+    const hs = segs.filter(s => !isBlack(s.col) && !s.curve && len(s) > 8 && len(s) < 30 && (Math.abs(s.x1 - s.x2) < 0.05 || Math.abs(s.y1 - s.y2) < 0.05)), cl = [];
+    for (const s of hs) { const x0 = Math.min(s.x1, s.x2), x1 = Math.max(s.x1, s.x2), y0 = Math.min(s.y1, s.y2), y1 = Math.max(s.y1, s.y2);
+      const hit = cl.filter(c => x0 <= c.x1 + 2 && x1 >= c.x0 - 2 && y0 <= c.y1 + 2 && y1 >= c.y0 - 2);
+      if (hit.length) { const c = hit[0]; for (const h of hit) { c.x0 = Math.min(c.x0, h.x0, x0); c.y0 = Math.min(c.y0, h.y0, y0); c.x1 = Math.max(c.x1, h.x1, x1); c.y1 = Math.max(c.y1, h.y1, y1); if (h !== c) { c.n += h.n; cl.splice(cl.indexOf(h), 1); } } c.n++; }
+      else cl.push({x0, y0, x1, y1, n: 1}); }
+    return cl.filter(c => c.n >= 3 && c.x1 - c.x0 < 45 && c.y1 - c.y0 < 45);
+  }
+  function numbers(texts) { const out = [];
+    for (const t of texts) { const m = t.s.match(/^(\d{1,5}(?:\.\d+)?)$/); if (!m) continue; const r = ((t.rot % 180) + 180) % 180;
+      out.push({v: +m[1], x: t.cx, y: t.cy, dir: r < 10 || r > 170 ? "H" : Math.abs(r - 90) < 10 ? "V" : "?"}); } return out; }
+  function pageScale(texts) { const c = {}; texts.map(t => t.s).join(" ").replace(/SCALE\s*[:\-]?\s*1\s*:\s*(\d+)/gi, (m, n) => (c[n] = (c[n] || 0) + 1, m));
+    const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return best ? +best[0] : 0; }
+  function tagHits(texts, tags) { const out = {}; const re = new RegExp("(?:^|[^A-Z0-9])(" + tags.map(t => t.replace(/[-]/g, "\\-")).sort((a, b) => b.length - a.length).join("|") + ")(?![0-9A-Z])");
+    for (const t of texts) { const m = t.s.match(re); if (m) (out[m[1]] ||= []).push(t); } return out; }
+
+  // label with underline + leader: follow the leader to the point it marks
+  function leaderEnd(segs, t) {
+    if (t.rot) return null; const x0 = t.x - 1, x1 = t.x + t.w + 1, yb = t.y;
+    const ul = segs.filter(s => !s.curve && Math.abs(s.y1 - s.y2) < 0.2 && Math.abs((s.y1 + s.y2) / 2 - (yb - 1)) < 2.2 && Math.min(s.x1, s.x2) <= x0 + t.w * 0.2 && Math.max(s.x1, s.x2) >= x1 - t.w * 0.2);
+    if (!ul.length) return null;
+    let best = null;
+    for (const u of ul) for (const e of [[u.x1, u.y1], [u.x2, u.y2]]) {
+      for (const s of segs) { if (s === u || s.curve || len(s) < 6 || Math.abs(s.y1 - s.y2) < 0.5) continue;
+        const a1 = Math.abs(s.x1 - e[0]) < 0.6 && Math.abs(s.y1 - e[1]) < 0.6, a2 = Math.abs(s.x2 - e[0]) < 0.6 && Math.abs(s.y2 - e[1]) < 0.6; if (!a1 && !a2) continue;
+        const far = a1 ? [s.x2, s.y2] : [s.x1, s.y1]; if (far[1] > e[1] + 0.5 && far[1] < t.y + t.h) continue; // leader leaves the text, not the text box
+        const d = Math.hypot(far[0] - t.cx, far[1] - t.cy); if (d > 12 && (!best || d > best[1])) best = [far, d]; } }
+    return best ? best[0] : null;
+  }
+  // ---- PLAN: orientation + bearing bar direction per tag
+  function analysePlan(geom, recs) {
+    const tags = recs.map(r => r.tag).filter(Boolean); if (!tags.length) return {};
+    const syms = symbols(geom.segs, geom.fills); if (syms.length < 2) return {};
+    const hits = tagHits(geom.texts, tags), blobs = hatchBlobs(geom.segs), nums = numbers(geom.texts), scale = pageScale(geom.texts), MM = 25.4 / 72 * (scale || 0);
+    const axis = geom.segs.filter(s => !s.curve && (Math.abs(s.x1 - s.x2) < 0.2 || Math.abs(s.y1 - s.y2) < 0.2));
+    // every occurrence of a tag on the plan (a tag with qty > 1 may be drawn several times)
+    const occ = [], pairs = [];
+    for (const r of recs) { const h = (hits[r.tag] || []).filter(t => !/DETAIL/i.test(t.s)); if (!h.length || h.length > Math.max(4, +r.qty || 1)) continue;
+      h.forEach(t => { const an = leaderEnd(geom.segs, t) || [t.cx, t.cy]; const o = {tag: r.tag, r, tx: t.cx, ty: t.cy, ax: an[0], ay: an[1]}; occ.push(o);
+        syms.forEach((s, i) => pairs.push([Math.min(Math.hypot(s.x - an[0], s.y - an[1]), Math.hypot(s.x - t.cx, s.y - t.cy)), o, i])); }); }
+    pairs.sort((a, b) => a[0] - b[0]); const usedO = new Set(), usedS = new Set();
+    for (const [d, o, i] of pairs) { if (usedO.has(o) || usedS.has(i) || d > 150) continue; usedO.add(o); usedS.add(i); o.sym = syms[i].ax; o.symDist = d; o.symText = Math.hypot(syms[i].x - o.tx, syms[i].y - o.ty); }
+    // ray box: distances from a point to the nearest long edges left/right/below/above
+    const rayBox = (x, y, minL) => { let L = 1e9, R = 1e9, D = 1e9, U = 1e9;
+      for (const s of axis) { if (Math.hypot(s.x2 - s.x1, s.y2 - s.y1) < minL) continue;
+        if (Math.abs(s.x1 - s.x2) < 0.2) { if (y < Math.min(s.y1, s.y2) || y > Math.max(s.y1, s.y2)) continue; const dx = s.x1 - x; if (dx > 0.5) R = Math.min(R, dx); else if (dx < -0.5) L = Math.min(L, -dx); }
+        else { if (x < Math.min(s.x1, s.x2) || x > Math.max(s.x1, s.x2)) continue; const dy = s.y1 - y; if (dy > 0.5) U = Math.min(U, dy); else if (dy < -0.5) D = Math.min(D, -dy); } }
+      return Math.max(L, R, D, U) < 1e9 ? [L + R, D + U] : null; };
+    for (const o of occ) { const r = o.r, a = +r.orig.W, b = +r.orig.L; if (!(a > 0 && b > 0) || a === b) continue;
+      // evidence 1: dimension texts equal to a / b near the tag or its leader end (horizontal text = horizontal side)
+      const R = MM ? Math.max(110, Math.min(260, Math.max(a, b) / MM + 40)) : 110;
+      const ev = {}; for (const n of nums) { const d = Math.min(Math.hypot(n.x - o.tx, n.y - o.ty), Math.hypot(n.x - o.ax, n.y - o.ay)); if (d > R || n.dir === "?") continue;
+        for (const v of [a, b]) if (Math.abs(n.v - v) <= 1) { const k = v + n.dir; ev[k] = Math.min(ev[k] ?? 1e9, d); } }
+      const s1 = Math.min(ev[a + "H"] ?? 1e9, ev[b + "V"] ?? 1e9), s2 = Math.min(ev[b + "H"] ?? 1e9, ev[a + "V"] ?? 1e9);
+      let dres = null; if (s1 < 1e9 && (s2 >= 1e9 || s1 < s2 * 0.6)) dres = "AB"; else if (s2 < 1e9 && (s1 >= 1e9 || s2 < s1 * 0.6)) dres = "BA";
+      // evidence 2: the panel outline around the leader end, measured at the plan scale
+      let bres = null; if (MM) for (const [x, y] of [[o.ax, o.ay], [o.tx, o.ty]]) { const bx = rayBox(x, y, 0.4 * Math.min(a, b) / MM); if (!bx) continue;
+        const w = bx[0] * MM, h = bx[1] * MM, tol = 0.04 * Math.max(a, b) + 15, e1 = Math.max(Math.abs(w - a), Math.abs(h - b)), e2 = Math.max(Math.abs(w - b), Math.abs(h - a));
+        if (Math.min(e1, e2) < tol && Math.abs(e1 - e2) > 2 * tol) { bres = e1 < e2 ? "AB" : "BA"; break; } }
+      // evidence 3: hatch corner symbols forming a box that matches the AFC size at the drawing scale
+      let hres = null; if (MM) { let best = null;
+        for (const A of blobs) { if (!(A.x0 < o.tx && A.y1 > o.ty)) continue; for (const B of blobs) { if (!(B.x1 > o.tx && B.y0 < o.ty)) continue;
+          const w = (B.x1 - A.x0) * MM, h = (A.y1 - B.y0) * MM; if (w <= 0 || h <= 0) continue; const e1 = Math.max(Math.abs(w - a), Math.abs(h - b)), e2 = Math.max(Math.abs(w - b), Math.abs(h - a));
+          if (!best || Math.min(e1, e2) < best[0]) best = [Math.min(e1, e2), e1, e2]; } }
+        if (best && best[0] < 0.04 * Math.max(a, b) + 15 && Math.abs(best[1] - best[2]) > 8) hres = best[1] < best[2] ? "AB" : "BA"; }
+      o.dims = dres; o.box = bres; o.hatch = hres; o.orient = dres || bres || hres;
+      const other = [bres, hres].find(v => v && v !== o.orient); if (o.orient && other) o.note = `another AFC indication (${other === bres ? "panel outline size" : "grating corner symbols"}) suggests the other orientation - ${dres ? "dimension texts" : "panel outline size"} used`;
+      o.how = dres ? "dimension texts" : bres ? "panel outline size at plan scale" : hres ? "grating corner symbols" : null; }
+    // merge occurrences per tag: all readings must agree
+    const out = {};
+    for (const tag of new Set(occ.map(o => o.tag))) { const os = occ.filter(o => o.tag === tag), f = os[0], m = {tx: f.tx, ty: f.ty, ax: f.ax, ay: f.ay, n: os.length};
+      const ors = [...new Set(os.map(o => o.orient).filter(Boolean))], sy = [...new Set(os.map(o => o.sym).filter(Boolean))];
+      if (ors.length === 1) { const o = os.find(o => o.orient); m.orient = ors[0]; m.dims = o.dims; m.box = o.box; m.hatch = o.hatch; m.how = o.how; if (o.note) m.note = o.note; }
+      else if (ors.length > 1) m.conflict = `tag drawn ${os.length}x on the plan with different orientations`;
+      if (sy.length === 1) { m.sym = sy[0]; m.symDist = Math.min(...os.filter(o => o.sym).map(o => o.symDist)); }
+      else if (sy.length > 1) { // labels whose symbol sits right at the tag text (grating plan) win over leader-only references (sections, elevations)
+        const cl = os.filter(o => o.sym && o.symText <= 30), cs = [...new Set(cl.map(o => o.sym))];
+        if (cs.length === 1) { m.sym = cs[0]; m.symDist = Math.min(...cl.map(o => o.symDist)); }
+        else m.conflict = (m.conflict ? m.conflict + "; " : "") + `tag drawn ${os.length}x on the drawing with different bearing bar symbols`; }
+      out[tag] = m; }
+    return out;
+  }
+
+  // ---- DETAIL views: outline -> cut-outs
+  function rowsOf(texts) { const its = [...texts].sort((a, b) => b.y - a.y || a.x - b.x), rows = [];
+    for (const t of its) { const r = rows.find(r => Math.abs(r.y - t.y) <= Math.max(1.5, t.h * 0.35)); if (r) r.it.push(t); else rows.push({y: t.y, it: [t]}); } return rows; }
+  function analyseDetails(geom, recs) {
+    const out = {}, tags = recs.map(r => r.tag).filter(Boolean); if (!tags.length) return out;
+    const rows = rowsOf(geom.texts), nums = numbers(geom.texts);
+    for (const row of rows) { row.it.sort((a, b) => a.x - b.x); const txt = row.it.map(t => t.s).join(" ");
+      for (const tag of tags) { const m = txt.match(new RegExp("(?:^|[^A-Z0-9])" + tag.replace(/-/g, "\\-") + "\\s*DETAIL\\b", "i")); if (!m) continue;
+        const it = row.it.find(t => t.s.includes(tag)) || row.it[0], lx = it.cx, ly = it.y, r = recs.find(q => q.tag === tag);
+        const res = outlineAbove(geom, lx, ly, r, nums); if (res) out[tag] = res; } }
+    // tags written inside a closed panel outline (no "DETAIL" label)
+    const left = tags.filter(t => !out[t]); if (!left.length) return out;
+    const hits = tagHits(geom.texts, left); if (!Object.keys(hits).length) return out;
+    const loops = loopsOf(geom.segs.filter(s => s.lw >= 0.18 && isBlack(s.col))).map(P => { const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+      return {P, x0: Math.min(...xs), y0: Math.min(...ys), bw: Math.max(...xs) - Math.min(...xs), bh: Math.max(...ys) - Math.min(...ys), area: areaOf(P)}; });
+    const qty = geom.texts.filter(t => /^[xX×]\s*\d{1,4}$/.test(t.s) || /\s[xX×]\s*\d{1,4}$/.test(t.s));
+    for (const tag of left) { const r = recs.find(q => q.tag === tag), found = [];
+      const hs = hits[tag] || [], hmax = Math.max(0, ...hs.map(t => t.h));
+      for (const t of hs) { if (t.rot % 90 || t.h < 0.7 * hmax) continue;
+        // shop-drawing panel label: tag with its quantity "xN" right next to it (keeps plan views out)
+        if (!qty.some(q => Math.hypot(q.cx - t.cx, q.cy - t.cy) < 4 * Math.max(t.h, q.h))) continue; const res = outlineAround(geom, loops, t, r, nums); if (res) found.push(res); }
+      if (found.length === 1) out[tag] = found[0];
+      else if (found.length > 1) out[tag] = found.every(f => sameShape(f, found[0])) ? found[0] : {...found[0], fail: "tag drawn in more than one outline with different shapes"}; }
+    return out;
+  }
+  // same panel shape, allowing the copy to be drawn turned 180 deg or mirrored
+  function sameShape(A, B) { const key = (c, W, L, t) => { let {kind, anchor, w, h, x = 0, y = 0} = c; if (anchor === "XY") { if (t & 1) x = W - x - w; if (t & 2) y = L - y - h; }
+      else { if (t & 1) anchor = anchor.replace(/W|E/, m => m === "W" ? "E" : "W"); if (t & 2) anchor = anchor.replace(/N|S/, m => m === "N" ? "S" : "N"); } return [kind, anchor, w, h, x, y].join(","); };
+    if (A.orient !== B.orient || A.cuts.length !== B.cuts.length) return false; const a = A.cuts.map(c => key(c, A.W, A.L, 0)).sort().join(";");
+    return [0, 1, 2, 3].some(t => B.cuts.map(c => key(c, B.W, B.L, t)).sort().join(";") === a); }
+  function loopsOf(cand) {
+    const key = (x, y) => Math.round(x * 5) / 5 + "," + Math.round(y * 5) / 5, adj = new Map();
+    cand.forEach((s, i) => { for (const k of [key(s.x1, s.y1), key(s.x2, s.y2)]) { if (!adj.has(k)) adj.set(k, []); adj.get(k).push(i); } });
+    const used = new Set(), loops = [];
+    cand.forEach((s, i) => { if (used.has(i)) return; used.add(i); const pts = [[s.x1, s.y1], [s.x2, s.y2]], start = key(s.x1, s.y1); let cur = key(s.x2, s.y2), ok = true;
+      for (let g = 0; g < 400 && cur !== start; g++) { const nx = (adj.get(cur) || []).filter(j => !used.has(j)); if (!nx.length) { ok = false; break; }
+        const j = nx[0], t = cand[j]; used.add(j); const p = key(t.x1, t.y1) === cur ? [t.x2, t.y2] : [t.x1, t.y1]; pts.push(p); cur = key(...p); }
+      if (ok && cur === start && pts.length >= 4) loops.push(pts.slice(0, -1)); });
+    return loops;
+  }
+  const areaOf = P => Math.abs(P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + p[0]*q[1] - q[0]*p[1]; }, 0)) / 2;
+  const inPoly = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+  function fitLoop(P, a, b) { const xs = P.map(p => p[0]), ys = P.map(p => p[1]), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys); if (bw < 10 || bh < 10) return null;
+    const e1 = Math.abs(a / bw - b / bh) / (a / bw), e2 = Math.abs(b / bw - a / bh) / (b / bw), e = Math.min(e1, e2); if (e > 0.03) return null;
+    return {P, area: areaOf(P), bw, bh, orient: e1 <= e2 ? "AB" : "BA", x0: Math.min(...xs), y0: Math.min(...ys)}; }
+  function outlineAbove(geom, lx, ly, r, nums) {
+    const a = +r.orig.W, b = +r.orig.L; if (!(a > 0 && b > 0)) return null;
+    const near = s => !s.curve && isBlack(s.col) && Math.min(s.y1, s.y2) > ly + 5 && Math.max(s.y1, s.y2) < ly + 280 && Math.abs((s.x1 + s.x2) / 2 - lx) < 260;
+    let best = null;
+    // 1st try: heavy (outline) pens only; 2nd try: every black line (drawings plotted with one thin pen)
+    for (const cand of [geom.segs.filter(s => s.lw >= 0.18 && near(s)), geom.segs.filter(near)]) {
+      for (const P of loopsOf(cand)) { const f = fitLoop(P, a, b); if (f && (!best || f.area > best.area)) best = f; }
+      if (best) break; }
+    return cutsFrom(geom, best, a, b, nums);
+  }
+  // panel drawn with its tag written INSIDE the outline (shop-drawing style: "GR1 x4")
+  function outlineAround(geom, loops, t, r, nums) {
+    const a = +r.orig.W, b = +r.orig.L; if (!(a > 0 && b > 0)) return null;
+    const box = loops.filter(L => L.bw > 20 && L.bh > 20 && t.cx > L.x0 && t.cx < L.x0 + L.bw && t.cy > L.y0 && t.cy < L.y0 + L.bh && inPoly(L.P, t.cx, t.cy)).sort((p, q) => p.area - q.area)[0];
+    if (!box) return null; const f = fitLoop(box.P, a, b); if (!f) return null;
+    return cutsFrom(geom, f, a, b, nums);
+  }
+  function cutsFrom(geom, best, a, b, nums) {
+    if (!best) return null;
+    const W = best.orient === "AB" ? a : b, L = best.orient === "AB" ? b : a, s = (W / best.bw + L / best.bh) / 2;
+    const nearNums = nums.filter(n => n.x > best.x0 - 60 && n.x < best.x0 + best.bw + 60 && n.y > best.y0 - 60 && n.y < best.y0 + best.bh + 60).map(n => n.v);
+    const snap = v => { const n = nearNums.filter(x => Math.abs(x - v) <= 1.5).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; return n !== undefined ? n : Math.round(v); };
+    const snapC = (v, T) => { if (Math.abs(v) < 1.5) return 0; if (Math.abs(v - T) < 1.5) return T; const c = nearNums.flatMap(n => [n, T - n]).filter(x => Math.abs(x - v) <= 1.5).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; return c !== undefined ? c : Math.round(v); };
+    let V = best.P.map(([x, y]) => [snapC((x - best.x0) * s, W), snapC((y - best.y0) * s, L)]);
+    // simplify collinear points
+    V = V.filter((p, i) => { const A = V[(i + V.length - 1) % V.length], B = V[(i + 1) % V.length]; return Math.abs((p[0]-A[0])*(B[1]-A[1]) - (p[1]-A[1])*(B[0]-A[0])) > 1; });
+    const cuts = [], onX = x => x === 0 || x === W, onY = y => y === 0 || y === L;
+    // chamfers: diagonal edges between two adjacent sides near a corner
+    const V2 = [];
+    for (let i = 0; i < V.length; i++) { const p = V[i], q = V[(i + 1) % V.length]; V2.push(p);
+      if (Math.abs(p[0] - q[0]) > 1 && Math.abs(p[1] - q[1]) > 1) { const cx = onX(p[0]) ? p[0] : q[0], cy = onY(p[1]) ? p[1] : q[1];
+        if (onX(cx) && onY(cy) && (onX(p[0]) || onX(q[0])) && (onY(p[1]) || onY(q[1]))) { const anc = (cy === 0 ? "S" : "N") + (cx === 0 ? "W" : "E");
+          cuts.push({kind: "chamfer", anchor: anc, w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1])}); V2.push([cx, cy]); }
+        else return {orient: best.orient, W, L, cuts: [], fail: "non-orthogonal outline - enter cut-outs manually"}; } }
+    // rectilinear: grid cells outside the outline -> rectangles
+    const xs = [...new Set(V2.map(p => +p[0].toFixed(2)).concat([0, W]))].sort((p, q) => p - q), ys = [...new Set(V2.map(p => +p[1].toFixed(2)).concat([0, L]))].sort((p, q) => p - q);
+    const inP = (x, y) => { let c = false; for (let i = 0, j = V2.length - 1; i < V2.length; j = i++) { const [xi, yi] = V2[i], [xj, yj] = V2[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+    const nx = xs.length - 1, ny = ys.length - 1, out = Array.from({length: ny}, (_, j) => Array.from({length: nx}, (_, i) => !inP((xs[i] + xs[i+1]) / 2, (ys[j] + ys[j+1]) / 2)));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (!out[j][i]) continue; let i2 = i; while (i2 + 1 < nx && out[j][i2 + 1]) i2++; let j2 = j;
+      while (j2 + 1 < ny && out[j2 + 1].slice(i, i2 + 1).every(Boolean)) j2++; for (let jj = j; jj <= j2; jj++) for (let ii = i; ii <= i2; ii++) out[jj][ii] = false;
+      const x = xs[i], y = ys[j], w = xs[i2 + 1] - x, h = ys[j2 + 1] - y; if (w < 1 || h < 1) continue;
+      const anc = x === 0 && y === 0 ? "SW" : x + w === W && y === 0 ? "SE" : x === 0 && y + h === L ? "NW" : x + w === W && y + h === L ? "NE" : "XY";
+      const R = v => Math.round(v * 10) / 10; cuts.push(anc === "XY" ? {kind: "rect", anchor: "XY", x: R(x), y: R(y), w: R(w), h: R(h)} : {kind: "rect", anchor: anc, w: R(w), h: R(h)}); }
+    // holes: small closed curved loops inside the outline
+    const curv = geom.segs.filter(sg => sg.curve && Math.min(sg.x1, sg.x2) > best.x0 && Math.max(sg.x1, sg.x2) < best.x0 + best.bw && Math.min(sg.y1, sg.y2) > best.y0 && Math.max(sg.y1, sg.y2) < best.y0 + best.bh);
+    const groups = []; for (const sg of curv) { const g = groups.find(g => Math.abs(g.x - sg.x1) < 30 && Math.abs(g.y - sg.y1) < 30 && g.pts.some(p => Math.hypot(p[0] - sg.x1, p[1] - sg.y1) < 0.6)); if (g) g.pts.push([sg.x1, sg.y1], [sg.x2, sg.y2]); else groups.push({x: sg.x1, y: sg.y1, pts: [[sg.x1, sg.y1], [sg.x2, sg.y2]]}); }
+    for (const g of groups) { const gx = g.pts.map(p => p[0]), gy = g.pts.map(p => p[1]), w = Math.max(...gx) - Math.min(...gx), h = Math.max(...gy) - Math.min(...gy);
+      if (g.pts.length >= 16 && w > 1 && Math.abs(w - h) < 0.1 * w) cuts.push({kind: "hole", anchor: "XY", x: snap(((Math.max(...gx) + Math.min(...gx)) / 2 - best.x0) * s), y: snap(((Math.max(...gy) + Math.min(...gy)) / 2 - best.y0) * s), w: snap(w * s)}); }
+    const sy = symbols(geom.segs, geom.fills).filter(q => q.x > best.x0 && q.x < best.x0 + best.bw && q.y > best.y0 && q.y < best.y0 + best.bh);
+    return {orient: best.orient, W, L, cuts, sym: sy.length === 1 ? sy[0].ax : null};
+  }
+
+  // ---- combine plan + detail results into proposals for each record
+  function propose(recs, plans, details) {
+    const res = {};
+    for (const r of recs) { if (!r.orig) continue; const P = plans.map(p => p[r.tag]).filter(Boolean), Dt = details.map(d => d[r.tag]).filter(Boolean), pr = {notes: [], conflicts: []};
+      const po = P.find(p => p.orient), pc = P.find(p => p.conflict), d = Dt[0];
+      if (pc) pr.conflicts.push(pc.conflict);
+      if (po) { pr.orient = po.orient; pr.notes.push("W/L orientation from AFC plan (" + (po.how || "dimension texts") + ")"); if (po.note) pr.notes.push(po.note); }
+      if (d && !d.fail) { if (pr.orient && pr.orient !== d.orient) pr.conflicts.push("detail view is drawn rotated relative to the plan - cut-outs follow the detail view orientation"); pr.orient = d.orient; pr.cuts = d.cuts; pr.notes.push(`cut-outs from AFC detail view (${d.cuts.length})`); }
+      else if (d && d.fail) pr.conflicts.push("detail view: " + d.fail);
+      const ps = P.find(p => p.sym);
+      if (ps && pr.orient) { const planBB = ps.sym === "H" ? "W" : "L"; let bb = planBB;
+        if (d && d.sym && !d.fail) { const detBB = d.sym === "H" ? "W" : "L"; if (detBB !== planBB) { pr.conflicts.push(`bearing bar direction: AFC plan shows // ${planBB === "W" ? "width" : "length"}, AFC detail shows // ${detBB === "W" ? "width" : "length"}`); bb = null; } }
+        if (bb) { pr.bb = bb; pr.notes.push("bearing bar direction from AFC plan symbol"); } }
+      else if (ps && !pr.orient) pr.conflicts.push("bearing bar symbol found on plan, but panel orientation could not be read - set W/L and direction manually");
+      else if (d && d.sym && pr.orient) { pr.bb = d.sym === "H" ? "W" : "L"; pr.notes.push("bearing bar direction from AFC detail symbol"); }
+      res[r.tag] = pr; }
+    return res;
+  }
+  return {pageGeom, symbols, analysePlan, analyseDetails, propose, leaderEnd};
+})();
+if (typeof module !== "undefined") module.exports = AV;
+
+{
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs";
+const PDFJS_W = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs";
+const PDFLIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
+const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const VERSION = "1.0.0-beta.6";
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? (n/1024).toFixed(0)+" KB" : n+" B";
+const chip = s => `<span class="chip s-${s === "NEED CONFIRMATION" ? "NEED" : s}">${esc(s)}</span>`;
+const EXT = {pdf:"PDF", dwg:"DWG", dxf:"DXF"};
+const ORDER = ["PASS","WARNING","NEED CONFIRMATION","ERROR"];
+const worst = a => a.reduce((w, s) => ORDER.indexOf(s) > ORDER.indexOf(w) ? s : w, "PASS");
+const tick = () => new Promise(r => setTimeout(r, 0));
+const natural = (a, b) => String(a).localeCompare(String(b), undefined, {numeric: true, sensitivity: "base"});
+const num = v => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
+const r1 = v => Math.round(v * 10) / 10, fx = (v, d = 3) => Number(v).toFixed(d);
+const S = {files: [], sel: new Set(), active: null, page: 1, busy: false, seq: 0,
+  grat: [], gsel: new Set(), proj: {}, spec: {}, tpl: null, sheets: [], qc: [], out: null, shIdx: 0};
+const store = {get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }};
+function loadScript(src, glob) { return window[glob] ? Promise.resolve(window[glob]) : new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = () => res(window[glob]); s.onerror = () => rej(new Error("cannot load " + src)); document.head.appendChild(s); }); }
+
+// ======================================================================= log / progress / nav / dialogs
+function log(level, msg) { const d = document.createElement("div"); d.className = level; d.textContent = `${new Date().toLocaleTimeString()} [${level}] ${msg}`; $("#log").appendChild(d); $("#log").scrollTop = 1e9; }
+function prog(frac, msg) { $("#pbar").style.width = (frac * 100) + "%"; $("#pmsg").textContent = msg; }
+const SECS = [["A","INPUT AFC"],["B","TEMPLATE"],["C","GRATING DATA"],["D","DRAWING SETTINGS"],["E","OUTPUT"]];
+$("#nav").innerHTML = SECS.map(([id, n]) => `<a href="#" data-s="${id}" class="${id==="A"?"on":""}">${id}. ${n}<span class="badge" id="nb${id}"></span></a>`).join("");
+function go(id) { $$("#nav a").forEach(x => x.classList.toggle("on", x.dataset.s === id)); $$(".sec").forEach(x => x.classList.toggle("on", x.id === "s"+id)); if (id === "E") drawSheetPreview(); if (id === "B") drawTplPreview(); }
+$$("#nav a").forEach(a => a.onclick = e => { e.preventDefault(); go(a.dataset.s); });
+function ask(title, html, okText = "OK") { return new Promise(res => { $("#cfT").textContent = title; $("#cfB").innerHTML = html; $("#cfOk").textContent = okText; $("#mConfirm").hidden = false;
+  const done = v => { $("#mConfirm").hidden = true; res(v); }; $("#cfOk").onclick = () => done(true); $("#cfNo").onclick = () => done(false); }); }
+function navBadges() {
+  const n = S.files.length, g = S.grat.length, c = S.grat.filter(x => x.conf).length;
+  $("#nbA").textContent = n ? n + " files" : ""; $("#nbB").textContent = S.tpl ? "DXF" : "built-in";
+  $("#nbC").textContent = g ? `${c}/${g} conf.` : ""; $("#nbD").textContent = "1:" + (S.set?.scale || ""); $("#nbE").textContent = S.out ? S.sheets.length + " sheet(s)" : "";
+}
+
+// ======================================================================= A. INPUT (phase 1)
+function addFiles(list, fromFolder = false) {
+  const rec = $("#rec").checked; let added = 0; const known = new Set(S.files.map(f => f.key));
+  for (const file of list) {
+    const rel = file._rel || file.webkitRelativePath || file.name, ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (!EXT[ext]) { if (!fromFolder) log("WARN", `Skipped ${file.name}: unsupported type (only PDF, DWG, DXF)`); continue; }
+    if (fromFolder && !rec && rel.split("/").length > 2) continue;
+    const key = `${rel}|${file.size}|${file.lastModified}`;
+    if (known.has(key)) { log("WARN", `Skipped ${rel}: already in list`); continue; }
+    known.add(key);
+    S.files.push({id: Math.random().toString(36).slice(2, 10), key, file, name: file.name, rel, kind: EXT[ext], size: file.size, mtime: file.lastModified, sha: "", status: "PENDING", checks: [], info: {}, pages: []});
+    log("INFO", `Added ${EXT[ext]}: ${rel}`); added++;
+  }
+  if (fromFolder) log("INFO", `Folder import${rec ? " (incl. sub-folders)" : ""}: ${added} PDF/DWG/DXF file(s) added`);
+  render();
+}
+const pickers = {pdf: "#inPdf", dwg: "#inDwg", dxf: "#inDxf"};
+$$("[data-pick]").forEach(b => b.onclick = () => $(pickers[b.dataset.pick]).click());
+Object.values(pickers).forEach(id => $(id).onchange = e => { addFiles([...e.target.files]); e.target.value = ""; });
+$("#bFolder").onclick = () => $("#inDir").click();
+$("#inDir").onchange = e => { addFiles([...e.target.files], true); e.target.value = ""; };
+const twEl = $("#tw");
+twEl.ondragover = e => { e.preventDefault(); twEl.classList.add("drag"); }; twEl.ondragleave = () => twEl.classList.remove("drag");
+twEl.ondrop = async e => {
+  e.preventDefault(); twEl.classList.remove("drag"); const out = [], rec = $("#rec").checked;
+  const walk = (entry, path, depth) => new Promise(res => {
+    if (entry.isFile) entry.file(f => { f._rel = path + f.name; out.push(f); res(); }, () => res());
+    else if (entry.isDirectory && (depth === 0 || rec)) { const rd = entry.createReader(), all = [];
+      const read = () => rd.readEntries(async ents => { if (!ents.length) { for (const en of all) await walk(en, path + entry.name + "/", depth + 1); res(); } else { all.push(...ents); read(); } }, () => res()); read(); }
+    else res(); });
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (items.length) { for (const it of items) await walk(it, "", 0); addFiles(out, items.some(i => i.isDirectory)); } else addFiles([...e.dataTransfer.files]);
+};
+function pv(f) { const i = f.info; return f.kind === "PDF" ? (i.pages ? `${i.pages} p · ${i.paper}` : "") : f.kind === "DWG" ? (i.dwg_version || "") : (i.dxf_version || ""); }
+function summary(f) { const same = f.checks.filter(c => c.s === f.status); if (!same.length) return ""; if (f.status === "PASS") { const sp = same.filter(c => c.c !== "READABLE"); return (sp[0] || same[0]).m; } return same[0].m; }
+function render() {
+  const fk = $("#fK").value, fs = $("#fS").value, rows = S.files.filter(f => (!fk || f.kind === fk) && (!fs || f.status === fs));
+  $("#empty").style.display = S.files.length ? "none" : "block";
+  $("#tbl tbody").innerHTML = rows.map(f => `<tr data-id="${f.id}" class="${S.active === f.id ? "sel" : ""}"><td class="c"><input type="checkbox" data-id="${f.id}" ${S.sel.has(f.id) ? "checked" : ""} aria-label="select"></td><td>${S.files.indexOf(f)+1}</td>
+    <td class="nm" title="${esc(f.rel)}">${esc(f.name)}</td><td>${f.kind}</td><td>${chip(f.status)}</td><td class="r">${fmt(f.size)}</td><td>${esc(pv(f))}</td><td>${esc(f.info.content || "")}</td><td class="msg">${esc(summary(f))}</td></tr>`).join("");
+  $$("#tbl tbody tr").forEach(tr => tr.onclick = e => { if (!e.target.matches("input")) show(tr.dataset.id); });
+  $$("#tbl tbody input").forEach(cb => cb.onchange = () => cb.checked ? S.sel.add(cb.dataset.id) : S.sel.delete(cb.dataset.id));
+  const n = k => S.files.filter(f => f.kind === k).length, m = s => S.files.filter(f => f.status === s).length;
+  $("#stats").innerHTML = S.files.length ? `<span class="badge">${S.files.length} files · PDF ${n("PDF")} · DWG ${n("DWG")} · DXF ${n("DXF")}</span> ` + ["PASS","WARNING","NEED CONFIRMATION","ERROR","PENDING"].filter(m).map(s => `<span class="chip s-${s==="NEED CONFIRMATION"?"NEED":s}">${s} ${m(s)}</span>`).join(" ") : "";
+  navBadges();
+}
+$("#fK").onchange = $("#fS").onchange = render;
+$("#selAll").onchange = e => { $$("#tbl tbody tr").forEach(t => e.target.checked ? S.sel.add(t.dataset.id) : S.sel.delete(t.dataset.id)); render(); };
+const noSel = '<div class="muted" style="padding:14px">Select a file to see check results and preview.</div>';
+$("#bRemove").onclick = async () => { const ids = [...S.sel]; if (!ids.length && S.active) ids.push(S.active); if (!ids.length) return;
+  if (!await ask("Remove from list", `Remove <b>${ids.length}</b> file(s) from the list?<br><span class="muted">The original files are not deleted or changed.</span>`)) return;
+  S.files.filter(f => ids.includes(f.id)).forEach(f => log("INFO", `Removed from list: ${f.rel} (original file untouched)`));
+  S.files = S.files.filter(f => !ids.includes(f.id)); ids.forEach(i => S.sel.delete(i)); if (ids.includes(S.active)) { S.active = null; $("#det").innerHTML = noSel; } render(); };
+$("#bClear").onclick = async () => { if (!S.files.length || !await ask("Clear list", "Clear the whole list?<br><span class=\"muted\">The original files are not deleted or changed.</span>")) return;
+  log("INFO", `List cleared (${S.files.length} file(s)); original files untouched`); S.files = []; S.sel.clear(); S.active = null; $("#det").innerHTML = noSel; render(); };
+async function sha256(buf) {
+  if (crypto.subtle) { const h = await crypto.subtle.digest("SHA-256", buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join(""); }
+  let h1 = 0x811c9dc5, h2 = 0; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i++) { h1 ^= u[i]; h1 = Math.imul(h1, 16777619) >>> 0; h2 = (h2 + u[i] * (i + 1)) >>> 0; } return "fnv" + h1.toString(16) + h2.toString(16);
+}
+let pdfjs = null;
+async function loadPdfjs() { if (pdfjs) return pdfjs; prog(0, "Loading PDF engine…"); const lib = await import(PDFJS); globalThis.pdfjsWorker = await import(PDFJS_W); lib.GlobalWorkerOptions.workerSrc = PDFJS_W; return (pdfjs = lib); }
+const DWG_NO_RE = /\b(?:[A-Z]{2,}[A-Z0-9]*\/)?[A-Z]{2,}[A-Z0-9]*-[A-Z]{2,5}-\d{3,5}\b/g, SHEET_RE = /\b(\d{1,3})\s*OF\s*(\d{1,3})\b/;
+const PAPER = [[842,1191,"A3"],[595,842,"A4"],[1191,1684,"A2"],[1684,2384,"A1"],[2384,3370,"A0"]];
+function paper(w, h) { const [a, b] = [w, h].sort((x, y) => x - y); for (const [x, y, n] of PAPER) if (Math.abs(a-x) <= 3 && Math.abs(b-y) <= 3) return n + (w > h ? " landscape" : " portrait"); return `${Math.round(w*25.4/72)}x${Math.round(h*25.4/72)} mm`; }
+function classify(ch, vec, img) { if (ch >= 20 && vec >= 50) return "VECTOR + TEXT"; if (ch >= 20) return "TEXT"; if (vec >= 50 && img === 0) return "VECTOR (TEXT AS STROKES)"; if (img > 0 && vec < 50) return "SCANNED IMAGE"; if (img > 0) return "VECTOR + IMAGE"; return "EMPTY"; }
+async function checkPdf(f, buf, sub) {
+  const lib = await loadPdfjs(); let doc, task;
+  try { task = lib.getDocument({data: new Uint8Array(buf.slice(0)), isEvalSupported: false, disableFontFace: true}); doc = await task.promise; }
+  catch (e) { f.checks.push(/password/i.test(e.name + e.message) ? {s: "ERROR", c: "ENCRYPTED", m: "PDF is password protected"} : {s: "ERROR", c: "PDF_CORRUPT", m: "Cannot open PDF: " + e.message}); return; }
+  const OPS = lib.OPS, n = doc.numPages, kinds = {}, nos = new Set();
+  for (let i = 1; i <= n; i++) {
+    const pg = await doc.getPage(i), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent(), text = tc.items.map(t => t.str).join(" "), chars = text.replace(/\s/g, "").length;
+    const ol = await pg.getOperatorList(); let vec = 0, img = 0;
+    for (const op of ol.fnArray) { if (op === OPS.constructPath || op === OPS.rectangle) vec++; else if (op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject || op === OPS.paintImageMaskXObject || op === OPS.paintImageXObjectRepeat) img++; }
+    const kind = classify(chars, vec, img); kinds[kind] = (kinds[kind] || 0) + 1;
+    const found = [...new Set(text.match(DWG_NO_RE) || [])].sort(); found.forEach(x => nos.add(x)); const sh = text.match(SHEET_RE);
+    f.pages.push({page: i, paper: paper(vp.width, vp.height), chars, vectors: vec, images: img, content: kind, dn: found.slice(0, 5), sheet: sh ? `${sh[1]} OF ${sh[2]}` : "", grating: /GRATING/i.test(text)});
+    pg.cleanup(); sub(i / n, `${f.name}: page ${i}/${n}`); await tick();
+  }
+  await task.destroy();
+  const P = f.pages;
+  Object.assign(f.info, {pages: n, paper: P[0].paper, content: Object.entries(kinds).map(([k, v]) => `${k}: ${v}`).join(", "), drawing_numbers: [...nos].sort().slice(0, 10), grating_pages: P.filter(p => p.grating).map(p => p.page)});
+  f.checks.push({s: "PASS", c: "PDF_OK", m: `PDF opened: ${n} page(s), ${f.info.paper}`});
+  const pick = k => P.filter(p => p.content === k).map(p => p.page), sc = pick("SCANNED IMAGE"), st = pick("VECTOR (TEXT AS STROKES)"), em = pick("EMPTY");
+  if (sc.length) f.checks.push({s: "NEED CONFIRMATION", c: "SCANNED", m: `Scanned page(s) ${sc.join(", ")}: OCR needed - not supported in this version, enter data manually`});
+  if (st.length) f.checks.push({s: "WARNING", c: "TEXT_AS_STROKES", m: `Page(s) ${st.join(", ")}: text drawn as vector strokes - cannot be extracted`});
+  if (em.length) f.checks.push({s: "WARNING", c: "EMPTY_PAGES", m: `Empty page(s): ${em.join(", ")}`});
+  if (!f.info.grating_pages.length) f.checks.push({s: "WARNING", c: "NO_GRATING_TEXT", m: "Word 'GRATING' not found in text layer - may be an interface/reference drawing"});
+  else f.checks.push({s: "PASS", c: "GRATING_FOUND", m: `'GRATING' found on page(s) ${f.info.grating_pages.join(", ")}`});
+}
+const DWGV = {AC1009:"R11/R12",AC1012:"R13",AC1014:"R14",AC1015:"AutoCAD 2000",AC1018:"AutoCAD 2004",AC1021:"AutoCAD 2007",AC1024:"AutoCAD 2010",AC1027:"AutoCAD 2013",AC1032:"AutoCAD 2018+"};
+function checkDwg(f, head) { const code = new TextDecoder("ascii").decode(head.slice(0, 6)), v = DWGV[code]; f.info.dwg_version = v ? `${code} (${v})` : code;
+  f.checks.push(v ? {s: "PASS", c: "DWG_VERSION", m: `DWG version ${code} = ${v}`} : {s: "WARNING", c: "DWG_VERSION_UNKNOWN", m: `Unknown DWG version code ${code}`});
+  if (f.size < 1024) { f.checks.push({s: "ERROR", c: "DWG_TRUNCATED", m: "DWG file is too small - probably truncated"}); return; }
+  f.checks.push({s: "NEED CONFIRMATION", c: "DWG_CONVERT", m: "DWG content cannot be read in a browser - convert to DXF (ODA File Converter / AutoCAD SAVEAS) and import the DXF"}); }
+const ACADVER = {AC1009:"R12",AC1012:"R13",AC1014:"R14",AC1015:"R2000",AC1018:"R2004",AC1021:"R2007",AC1024:"R2010",AC1027:"R2013",AC1032:"R2018"};
+function dxfPairs(txt) { const L = txt.split(/\r?\n/), P = []; for (let i = 0; i + 1 < L.length; i += 2) P.push([L[i].trim(), L[i+1].replace(/\s+$/, "")]); return P; }
+function scanDxf(txt) { const P = dxfPairs(txt), r = {ver: "", secs: [], ent: {}, layers: new Set(), blocks: 0, eof: false}; let sec = null, pvv = null;
+  for (let i = 0; i < P.length; i++) { const [c, v0] = P[i], v = v0.trim();
+    if (c === "0" && v === "SECTION") { if (P[i+1] && P[i+1][0] === "2") { sec = P[i+1][1].trim(); r.secs.push(sec); } continue; }
+    if (c === "0" && v === "ENDSEC") { sec = null; continue; } if (c === "0" && v === "EOF") { r.eof = true; break; }
+    if (sec === "HEADER" && c === "9") { pvv = v; continue; } if (sec === "HEADER" && pvv === "$ACADVER" && c === "1") { r.ver = v; pvv = null; continue; }
+    if (sec === "ENTITIES" && c === "0" && !["VERTEX","SEQEND","ATTRIB"].includes(v)) r.ent[v] = (r.ent[v] || 0) + 1;
+    if (sec === "BLOCKS" && c === "0" && v === "BLOCK") r.blocks++; if (c === "8") r.layers.add(v); } return r; }
+async function checkDxf(f, head) {
+  if (new TextDecoder("ascii").decode(head.slice(0, 18)) === "AutoCAD Binary DXF") { f.checks.push({s: "NEED CONFIRMATION", c: "DXF_BINARY", m: "Binary DXF - save as ASCII DXF and import again"}); return; }
+  const r = scanDxf(await f.file.text());
+  if (!r.secs.includes("ENTITIES")) { f.checks.push({s: "ERROR", c: "DXF_NO_ENTITIES", m: "No ENTITIES section - not a valid DXF"}); return; }
+  if (!r.eof) f.checks.push({s: "WARNING", c: "DXF_NO_EOF", m: "DXF has no EOF marker - file may be truncated"});
+  const tot = Object.values(r.ent).reduce((a, b) => a + b, 0);
+  Object.assign(f.info, {dxf_version: r.ver ? `${r.ver} (${ACADVER[r.ver] || "?"})` : "unknown", entities: Object.fromEntries(Object.entries(r.ent).sort((a, b) => b[1] - a[1]).slice(0, 8)), layers: r.layers.size, blocks: r.blocks});
+  f.checks.push({s: tot ? "PASS" : "WARNING", c: "DXF_OK", m: `DXF ${f.info.dxf_version}: ${tot} entities, ${r.layers.size} layers`});
+}
+async function checkFile(f, sub) {
+  f.checks = []; f.info = {}; f.pages = [];
+  try {
+    if (f.size === 0) f.checks.push({s: "ERROR", c: "EMPTY", m: "File is empty (0 bytes)"});
+    else { const buf = await f.file.arrayBuffer(), head = new Uint8Array(buf.slice(0, 1024)), h6 = new TextDecoder("latin1").decode(head); let ok = true;
+      if (f.kind === "PDF" && !h6.includes("%PDF-")) { f.checks.push({s: "ERROR", c: "BAD_SIGNATURE", m: "Not a PDF file (no %PDF header) - check extension"}); ok = false; }
+      if (f.kind === "DWG" && !/^AC1/.test(h6)) { f.checks.push({s: "ERROR", c: "BAD_SIGNATURE", m: "Not a DWG file (no ACxxxx header) - check extension"}); ok = false; }
+      if (ok) { f.sha = await sha256(buf); f.checks.push({s: "PASS", c: "READABLE", m: "File readable (read locally, not modified)"});
+        if (f.kind === "PDF") await checkPdf(f, buf, sub); else if (f.kind === "DWG") checkDwg(f, head); else await checkDxf(f, head); } }
+  } catch (e) { f.checks.push({s: "ERROR", c: "CHECK_FAILED", m: "Unexpected error while checking: " + (e.message || e)}); }
+  const dups = S.files.filter(o => o !== f && o.sha && o.sha === f.sha).map(o => o.name);
+  if (dups.length) f.checks.push({s: "WARNING", c: "DUPLICATE_CONTENT", m: "Same content as: " + dups.join(", ")});
+  f.status = f.checks.length ? worst(f.checks.map(c => c.s)) : "ERROR";
+  log(f.status === "PASS" ? "INFO" : f.status === "ERROR" ? "ERROR" : "WARN", `Checked ${f.rel}: ${f.status} - ${summary(f)}`);
+}
+async function runCheck(ids) {
+  if (S.busy) return; const T = S.files.filter(f => !ids || ids.includes(f.id)); if (!T.length) return;
+  S.busy = true; $$("#bChkAll,#bChkSel").forEach(b => b.disabled = true);
+  try { for (let k = 0; k < T.length; k++) { prog(k / T.length, "Checking " + T[k].name); await tick(); await checkFile(T[k], (fr, msg) => prog((k + fr) / T.length, msg)); render(); if (S.active === T[k].id) show(T[k].id, true); } }
+  catch (e) { log("ERROR", "Check failed: " + e.message); }
+  S.busy = false; $$("#bChkAll,#bChkSel").forEach(b => b.disabled = false); prog(0, "Check complete - " + T.length + " file(s)");
+}
+$("#bChkAll").onclick = () => runCheck(null);
+$("#bChkSel").onclick = () => { const ids = [...S.sel]; if (!ids.length && S.active) ids.push(S.active); runCheck(ids); };
+async function show(id, keep) {
+  const f = S.files.find(x => x.id === id); if (!f) return; S.active = id; if (!keep) S.page = 1;
+  $$("#tbl tbody tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+  const i = f.info, kv = [["File", esc(f.rel)], ["Type", f.kind], ["Size", fmt(f.size)], ["Modified", new Date(f.mtime).toLocaleString()], ["SHA-256", f.sha ? esc(f.sha.slice(0, 16)) + "…" : "(not checked)"], ["Status", chip(f.status)]];
+  if (i.pages) kv.push(["Pages", `${i.pages} (${esc(i.paper)})`]); if (i.content) kv.push(["Content", esc(i.content)]);
+  if (i.drawing_numbers && i.drawing_numbers.length) kv.push(["Drawing no. found", esc(i.drawing_numbers.join(", "))]);
+  if (i.grating_pages) kv.push(["'GRATING' on pages", esc(i.grating_pages.join(", ") || "none")]);
+  if (i.dwg_version) kv.push(["DWG version", esc(i.dwg_version)]); if (i.dxf_version) kv.push(["DXF version", esc(i.dxf_version)]);
+  if (i.entities) kv.push(["Entities", esc(Object.entries(i.entities).map(([k, v]) => k + " " + v).join(", "))]); if (i.layers !== undefined) kv.push(["Layers / blocks", `${i.layers} / ${i.blocks}`]);
+  const cks = f.checks.map(c => `<div>${chip(c.s)}<span><b>${esc(c.c)}</b> - ${esc(c.m)}</span></div>`).join("") || '<div class="muted">Not checked yet - press "Check Selected" or "Check All Files".</div>';
+  const pages = f.pages.length ? `<div class="subh">PAGES</div><div style="padding:0 12px 8px"><table class="pages"><tr><th>Pg</th><th>Content</th><th>Text</th><th>Vectors</th><th>Img</th><th>Sheet</th><th>Drawing no.</th></tr>` + f.pages.map(p => `<tr data-pg="${p.page}" style="cursor:pointer"><td>${p.page}</td><td>${esc(p.content)}</td><td class="r">${p.chars}</td><td class="r">${p.vectors}</td><td class="r">${p.images}</td><td>${esc(p.sheet)}</td><td>${esc(p.dn.join(" "))}</td></tr>`).join("") + "</table></div>" : "";
+  const npg = i.pages || 1, canPrev = f.kind !== "DWG" && f.status !== "ERROR";
+  $("#det").innerHTML = `<h3>${esc(f.name)}</h3><div class="kv">${kv.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("")}</div><div class="subh">CHECKS</div><div class="cks">${cks}</div>
+    <div class="prev"><div class="pb"><b>Preview</b><span class="grow"></span>${f.kind === "PDF" && i.pages ? `<button id="pP" aria-label="previous page">◀</button><span>page ${S.page} / ${npg}</span><button id="pN" aria-label="next page">▶</button>` : ""}</div>
+    ${canPrev ? '<canvas id="cv" height="60"></canvas>' : `<div class="muted">${f.kind === "DWG" ? "DWG cannot be previewed in a browser - convert to DXF." : "No preview."}</div>`}<div class="muted" id="pvm">${f.kind === "DXF" ? "Geometry preview." : ""}</div></div>${pages}`;
+  if ($("#pP")) { $("#pP").onclick = () => { if (S.page > 1) { S.page--; show(id, true); } }; $("#pN").onclick = () => { if (S.page < npg) { S.page++; show(id, true); } }; }
+  $$(".pages tr[data-pg]").forEach(tr => tr.onclick = () => { S.page = +tr.dataset.pg; show(id, true); });
+  if (canPrev) { const seq = ++S.seq, cv = $("#cv"); try { if (f.kind === "PDF") await drawPdfPage(f, cv, seq); else { const d = parseDxf(await f.file.text()); drawDL(cv, d.dl, d.ext); } } catch (e) { if (seq === S.seq && $("#pvm")) $("#pvm").textContent = "Preview not available: " + e.message; } }
+}
+async function drawPdfPage(f, cv, seq) {
+  const lib = await loadPdfjs(), task = lib.getDocument({data: new Uint8Array(await f.file.arrayBuffer()), isEvalSupported: false}), doc = await task.promise;
+  try { const pg = await doc.getPage(Math.min(S.page, doc.numPages)), W = Math.max(400, cv.parentElement.clientWidth - 2) * (window.devicePixelRatio || 1), vp = pg.getViewport({scale: W / pg.getViewport({scale: 1}).width});
+    if (seq !== S.seq) return; cv.width = vp.width; cv.height = vp.height; await pg.render({canvasContext: cv.getContext("2d"), viewport: vp, canvas: cv}).promise; } finally { await task.destroy(); }
+}
+
+// ======================================================================= DXF reader (template + DXF input + preview)
+function parseDxf(txt) {
+  const P = dxfPairs(txt), hdr = {}, blocks = {}, ents = [], layers = [], styles = [];
+  let sec = null, i = 0, cur = null, blk = null, hv = null, tbl = null;
+  const push = e => { if (e.t[0] === "_") return; if (blk) blk.ents.push(e); else if (sec === "ENTITIES") ents.push(e); };
+  for (; i < P.length; i++) {
+    const [c, v0] = P[i], v = v0.trim();
+    if (c === "0") {
+      if (cur) push(cur), cur = null;
+      if (v === "SECTION") { sec = (P[i+1] && P[i+1][0] === "2") ? P[i+1][1].trim() : null; i++; continue; }
+      if (v === "ENDSEC") { sec = null; continue; } if (v === "EOF") break;
+      if (sec === "TABLES") { if (v === "TABLE") { tbl = (P[i+1] || [])[1]?.trim(); i++; continue; } if (v === "LAYER" && tbl === "LAYER") { cur = {t: "_LAYER", d: {}}; continue; } if (v === "STYLE" && tbl === "STYLE") { cur = {t: "_STYLE", d: {}}; continue; } continue; }
+      if (sec === "BLOCKS") { if (v === "BLOCK") { blk = {name: "", base: [0, 0], ents: []}; cur = {t: "_BLOCK", d: {}}; continue; } if (v === "ENDBLK") { if (blk) blocks[blk.name] = blk; blk = null; continue; } }
+      if (sec === "ENTITIES" || (sec === "BLOCKS" && blk)) { cur = {t: v, d: {}, pts: []}; continue; }
+      continue;
+    }
+    if (sec === "HEADER") { if (c === "9") hv = v; else if (hv) { (hdr[hv] ||= {})[c] = v; } continue; }
+    if (!cur) continue;
+    if (cur.t === "_BLOCK") { if (c === "2") blk.name = v; if (c === "10") blk.base[0] = +v; if (c === "20") blk.base[1] = +v; if (c === "0") {} continue; }
+    if (cur.t === "_LAYER") { if (c === "2") layers.push(v); continue; }
+    if (cur.t === "_STYLE") { if (c === "2") styles.push(v); continue; }
+    if (cur.t === "LWPOLYLINE" && (c === "10" || c === "20")) { if (c === "10") cur.pts.push([+v, 0]); else if (cur.pts.length) cur.pts[cur.pts.length - 1][1] = +v; continue; }
+    if (c === "1" || c === "3") { cur.d[c] = (cur.d[c] || "") + v0; continue; }
+    if (!(c in cur.d)) cur.d[c] = v;
+  }
+  if (cur) push(cur);
+  // render model-space entities (fallback to paper space when model is empty)
+  let use = ents.filter(e => e.d["67"] !== "1"); if (!use.length) use = ents;
+  const dl = new DL(), ver = hdr.$ACADVER?.["1"] || "";
+  renderDxfEnts(dl, use, blocks, [1, 0, 0, 1, 0, 0], 0);
+  return {dl, ext: dl.bbox(), ver, hdr, layers, styles, blocks, ents};
+}
+function mul(m, n) { return [m[0]*n[0]+m[2]*n[1], m[1]*n[0]+m[3]*n[1], m[0]*n[2]+m[2]*n[3], m[1]*n[2]+m[3]*n[3], m[0]*n[4]+m[2]*n[5]+m[4], m[1]*n[4]+m[3]*n[5]+m[5]]; }
+const ap = (m, x, y) => [m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]];
+function mtextClean(s) { return s.replace(/\\P/g, "\n").replace(/\\[ACFHQTWfhpqtw][^;]*;/g, "").replace(/\\[LlOoKk]/g, "").replace(/[{}]/g, "").replace(/\\~/g, " ").replace(/%%[cC]/g, "Ø").replace(/%%[dD]/g, "°").replace(/%%[pP]/g, "±"); }
+function renderDxfEnts(dl, ents, blocks, M, depth) {
+  if (depth > 8) return; const sc = Math.hypot(M[0], M[1]), rot = Math.atan2(M[1], M[0]) * 180 / Math.PI;
+  for (let k = 0; k < ents.length; k++) {
+    const e = ents[k], d = e.d, f = c => +(d[c] || 0), L = "TEMPLATE";
+    try {
+      if (e.t === "LINE") { const a = ap(M, f("10"), f("20")), b = ap(M, f("11"), f("21")); dl.line(...a, ...b, L); }
+      else if (e.t === "LWPOLYLINE") dl.poly(e.pts.map(p => ap(M, ...p)), L, (+d["70"] & 1) === 1);
+      else if (e.t === "POLYLINE") { const pts = []; let j = k + 1; while (j < ents.length && ents[j].t === "VERTEX") { pts.push(ap(M, +ents[j].d["10"], +ents[j].d["20"])); j++; } dl.poly(pts, L, (+d["70"] & 1) === 1); }
+      else if (e.t === "CIRCLE" || e.t === "ARC") { let a0 = e.t === "ARC" ? f("50") : 0, a1 = e.t === "ARC" ? f("51") : 360; if (a1 <= a0) a1 += 360; const n = Math.max(12, Math.round((a1 - a0) / 6)), pts = [];
+        for (let j = 0; j <= n; j++) { const a = (a0 + (a1 - a0) * j / n) * Math.PI / 180; pts.push(ap(M, f("10") + f("40") * Math.cos(a), f("20") + f("40") * Math.sin(a))); } dl.poly(pts, L, false); }
+      else if (e.t === "SOLID" || e.t === "TRACE") { const p = [0,1,3,2].map(j => ap(M, f("1"+j), f("2"+j))); dl.solid(p, L); }
+      else if (e.t === "TEXT" || e.t === "ATTRIB" || e.t === "ATTDEF") {
+        if (e.t === "ATTDEF") continue; if (+d["70"] & 1) continue;
+        const ha = +d["72"] || 0, va = +d["73"] || 0, useAlt = (ha || va) && d["11"] !== undefined;
+        const p = ap(M, useAlt ? f("11") : f("10"), useAlt ? f("21") : f("20"));
+        dl.text(p[0], p[1], d["1"] || "", f("40") * sc * 0.72 / 0.72, L, ["l","c","r","c","c","l"][ha] || "l", va === 3 ? "t" : va === 2 ? "m" : "b", f("50") + rot);
+      } else if (e.t === "MTEXT") {
+        const lines = mtextClean(d["1"] || "").split("\n"), h = f("40") * sc, at = +d["71"] || 1, p = ap(M, f("10"), f("20")), ha = ["l","c","r"][(at - 1) % 3], r = f("50") + rot;
+        const va = at <= 3 ? 0 : at <= 6 ? 0.5 : 1, total = lines.length * h * 1.6, y0 = p[1] + va * total;
+        lines.forEach((ln, j) => dl.text(p[0], y0 - h - j * h * 1.6, ln, h, L, ha, "b", r));
+      } else if (e.t === "INSERT" || e.t === "DIMENSION") {
+        const b = blocks[d["2"]]; if (!b) continue;
+        const sx = e.t === "INSERT" ? (+(d["41"] ?? 1) || 1) : 1, sy = e.t === "INSERT" ? (+(d["42"] ?? 1) || 1) : 1, a = (e.t === "INSERT" ? f("50") : 0) * Math.PI / 180;
+        const T = [Math.cos(a)*sx, Math.sin(a)*sx, -Math.sin(a)*sy, Math.cos(a)*sy, e.t === "INSERT" ? f("10") : 0, e.t === "INSERT" ? f("20") : 0];
+        const B = [1, 0, 0, 1, -b.base[0], -b.base[1]];
+        renderDxfEnts(dl, b.ents, blocks, mul(M, mul(T, B)), depth + 1);
+      }
+    } catch {}
+  }
+}
+
+// ======================================================================= drawing list (paper mm, y up)
+const _cx = document.createElement("canvas").getContext("2d");
+function tw(s, h, bold) { _cx.font = `${bold ? "bold " : ""}${(h / 0.72).toFixed(3)}px Helvetica, Arial, sans-serif`; return _cx.measureText(String(s)).width; }
+class DL {
+  constructor() { this.it = []; }
+  line(x1, y1, x2, y2, L = "PANEL") { this.it.push({k: "L", L, p: [[x1, y1], [x2, y2]]}); }
+  poly(p, L = "PANEL", closed = true) { if (p.length > 1) this.it.push({k: "P", L, p: p.map(q => [q[0], q[1]]), closed}); }
+  circle(x, y, r, L = "PANEL") { this.it.push({k: "C", L, x, y, r}); }
+  solid(p, L = "DIM") { this.it.push({k: "S", L, p}); }
+  text(x, y, s, h, L = "TEXT", ha = "l", va = "b", rot = 0, bold = false) { s = String(s ?? ""); if (s.trim()) this.it.push({k: "T", L, x, y, s, h, ha, va, rot, bold}); }
+  rect(x, y, w, h, L = "FRAME") { this.poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], L); }
+  add(o, dx = 0, dy = 0) { for (const i of o.it) this.it.push(moveItem(i, dx, dy)); }
+  textBox(i) { const w = tw(i.s, i.h, i.bold), h = i.h; let x0 = i.ha === "c" ? -w/2 : i.ha === "r" ? -w : 0, y0 = i.va === "m" ? -h/2 : i.va === "t" ? -h : 0;
+    const pts = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h]], a = i.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return pts.map(([x, y]) => [i.x + x*c - y*s, i.y + x*s + y*c]); }
+  bbox(filter) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const u = (x, y) => { if (!Number.isFinite(x) || !Number.isFinite(y)) return; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+    for (const i of this.it) { if (filter && !filter(i)) continue; if (i.k === "C") { u(i.x - i.r, i.y - i.r); u(i.x + i.r, i.y + i.r); } else if (i.k === "T") this.textBox(i).forEach(p => u(...p)); else i.p.forEach(p => u(...p)); }
+    return {x0, y0, x1, y1, w: x1 - x0, h: y1 - y0}; }
+}
+function moveItem(i, dx, dy) { const o = {...i}; if (i.p) o.p = i.p.map(([x, y]) => [x + dx, y + dy]); if ("x" in i) { o.x = i.x + dx; o.y = i.y + dy; } return o; }
+const STYLE = {FRAME: ["#111", .5], TITLE: ["#111", .25], PANEL: ["#000", .45], CUT: ["#000", .45], HOLE: ["#000", .35], HATCH: ["#8a8a8a", .1], DIM: ["#1a1a1a", .15], DIMTXT: ["#1a1a1a", .15],
+  TEXT: ["#000", .2], LABEL: ["#000", .25], SYMBOL: ["#000", .3], TABLE: ["#000", .18], TBC: ["#c00000", .25], TEMPLATE: ["#000", .25]};
+function drawDL(cv, dl, ext, opts = {}) {
+  const pad = 4, W = Math.max(300, (opts.width || cv.parentElement.clientWidth - 2)) * (window.devicePixelRatio || 1);
+  const ew = Math.max(ext.x1 - ext.x0, 1), eh = Math.max(ext.y1 - ext.y0, 1), sc = (W - 2 * pad) / ew, H = Math.min(eh * sc + 2 * pad, opts.maxH || 1e9);
+  cv.width = W; cv.height = H; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  const X = x => pad + (x - ext.x0) * sc, Y = y => H - pad - (y - ext.y0) * sc, lw = Math.max(0.6, sc * 0.18);
+  for (const i of dl.it) {
+    const [col, w] = STYLE[i.L] || ["#000", .2]; g.strokeStyle = g.fillStyle = col; g.lineWidth = Math.max(0.5, w * sc * (window.devicePixelRatio > 1 ? 0.8 : 1)) ;
+    if (i.k === "L" || i.k === "P") { g.beginPath(); i.p.forEach(([x, y], j) => j ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); if (i.closed) g.closePath(); g.stroke(); }
+    else if (i.k === "C") { g.beginPath(); g.arc(X(i.x), Y(i.y), i.r * sc, 0, Math.PI * 2); g.stroke(); }
+    else if (i.k === "S") { g.beginPath(); i.p.forEach(([x, y], j) => j ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); g.fill(); }
+    else if (i.k === "T") { const fs = i.h / 0.72 * sc; if (fs < 1.2) continue; g.save(); g.translate(X(i.x), Y(i.y)); g.rotate(-i.rot * Math.PI / 180);
+      g.font = `${i.bold ? "bold " : ""}${fs}px Helvetica, Arial, sans-serif`; g.textAlign = i.ha === "c" ? "center" : i.ha === "r" ? "right" : "left";
+      g.textBaseline = "alphabetic"; const dy = i.va === "m" ? i.h * sc / 2 : i.va === "t" ? i.h * sc : 0; g.fillText(i.s, 0, dy); g.restore(); }
+  }
+  return {sc, X, Y};
+}
+
+// ======================================================================= C. EXTRACTION (phase 2)
+const TAG_RE = /^[A-Z]{1,5}-?\d{1,4}[A-Z]?$/, SIZE_RE = /^(\d{2,5}(?:\.\d+)?)\s*[xX×*]\s*(\d{2,5}(?:\.\d+)?)$/;
+const UNIT_RE = /^(sq\.?\s?mm|sq\.?mm|mm2|m2|sq\.?m|nos|pcs|ea)$/i, MATX_RE = /^(GALV\.?|GALVANI[SZ]ED|HDG|\(HDG\)|H\.D\.G\.?|SS|PAINTED)$/i;
+function rowsFromItems(items) {
+  // items: {s, x, y, h}. group into lines by y, sort by x
+  const its = items.filter(t => t.s && t.s.trim()).sort((a, b) => b.y - a.y || a.x - b.x), rows = [];
+  // a text joins a line only through a text of similar height at nearly the same baseline (grid letters / big drawing texts stay apart)
+  for (const t of its) { const r = rows.find(r => r.it.some(u => Math.abs(u.h - t.h) <= 0.25 * Math.max(u.h, t.h) && Math.abs(u.y - t.y) <= Math.max(1.5, Math.min(u.h, t.h) * 0.42))); if (r) r.it.push(t); else rows.push({y: t.y, h: t.h, it: [t]}); }
+  for (const r of rows) r.it.sort((a, b) => a.x - b.x);
+  return rows;
+}
+const MAT_LIKE = /^(SS|S|Q|A|SA|ASTM|AISI|SUS|JIS|EN|GB)\s?-?\d|GALV|HDG|STAINLESS|ALUMIN|FRP|GRP/i;
+// text of the MATERIAL cell of grating row r: texts right of the unit/size token, left of the next column, on the row or half a line above/below it
+function colMaterial(rows, r, lastTok) {
+  const it = r.it, wOf = u => u.w || u.s.length * u.h * 0.55, lastI = it.findIndex(u => u.s.replace(/\s+/g, "").includes((lastTok || "").replace(/\s+/g, "")));
+  if (lastI < 0) return ""; const ux = it[lastI].x + wOf(it[lastI]), h = it[lastI].h, y = it[lastI].y;
+  // next column: nearest item to the right that starts with an item tag (e.g. the WK.. column of a 2nd table), on nearby rows
+  let nx = 1e9; for (const q of rows) { if (Math.abs(q.y - y) > 25 * h) continue; for (const u of q.it) { const t0 = u.s.trim().split(/\s+/)[0]; if (u.x > ux + 2 && TAG_RE.test(t0) && !MAT_LIKE.test(t0)) nx = Math.min(nx, u.x); } }
+  const pick = []; for (const q of rows) for (const u of q.it) { if (Math.abs(u.y - y) > 0.8 * h || u.x < ux - 1 || u.x >= nx - 1 || /^-.*-$/.test(u.s.trim())) continue; pick.push(u); }
+  pick.sort((a, b) => b.y - a.y || a.x - b.x); return pick.map(u => u.s.trim()).join(" ").replace(/\s+\//g, "/").trim();
+}
+function parseGratingRows(rows, src) {
+  const out = [];
+  for (const r of rows) {
+    const text = r.it.map(t => t.s).join(" ").replace(/\s+/g, " ").trim();
+    if (!/GRATING/i.test(text)) continue;
+    let tok = text.split(" ");
+    // merge "Sq." "mm", "674" "X" "1097"
+    const T = []; for (let i = 0; i < tok.length; i++) { const a = tok[i], b = tok[i+1], c = tok[i+2];
+      if (/^sq\.?$/i.test(a) && /^mm2?$/i.test(b || "")) { T.push(a + b); i++; continue; }
+      if (/^\d+(\.\d+)?$/.test(a) && /^[xX×*]$/.test(b || "") && /^\d+(\.\d+)?$/.test(c || "")) { T.push(a + "X" + c); i += 2; continue; }
+      T.push(a); }
+    for (let i = 0; i < T.length; i++) {
+      if (!TAG_RE.test(T[i])) continue;
+      let j = -1; for (let k = i + 1; k <= Math.min(i + 6, T.length - 1); k++) if (/GRATING/i.test(T[k])) { j = k; break; }
+      if (j < 0) continue;
+      const spec = T.slice(i + 1, j + 1).join(" ");
+      if (T.slice(i + 1, j).some(t => TAG_RE.test(t) && !/THK/i.test(t))) continue;
+      let k = j + 1; const qty = T[k]; if (!/^\d{1,4}$/.test(qty || "")) continue; k++;
+      const m = (T[k] || "").match(SIZE_RE); if (!m) continue; k++;
+      let unit = ""; if (UNIT_RE.test(T[k] || "")) { unit = T[k]; k++; }
+      const kU = k; let mat = ""; if (T[k] && !(TAG_RE.test(T[k]) && /GRATING/i.test(T.slice(k + 1, k + 4).join(" ")))) { mat = T[k]; k++; if (T[k] && MATX_RE.test(T[k])) { mat += " " + T[k]; k++; } }
+      // material cell written on 2 lines (above/below the row) or mis-read as the next column's item -> read the MATERIAL column itself
+      if (!mat || /^-/.test(mat) || (TAG_RE.test(mat) && !MAT_LIKE.test(mat))) { mat = colMaterial(rows, r, T[kU - 1]); if (TAG_RE.test(T[kU] || "") && !MAT_LIKE.test(T[kU])) k = kU; }
+      const thk = (spec.match(/(\d+(?:\.\d+)?)\s*(?:MM\s*)?THK/i) || [])[1] || "";
+      out.push({tag: T[i], spec, type: spec.replace(/\s+/g, " ").trim(), thk, qty: +qty, a: +m[1], b: +m[2], unit, mat, src: {...src, text: T.slice(i, k).join(" ")}});
+      i = k - 1;
+    }
+  }
+  return out;
+}
+function projectFromRows(rows) {
+  const res = {}, txt = rows.map(r => r.it.map(t => t.s).join(" ")).join("\n");
+  // title-block cell: text under a label, limited to the label's column (up to the next label on the same line), up to 3 lines
+  const label = (re) => { for (const r of rows) for (const t of r.it) if (re.test(t.s.trim())) {
+      const xr = Math.min(t.x + 300, ...r.it.filter(u => u.x > t.x + 5).map(u => u.x)), lines = [];
+      for (const q of rows.filter(q => q.y < r.y - 0.5 && r.y - q.y < 40).sort((a, b) => b.y - a.y)) {
+        const us = q.it.filter(u => u.x >= t.x - 5 && u.x < xr - 2); if (us.some(u => /:\s*$/.test(u.s))) break;
+        const v = us.filter(u => u.s.trim().length > 1 || /\d/.test(u.s)).map(u => u.s.trim()).join(" ").trim(); if (v) lines.push(v); if (lines.length >= 3) break; }
+      if (lines.length) return lines.join(" "); } return ""; };
+  res.project = label(/^PROJECT\s*:?$/i); res.title = label(/^DESCRIPTION\s*:?$/i);
+  const dn = txt.match(DWG_NO_RE); if (dn) { const c = {}; dn.forEach(x => c[x] = (c[x] || 0) + 1); res.afc_dwg = Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
+  const rv = label(/^REV(ISION)?\.?\s*:?$/i); if (/^[0-9A-Z]{1,2}$/.test(rv)) res.afc_rev = rv;
+  return res;
+}
+async function extractFromPdf(f, sub) {
+  const lib = await loadPdfjs(), task = lib.getDocument({data: new Uint8Array(await f.file.arrayBuffer()), isEvalSupported: false, disableFontFace: true}), doc = await task.promise, found = [], proj = {}, dwgCnt = {}, spec = {};
+  for (let p = 1; p <= doc.numPages; p++) {
+    const pg = await doc.getPage(p), tc = await pg.getTextContent();
+    // read in the orientation the sheet is viewed in (page /Rotate applied), y up
+    const vp = pg.getViewport({scale: 1}), V = vp.transform, Hh = vp.height;
+    const items = tc.items.filter(t => t.str).map(t => { const [a, b, c, d, e, f] = t.transform, x = V[0]*e + V[2]*f + V[4], y = Hh - (V[1]*e + V[3]*f + V[5]);
+      const ra = V[0]*a + V[2]*b, rb = -(V[1]*a + V[3]*b); return {s: t.str, x, y, w: t.width || 0, h: Math.hypot(c, d) || 6, rot: Math.round(Math.atan2(rb, ra) * 180 / Math.PI)}; })
+      .filter(t => Math.abs(t.rot % 180) < 5);
+    const rows = rowsFromItems(items);
+    found.push(...parseGratingRows(rows, {file: f.name, page: p}));
+    specFromText(tc.items.map(t => t.str).join(" "), `${f.name} p.${p}`, spec);
+    const pj = projectFromRows(rows); delete pj.afc_dwg; for (const k in pj) if (pj[k] && !proj[k]) proj[k] = {v: pj[k], src: `${f.name} p.${p}`};
+    // AFC drawing number = the number repeated on the most sheets (title blocks), not a reference in a note
+    for (const x of new Set(items.map(t => t.s).join(" ").match(DWG_NO_RE) || [])) dwgCnt[x] = (dwgCnt[x] || 0) + 1;
+    pg.cleanup(); sub(p / doc.numPages, `Extracting ${f.name}: page ${p}/${doc.numPages}`); await tick();
+  }
+  const dw = Object.entries(dwgCnt).sort((a, b) => b[1] - a[1])[0]; if (dw) proj.afc_dwg = {v: dw[0], src: `${f.name} (title block, ${dw[1]} of ${doc.numPages} sheet(s))`};
+  const fn = (f.name.toUpperCase().replace(/[_.]/g, " ").match(DWG_NO_RE) || [])[0]; if (dw && fn && !dw[0].includes(fn) && !fn.includes(dw[0])) { const m = `${f.name}: drawing number in the title block (${dw[0]}) differs from the file name (${fn}) - AFC REF uses the title block; check with the AFC issuer`; log("WARN", m); (S.extractWarn ||= []).push(m); }
+  await task.destroy(); return {found, proj, spec};
+}
+// grating specification written as TEXT on the AFC (typical grating detail / notes). Only explicit wording is taken.
+const SPEC_RX = {bb_size: [/BEARING\s*BARS?[\s\S]{0,20}?(\d{2,3})\s*[xX×]\s*(\d{1,2}(?:\.\d)?)/i, m => m[1] + "x" + m[2]],
+  bb_pitch: [/(\d{2,3}(?:\.\d)?)\s*(?:\[[^\]]*\]\s*)?\(\s*PITCH\s*\)/i, m => String(+m[1])],
+  cb: [/(\d{1,2})\s*mm\s*SQ(?:UARE|\.)?\s*TWISTED(?:\s*CROSS\s*BARS?)?/i, m => m[1] + " SQ. TWISTED"],
+  edge: [/((?:PERIPHERAL\s*)?EDGE\s*BARS?)[\s\S]{0,20}?(\d{2,3})\s*[xX×]\s*(\d{1,2}(?:\.\d)?)/i, m => m[2] + "x" + m[3]],
+  serr: [/\bSERRATED\b/i, () => "SERRATED"],
+  fixing: [/(\d+(?:\.\d+)?)\s*THK\.?\s*GRATING\s*CLIPS?/i, m => m[1] + " THK GRATING CLIP"]};
+function specFromText(txt, src, out) { for (const [k, [re, f]] of Object.entries(SPEC_RX)) if (!out[k]) { const m = txt.match(re); if (m) out[k] = {v: f(m), src}; } }
+async function extractFromDxf(f) {
+  const d = parseDxf(await f.file.text()), items = [];
+  for (const i of d.dl.it) if (i.k === "T" && Math.abs(i.rot % 180) < 1) items.push({s: i.s, x: i.x, y: i.y, h: i.h});
+  const rows = rowsFromItems(items);
+  return {found: parseGratingRows(rows, {file: f.name, page: "model"}), proj: Object.fromEntries(Object.entries(projectFromRows(rows)).filter(([, v]) => v).map(([k, v]) => [k, {v, src: f.name}]))};
+}
+$("#bExtract").onclick = async () => {
+  if (S.busy) return;
+  const src = S.files.filter(f => (f.kind === "PDF" || f.kind === "DXF") && (f.status === "PASS" || f.status === "WARNING"));
+  if (!src.length) { await ask("Extract data", "No checked PDF/DXF file with status PASS or WARNING. Import AFC files in <b>A. Input AFC</b> and press <b>Check All Files</b> first."); return; }
+  if (S.grat.length && !await ask("Extract data", `Replace the current table (${S.grat.length} rows) with data extracted from ${src.length} file(s)?<br><span class="muted">Rows you added manually and all edits will be lost. Use Save Project first if needed.</span>`, "Replace")) return;
+  S.busy = true; S.extractWarn = []; const all = [], proj = {}, spec = {};
+  try {
+    for (let k = 0; k < src.length; k++) { const f = src[k]; log("INFO", `Extracting ${f.rel}`);
+      const r = f.kind === "PDF" ? await extractFromPdf(f, (fr, m) => prog((k + fr) / src.length, m)) : await extractFromDxf(f);
+      for (const kk in r.spec || {}) if (!spec[kk]) spec[kk] = r.spec[kk];
+      all.push(...r.found); if (r.found.length) { for (const kk in r.proj) if (!proj[kk] || !proj[kk].rows) proj[kk] = {...r.proj[kk], rows: r.found.length}; } else for (const kk in r.proj) if (!proj[kk]) proj[kk] = r.proj[kk];
+      log(r.found.length ? "INFO" : "WARN", `${f.rel}: ${r.found.length} grating row(s) found`); }
+  } catch (e) { log("ERROR", "Extraction failed: " + e.message); }
+  S.busy = false; prog(0, "Extraction complete");
+  // de-duplicate identical rows from duplicate files
+  const seen = new Map(); S.grat = [];
+  for (const g of all) { const key = [g.tag, g.qty, g.a, g.b, g.mat].join("|");
+    if (seen.has(key)) { seen.get(key).srcs.push(`${g.src.file} p.${g.src.page}`); continue; }
+    const rec = {id: rid(), tag: g.tag, type: g.type, thk: g.thk, W: g.a, L: g.b, qty: g.qty, mat: g.mat, bb: "", cuts: [], rem: "", conf: false,
+      src: g.src, srcs: [`${g.src.file} p.${g.src.page}`], orig: {tag: g.tag, type: g.type, thk: g.thk, W: g.a, L: g.b, qty: g.qty, mat: g.mat}};
+    seen.set(key, rec); S.grat.push(rec); }
+  S.grat.sort((a, b) => natural(a.tag, b.tag));
+  // AFC project info as suggestions (only fill empty fields)
+  if (proj.project && !S.proj.project) S.proj.project = proj.project.v;
+  if (proj.afc_dwg) S.proj.afc_ref = proj.afc_dwg.v + (proj.afc_rev ? " REV " + proj.afc_rev.v : "");
+  // grating specification from the AFC: explicit texts, the MTO grating type and an explicit HDG / galvanized material
+  const types = [...new Set(S.grat.map(g => (g.type || "").trim()).filter(Boolean))]; if (types.length === 1) spec.gtype = {v: types[0], src: "AFC MTO"};
+  const mats = S.grat.map(g => g.mat || ""); if (mats.length && mats.every(m => /HDG|H\.D\.G|GALV/i.test(m))) spec.finish = {v: "HOT DIP GALVANIZED", src: "AFC MTO material (" + [...new Set(mats)].join(", ") + ")"};
+  S.specSrc = {}; const got = [];
+  for (const [k] of SPEC_F) if (spec[k] && !S.spec[k]) { S.spec[k] = spec[k].v; S.specSrc[k] = spec[k].src; got.push(`${k}=${spec[k].v}`); }
+  if (got.length) log("INFO", `Grating specification read from AFC text: ${got.join(", ")}`);
+  S.projSrc = proj; S.out = null;
+  log("INFO", `Extraction: ${S.grat.length} grating row(s) in the data table - check each row against the AFC, then Confirm`);
+  saveLocal(); renderGrat(); renderProj(); go("C");
+  if ($("#autoAfter").checked && S.grat.length) await autoDetect(true);
+};
+const rid = () => Math.random().toString(36).slice(2, 10);
+// ======================================================================= AUTO-DETECT from AFC vectors (plan symbols, orientation, detail cut-outs)
+async function autoDetect(silent) {
+  const recs = S.grat.filter(g => g.orig && g.tag), src = S.files.filter(f => f.kind === "PDF" && (f.status === "PASS" || f.status === "WARNING"));
+  if (!recs.length) { if (!silent) await ask("Auto-detect", "No extracted AFC rows. Use <b>Extract Data</b> first (auto-detect needs the AFC tags and sizes)."); return; }
+  if (!src.length) { if (!silent) await ask("Auto-detect", "No checked AFC PDF in A. Input AFC."); return; }
+  S.busy = true; const lib = await loadPdfjs(), plans = [], dets = [], where = {};
+  try {
+    for (let k = 0; k < src.length; k++) { const f = src[k], task = lib.getDocument({data: new Uint8Array(await f.file.arrayBuffer()), isEvalSupported: false, disableFontFace: true}), doc = await task.promise;
+      for (let p = 1; p <= doc.numPages; p++) { prog((k + p / doc.numPages) / src.length, `Reading AFC drawings: ${f.name} page ${p}/${doc.numPages}`); await tick();
+        const pg = await doc.getPage(p), tx = (await pg.getTextContent()).items.map(i => i.str).join(" ");
+        if (!recs.some(r => tx.includes(r.tag))) { pg.cleanup(); continue; }
+        const geom = await AV.pageGeom(pg, lib.OPS), pl = AV.analysePlan(geom, recs), dt = AV.analyseDetails(geom, recs), ref = `${f.name} p.${p}`;
+        for (const t in pl) if (pl[t].sym || pl[t].orient) (where[t] ||= {}).plan = ref; for (const t in dt) (where[t] ||= {}).detail = ref;
+        plans.push(pl); dets.push(dt); pg.cleanup(); }
+      await task.destroy(); }
+  } catch (e) { log("ERROR", "Auto-detect failed: " + e.message); S.busy = false; prog(0, "Ready"); return; }
+  S.busy = false; prog(0, "Ready");
+  const pr = AV.propose(recs, plans, dets); let nO = 0, nB = 0, nC = 0, nX = 0, kept = 0;
+  for (const g of recs) { const p = pr[g.tag]; if (!p) continue; const a = {notes: [...p.notes], conflicts: [...p.conflicts], src: where[g.tag] || {}, resolved: false}; let changed = false;
+    if (p.orient) { const W = p.orient === "AB" ? num(g.orig.W) : num(g.orig.L), L = p.orient === "AB" ? num(g.orig.L) : num(g.orig.W);
+      if (sizeSame(g) && (num(g.W) !== W || num(g.L) !== L)) { [g.W, g.L] = [W, L]; changed = true; }
+      else if (!sizeSame(g)) { const horizIsA = p.orient === "AB"; // user changed the size: keep the new values, only orient them like the AFC plan
+        const big = Math.max(num(g.W), num(g.L)), small = Math.min(num(g.W), num(g.L)), aIsBig = num(g.orig.W) >= num(g.orig.L), wantBigH = horizIsA === aIsBig;
+        const nW = wantBigH ? big : small, nL = wantBigH ? small : big; if (nW !== num(g.W)) { [g.W, g.L] = [nW, nL]; changed = true; } a.notes.push("size was changed by user - only the orientation was taken from the AFC plan"); }
+      nO++; }
+    if (p.bb) { if (g.bb !== p.bb) { g.bb = p.bb; changed = true; } nB++; }
+    if (p.cuts) { if (!g.cuts.length) { g.cuts = p.cuts.map(c => ({...c})); changed = true; if (p.cuts.length) nC++; } else if (JSON.stringify(g.cuts) !== JSON.stringify(p.cuts)) { a.notes.push("AFC detail cut-outs found but existing cut-outs were kept"); kept++; } }
+    if (a.conflicts.length) nX++;
+    if (changed || a.notes.length || a.conflicts.length) { g.auto = a; if (changed) g.conf = false; } }
+  S.out = null; saveLocal(); renderGrat();
+  log("INFO", `Auto-detect: ${nO} orientation(s), ${nB} bearing bar direction(s), ${nC} cut-out set(s) from AFC drawings; ${nX} conflict(s) need confirmation`);
+  if (!silent || nO + nB + nC + nX) await ask("Auto-detect from AFC drawings", `<p>Read from the AFC drawings (plan / detail views / panel outlines):</p><ul><li><b>${nO}</b> of ${recs.length} panel orientations (W horizontal / L vertical as drawn)</li><li><b>${nB}</b> bearing bar directions (AFC bearing bar symbols)</li><li><b>${nC}</b> panels with cut-out / notch / chamfer / hole read from the panel outline${kept ? ` (${kept} kept as entered)` : ""}</li><li><b>${nX}</b> panels with a conflict or missing information - marked NEED CONFIRMATION</li></ul><p class="muted">AUTO values are taken from the AFC drawings, not guessed. Check them (hover the status / AUTO badge for the source), correct if needed, then Confirm.</p>`);
+}
+$("#bAuto").onclick = () => autoDetect(false);
+
+// ======================================================================= C. data table UI
+const PROJ_F = [["project","Project name"],["client","Client"],["job_no","Job no."],["dwg_prefix","Drawing no. prefix (sheet no. is appended)"],["title","Drawing title"],["rev","Revision"],["date","Date"],["drawn","Drawn by"],["checked","Checked by"],["approved","Approved by"],["afc_ref","AFC reference"]];
+const SPEC_F = [["gtype","Grating type / designation"],["bb_size","Bearing bar size (e.g. 32x3)"],["bb_pitch","Bearing bar pitch (mm)"],["cb","Cross bar (e.g. 6 SQ. TWISTED)"],["cb_pitch","Cross bar pitch (mm)"],["edge","Edge / banding bar"],["finish","Finish / coating"],["serr","Serration"],["fixing","Fixing (clips)"]];
+function renderProj() {
+  const today = new Date(); if (!S.proj.date) S.proj.date = `${String(today.getDate()).padStart(2,"0")}.${String(today.getMonth()+1).padStart(2,"0")}.${String(today.getFullYear()).slice(2)}`;
+  if (!S.proj.title) S.proj.title = "GRATING FABRICATION DRAWING"; if (!S.proj.rev) S.proj.rev = "0";
+  $("#projF").innerHTML = PROJ_F.map(([k, l]) => `<label>${l}<input data-p="${k}" value="${esc(S.proj[k] || "")}">${S.projSrc?.[k === "afc_ref" ? "afc_dwg" : k] ? `<span class="src">from ${esc(S.projSrc[k === "afc_ref" ? "afc_dwg" : k].src)}</span>` : ""}</label>`).join("");
+  $("#specF").innerHTML = SPEC_F.map(([k, l]) => `<label>${l}<input data-sp="${k}" value="${esc(S.spec[k] || "")}" placeholder="not given - TBC">${S.specSrc?.[k] && S.spec[k] ? `<span class="src">from ${esc(S.specSrc[k])}</span>` : ""}</label>`).join("");
+  $$("#projF [data-p]").forEach(i => i.oninput = () => { S.proj[i.dataset.p] = i.value; saveLocal(); });
+  $$("#specF [data-sp]").forEach(i => i.oninput = () => { S.spec[i.dataset.sp] = i.value; saveLocal(); });
+}
+function recStatus(g) {
+  const iss = recIssues(g); return {s: iss.length ? worst(iss.map(x => x.s)) : "PASS", iss};
+}
+function recIssues(g) {
+  const iss = [], dup = S.grat.filter(o => o.tag && o.tag === g.tag).length > 1;
+  if (!g.tag) iss.push({s: "ERROR", m: "Missing grating tag"}); if (dup) iss.push({s: "ERROR", m: "Duplicate grating tag"});
+  if (!(num(g.W) > 0) || !(num(g.L) > 0)) iss.push({s: "ERROR", m: "Missing / invalid width or length"});
+  if (!(num(g.qty) > 0)) iss.push({s: "ERROR", m: "Missing / invalid quantity"}); else if (!Number.isInteger(num(g.qty))) iss.push({s: "WARNING", m: "Quantity is not a whole number"});
+  if (!g.type) iss.push({s: "NEED CONFIRMATION", m: "Grating type not given"}); if (!g.mat) iss.push({s: "NEED CONFIRMATION", m: "Material not given"});
+  if (!g.bb) iss.push({s: "NEED CONFIRMATION", m: "Bearing bar direction not set"});
+  const ge = geom(g); ge.errors.forEach(m => iss.push({s: "ERROR", m})); ge.warnings.forEach(m => iss.push({s: "WARNING", m}));
+  if (g.orig) { for (const k of ["tag","type","qty","mat"]) if (String(g[k]) !== String(g.orig[k])) iss.push({s: "WARNING", m: `${k} changed from AFC value "${g.orig[k]}"`});
+    if (!sizeSame(g)) iss.push({s: "WARNING", m: `Size changed from AFC value ${g.orig.W}X${g.orig.L}`}); }
+  if (!g.orig) iss.push({s: "WARNING", m: "Row entered manually (no AFC source)"});
+  if (g.auto && !g.auto.resolved) g.auto.conflicts.forEach(m => iss.push({s: "NEED CONFIRMATION", m: "AFC drawings: " + m}));
+  if (!g.conf) iss.push({s: "NEED CONFIRMATION", m: "Not confirmed"});
+  return iss;
+}
+const sizeSame = g => !g.orig || [num(g.W), num(g.L)].sort((a, b) => a - b).join() === [num(g.orig.W), num(g.orig.L)].sort((a, b) => a - b).join();
+const isEdited = g => g.orig && (["tag","type","qty","mat"].some(k => String(g[k]) !== String(g.orig[k])) || !sizeSame(g));
+function cutSummary(g) { if (!g.cuts.length) return "none"; const c = {rect: 0, chamfer: 0, hole: 0}; g.cuts.forEach(x => c[x.kind]++); return [c.rect && c.rect + " cut", c.chamfer && c.chamfer + " chamfer", c.hole && c.hole + " hole"].filter(Boolean).join(", "); }
+function renderGrat() {
+  $("#gEmpty").style.display = S.grat.length ? "none" : "block";
+  $("#gt tbody").innerHTML = S.grat.map((g, i) => { const st = recStatus(g), ed = isEdited(g);
+    return `<tr data-id="${g.id}" class="${ed ? "edited" : ""} ${g.conf ? "conf" : ""}"><td class="c"><input type="checkbox" data-gs="${g.id}" ${S.gsel.has(g.id) ? "checked" : ""} aria-label="select row"></td><td>${i+1}</td>
+    <td><input class="tag" data-f="tag" value="${esc(g.tag)}"></td><td><input class="typ" data-f="type" value="${esc(g.type)}"></td><td><input class="qty" data-f="thk" value="${esc(g.thk)}"></td>
+    <td><input class="num" data-f="W" value="${esc(g.W)}"></td><td style="white-space:nowrap"><input class="num" data-f="L" value="${esc(g.L)}"><button data-swap="${g.id}" title="swap W and L (orientation on drawing)" aria-label="swap width and length" style="min-height:28px;padding:2px 6px;margin-left:2px">⇄</button></td><td><input class="qty" data-f="qty" value="${esc(g.qty)}"></td>
+    <td><input class="mat" data-f="mat" value="${esc(g.mat)}"></td><td><select data-f="bb"><option value="" ${!g.bb?"selected":""}>- TBC -</option><option value="L" ${g.bb==="L"?"selected":""}>Length (vertical)</option><option value="W" ${g.bb==="W"?"selected":""}>Width (horizontal)</option></select></td>
+    <td><button data-cut="${g.id}" title="edit cut-outs">✎ ${esc(cutSummary(g))}</button></td><td><input class="rem" data-f="rem" value="${esc(g.rem)}"></td>
+    <td class="small" title="${esc((g.src?.text || "") + "\n" + (g.srcs || []).join("\n"))}">${g.src ? esc(`${g.src.file.slice(0, 22)}${g.src.file.length > 22 ? "…" : ""} p.${g.src.page}`) : '<span class="muted">manual</span>'}</td>
+    <td title="${esc(st.iss.map(x => x.s + ": " + x.m).join("\n"))}">${chip(st.s)}${g.auto ? ` <span class="chip" style="background:#0e7a6a" title="${esc(["AUTO from AFC drawings:", ...g.auto.notes, ...g.auto.conflicts.map(c => "! " + c), g.auto.src.plan ? "plan: " + g.auto.src.plan : "", g.auto.src.detail ? "detail: " + g.auto.src.detail : ""].filter(Boolean).join("\n"))}">AUTO</span>` : ""}</td><td class="c"><input type="checkbox" data-conf="${g.id}" ${g.conf ? "checked" : ""} aria-label="confirm row"></td></tr>`; }).join("");
+  $$("#gt [data-f]").forEach(inp => inp.onchange = () => { const g = S.grat.find(x => x.id === inp.closest("tr").dataset.id); let v = inp.value.trim();
+    if (["W","L","qty"].includes(inp.dataset.f)) { const n = num(v); v = Number.isFinite(n) ? n : v; } g[inp.dataset.f] = v; g.conf = false; if (g.auto && ["W","L","bb"].includes(inp.dataset.f)) g.auto.resolved = true; S.out = null; saveLocal(); renderGrat(); });
+  $$("#gt [data-conf]").forEach(cb => cb.onchange = () => { const g = S.grat.find(x => x.id === cb.dataset.conf); g.conf = cb.checked; saveLocal(); renderGrat(); });
+  $$("#gt [data-gs]").forEach(cb => cb.onchange = () => cb.checked ? S.gsel.add(cb.dataset.gs) : S.gsel.delete(cb.dataset.gs));
+  $$("#gt [data-cut]").forEach(b => b.onclick = () => openCut(b.dataset.cut));
+  $$("#gt [data-swap]").forEach(b => b.onclick = () => { const g = S.grat.find(x => x.id === b.dataset.swap); [g.W, g.L] = [g.L, g.W]; if (g.bb) g.bb = g.bb === "W" ? "L" : "W"; g.conf = false; if (g.auto) g.auto.resolved = true; S.out = null; saveLocal(); renderGrat(); });
+  const n = S.grat.length, c = S.grat.filter(g => g.conf).length, ss = S.grat.map(g => recStatus(g).s), cnt = s => ss.filter(x => x === s).length;
+  const area = S.grat.reduce((a, g) => a + (num(g.W) * num(g.L) * num(g.qty) || 0), 0) / 1e6;
+  $("#gStats").innerHTML = n ? `<span class="badge">${n} tags · ${S.grat.reduce((a, g) => a + (num(g.qty) || 0), 0)} pcs · ${area.toFixed(3)} m² gross · ${c}/${n} confirmed</span> ` + ORDER.filter(cnt).map(s => `<span class="chip s-${s==="NEED CONFIRMATION"?"NEED":s}">${s} ${cnt(s)}</span>`).join(" ") : "";
+  navBadges();
+}
+$("#gSelAll").onchange = e => { S.grat.forEach(g => e.target.checked ? S.gsel.add(g.id) : S.gsel.delete(g.id)); renderGrat(); };
+$("#bAddRow").onclick = () => { S.grat.push({id: rid(), tag: "", type: S.grat[0]?.type || "", thk: S.grat[0]?.thk || "", W: "", L: "", qty: 1, mat: S.grat[0]?.mat || "", bb: "", cuts: [], rem: "", conf: false, src: null, srcs: [], orig: null}); renderGrat(); saveLocal(); };
+$("#bDelRows").onclick = async () => { const ids = [...S.gsel]; if (!ids.length) return; if (!await ask("Delete rows", `Delete ${ids.length} row(s) from the data table?`, "Delete")) return; S.grat = S.grat.filter(g => !ids.includes(g.id)); S.gsel.clear(); S.out = null; saveLocal(); renderGrat(); };
+$("#bConfAll").onclick = async () => { const bad = S.grat.filter(g => recIssues({...g, conf: true}).some(x => x.s === "ERROR"));
+  if (bad.length) { await ask("Cannot confirm", `${bad.length} row(s) have errors (e.g. ${esc(bad.slice(0, 5).map(g => g.tag || "(no tag)").join(", "))}). Fix them first - hover the status to see why.`); return; }
+  if (!await ask("Confirm all rows", `Confirm that all ${S.grat.length} rows were checked against the AFC?`, "Confirm")) return; S.grat.forEach(g => g.conf = true); saveLocal(); renderGrat(); log("INFO", `${S.grat.length} row(s) confirmed by user`); };
+$("#bUnconf").onclick = () => { S.grat.forEach(g => g.conf = false); saveLocal(); renderGrat(); };
+
+// ======================================================================= PHASE 3: geometry
+function cutPoly(g, c) { const W = num(g.W), L = num(g.L), w = num(c.w), h = num(c.h);
+  if (c.kind === "rect") { const pos = {SW: [0, 0], SE: [W - w, 0], NW: [0, L - h], NE: [W - w, L - h]}[c.anchor] || [num(c.x), num(c.y)];
+    return [[pos[0], pos[1]], [pos[0] + w, pos[1]], [pos[0] + w, pos[1] + h], [pos[0], pos[1] + h]]; }
+  if (c.kind === "chamfer") { const a = num(c.w), b = num(c.h);
+    return {SW: [[0, 0], [a, 0], [0, b]], SE: [[W, 0], [W, b], [W - a, 0]], NW: [[0, L], [0, L - b], [a, L]], NE: [[W, L], [W - a, L], [W, L - b]]}[c.anchor] || null; }
+  return null; }
+function inPoly([x, y], P) { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+function segInt(a, b, c, d) { const r = [b[0]-a[0], b[1]-a[1]], s = [d[0]-c[0], d[1]-c[1]], den = r[0]*s[1] - r[1]*s[0];
+  if (Math.abs(den) < 1e-12) { // collinear?
+    const cr = (c[0]-a[0])*r[1] - (c[1]-a[1])*r[0]; if (Math.abs(cr) > 1e-9) return []; const rr = r[0]*r[0] + r[1]*r[1]; if (!rr) return [];
+    return [c, d].map(p => ((p[0]-a[0])*r[0] + (p[1]-a[1])*r[1]) / rr).filter(t => t > 1e-9 && t < 1 - 1e-9); }
+  const t = ((c[0]-a[0])*s[1] - (c[1]-a[1])*s[0]) / den, u = ((c[0]-a[0])*r[1] - (c[1]-a[1])*r[0]) / den;
+  return (t > 1e-9 && t < 1 - 1e-9 && u >= -1e-9 && u <= 1 + 1e-9) ? [t] : []; }
+function clipRect(P, W, L) { // Sutherland-Hodgman clip to [0,W]x[0,L]
+  const edges = [[p => p[0] >= 0, (a, b) => { const t = (0 - a[0]) / (b[0] - a[0]); return [0, a[1] + t * (b[1] - a[1])]; }], [p => p[0] <= W, (a, b) => { const t = (W - a[0]) / (b[0] - a[0]); return [W, a[1] + t * (b[1] - a[1])]; }],
+    [p => p[1] >= 0, (a, b) => { const t = (0 - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), 0]; }], [p => p[1] <= L, (a, b) => { const t = (L - a[1]) / (b[1] - a[1]); return [a[0] + t * (b[0] - a[0]), L]; }]];
+  let out = P; for (const [ins, X] of edges) { const inp = out; out = []; for (let i = 0; i < inp.length; i++) { const a = inp[(i + inp.length - 1) % inp.length], b = inp[i];
+    if (ins(b)) { if (!ins(a)) out.push(X(a, b)); out.push(b); } else if (ins(a)) out.push(X(a, b)); } if (!out.length) break; } return out; }
+const parea = P => Math.abs(P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0]*q[1] - q[0]*p[1]; }, 0)) / 2;
+function geom(g) {
+  const W = num(g.W), L = num(g.L), errors = [], warnings = [];
+  if (!(W > 0 && L > 0)) return {ok: false, errors: [], warnings, loops: [], holes: [], cuts: [], net: 0, gross: 0};
+  const cuts = [], holes = [];
+  g.cuts.forEach((c, i) => { const n = `cut-out ${i + 1}`;
+    if (c.kind === "hole") { const d = num(c.w), x = num(c.x), y = num(c.y); if (!(d > 0) || !Number.isFinite(x) || !Number.isFinite(y)) { errors.push(`${n}: hole needs Ø, X, Y`); return; }
+      if (x - d/2 < 0 || x + d/2 > W || y - d/2 < 0 || y + d/2 > L) errors.push(`${n}: hole outside panel`); else if (Math.min(x - d/2, W - x - d/2, y - d/2, L - y - d/2) < 10) warnings.push(`${n}: hole edge distance < 10 mm`);
+      holes.push({x, y, d, i}); return; }
+    const P = cutPoly(g, c); if (!P || P.some(p => !p.every(Number.isFinite)) || !(num(c.w) > 0 && num(c.h) > 0)) { errors.push(`${n}: incomplete dimensions`); return; }
+    const C = clipRect(P, W, L), a = C.length >= 3 ? parea(C) : 0;
+    if (a < 1e-6) { errors.push(`${n}: lies outside the panel`); return; } if (Math.abs(a - parea(P)) > 1) errors.push(`${n}: extends beyond the panel edge`);
+    if (a >= W * L - 1) errors.push(`${n}: removes the whole panel`);
+    cuts.push({P: C, c, i, area: a}); });
+  for (let i = 0; i < cuts.length; i++) for (let j = i + 1; j < cuts.length; j++) { const A = cuts[i].P, B = cuts[j].P;
+    const hit = A.some(p => inPoly(p, B)) || B.some(p => inPoly(p, A)) || A.some((a, k) => B.some((c, m) => segInt(a, A[(k+1)%A.length], c, B[(m+1)%B.length]).length));
+    const ov = hit && parea(clipPoly(A, B)) > 1; if (ov) errors.push(`cut-outs ${cuts[i].i + 1} and ${cuts[j].i + 1} overlap`); }
+  holes.forEach(h => cuts.forEach(c => { if (inPoly([h.x, h.y], c.P)) errors.push(`hole ${h.i + 1} lies in cut-out ${c.i + 1}`); }));
+  // boundary
+  const inside = ([x, y]) => x > 0 && x < W && y > 0 && y < L && !cuts.some(c => inPoly([x, y], c.P));
+  const edges = [], R = [[0, 0], [W, 0], [W, L], [0, L]]; const addE = P => P.forEach((p, k) => edges.push([p, P[(k + 1) % P.length]])); addE(R); cuts.forEach(c => addE(c.P));
+  const segs = [];
+  for (const [a, b] of edges) { const ts = [0, 1]; for (const [c, d] of edges) if (c !== a || d !== b) ts.push(...segInt(a, b, c, d)); ts.sort((x, y) => x - y);
+    const len = Math.hypot(b[0]-a[0], b[1]-a[1]); if (len < 1e-9) continue; const nx = -(b[1]-a[1]) / len * 0.05, ny = (b[0]-a[0]) / len * 0.05;
+    for (let k = 0; k + 1 < ts.length; k++) { if (ts[k+1] - ts[k] < 1e-9) continue; const p = [a[0] + (b[0]-a[0])*ts[k], a[1] + (b[1]-a[1])*ts[k]], q = [a[0] + (b[0]-a[0])*ts[k+1], a[1] + (b[1]-a[1])*ts[k+1]], m = [(p[0]+q[0])/2, (p[1]+q[1])/2];
+      if (inside([m[0] + nx, m[1] + ny]) !== inside([m[0] - nx, m[1] - ny])) segs.push([p, q]); } }
+  const key = p => p[0].toFixed(3) + "," + p[1].toFixed(3), used = new Set(), loops = [];
+  const uniq = []; const seen = new Set(); for (const s of segs) { const k1 = key(s[0]) + "|" + key(s[1]), k2 = key(s[1]) + "|" + key(s[0]); if (seen.has(k1) || seen.has(k2)) continue; seen.add(k1); uniq.push(s); }
+  for (let i = 0; i < uniq.length; i++) { if (used.has(i)) continue; used.add(i); const loop = [uniq[i][0], uniq[i][1]]; let guard = 0;
+    while (key(loop[loop.length - 1]) !== key(loop[0]) && guard++ < 1000) { const end = key(loop[loop.length - 1]); let found = false;
+      for (let j = 0; j < uniq.length; j++) { if (used.has(j)) continue; if (key(uniq[j][0]) === end) { loop.push(uniq[j][1]); used.add(j); found = true; break; } if (key(uniq[j][1]) === end) { loop.push(uniq[j][0]); used.add(j); found = true; break; } }
+      if (!found) break; }
+    if (key(loop[loop.length - 1]) === key(loop[0])) loop.pop();
+    const simp = loop.filter((p, k) => { const a = loop[(k + loop.length - 1) % loop.length], b = loop[(k + 1) % loop.length]; return Math.abs((p[0]-a[0])*(b[1]-a[1]) - (p[1]-a[1])*(b[0]-a[0])) > 1e-6; });
+    loops.push(simp); }
+  const gross = W * L, net = gross - cuts.reduce((s, c) => s + c.area, 0) - holes.reduce((s, h) => s + Math.PI * h.d * h.d / 4, 0);
+  return {ok: !errors.length, errors, warnings, loops, holes, cuts, net, gross, W, L, inside};
+}
+function clipPoly(A, B) { // convex clip (cut shapes are convex)
+  let out = A; for (let i = 0; i < B.length; i++) { const a = B[i], b = B[(i + 1) % B.length], s = Math.sign(parea([a, b, B[(i + 2) % B.length]]) ? ((b[0]-a[0])*(B[(i+2)%B.length][1]-a[1]) - (b[1]-a[1])*(B[(i+2)%B.length][0]-a[0])) : 1);
+    const ins = p => s * ((b[0]-a[0])*(p[1]-a[1]) - (b[1]-a[1])*(p[0]-a[0])) >= -1e-9, X = (p, q) => { const d1 = (b[0]-a[0])*(p[1]-a[1]) - (b[1]-a[1])*(p[0]-a[0]), d2 = (b[0]-a[0])*(q[1]-a[1]) - (b[1]-a[1])*(q[0]-a[0]), t = d1 / (d1 - d2); return [p[0] + t*(q[0]-p[0]), p[1] + t*(q[1]-p[1])]; };
+    const inp = out; out = []; for (let k = 0; k < inp.length; k++) { const p = inp[(k + inp.length - 1) % inp.length], q = inp[k]; if (ins(q)) { if (!ins(p)) out.push(X(p, q)); out.push(q); } else if (ins(p)) out.push(X(p, q)); } if (!out.length) break; }
+  return out; }
+
+// ======================================================================= cut-out editor
+let cutEdit = null;
+function openCut(id) { const g = S.grat.find(x => x.id === id); cutEdit = {g, cuts: JSON.parse(JSON.stringify(g.cuts))}; $("#cutT").textContent = `Cut-outs - ${g.tag || "(no tag)"}  (W ${g.W} x L ${g.L})`; renderCut(); $("#mCut").hidden = false; }
+function renderCut() {
+  const C = cutEdit.cuts;
+  $("#cutRows").innerHTML = C.map((c, i) => `<div class="cutrow" data-i="${i}"><select data-k="kind"><option value="rect" ${c.kind==="rect"?"selected":""}>Notch / opening</option><option value="chamfer" ${c.kind==="chamfer"?"selected":""}>Corner chamfer</option><option value="hole" ${c.kind==="hole"?"selected":""}>Hole</option></select>
+    <select data-k="anchor" ${c.kind==="hole"?"disabled":""}>${(c.kind==="chamfer" ? ["SW","SE","NW","NE"] : ["SW","SE","NW","NE","XY"]).map(a => `<option value="${a}" ${c.anchor===a?"selected":""}>${a === "XY" ? "Custom X,Y" : a + " corner"}</option>`).join("")}</select>
+    <input data-k="x" placeholder="X" value="${esc(c.x ?? "")}" ${c.kind==="rect" && c.anchor!=="XY" || c.kind==="chamfer" ? "disabled" : ""}><input data-k="y" placeholder="Y" value="${esc(c.y ?? "")}" ${c.kind==="rect" && c.anchor!=="XY" || c.kind==="chamfer" ? "disabled" : ""}>
+    <input data-k="w" placeholder="${c.kind==="hole"?"Ø":c.kind==="chamfer"?"a (along W)":"W"}" value="${esc(c.w ?? "")}"><input data-k="h" placeholder="${c.kind==="chamfer"?"b (along L)":"L"}" value="${esc(c.h ?? "")}" ${c.kind==="hole"?"disabled":""}>
+    <button data-del="${i}" title="remove" aria-label="remove cut-out">✕</button></div>`).join("") || '<div class="muted small">No cut-outs - rectangular panel.</div>';
+  $$("#cutRows [data-k]").forEach(inp => inp.onchange = () => { const c = C[+inp.closest(".cutrow").dataset.i]; c[inp.dataset.k] = inp.value; if (inp.dataset.k === "kind" && c.kind === "chamfer" && c.anchor === "XY") c.anchor = "SW"; renderCut(); });
+  $$("#cutRows [data-del]").forEach(b => b.onclick = () => { C.splice(+b.dataset.del, 1); renderCut(); });
+  const g = {...cutEdit.g, cuts: C}, ge = geom(g);
+  $("#cutMsg").innerHTML = [...ge.errors.map(m => `<div>${chip("ERROR")} ${esc(m)}</div>`), ...ge.warnings.map(m => `<div>${chip("WARNING")} ${esc(m)}</div>`)].join("") || (C.length ? `<div>${chip("PASS")} geometry valid</div>` : "");
+  $("#cutArea").textContent = ge.gross ? `Gross ${(ge.gross/1e6).toFixed(4)} m² · Net ${(ge.net/1e6).toFixed(4)} m²` : "";
+  const cv = $("#cutCv"); if (!ge.gross) { cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); return; }
+  const set = settings(), pd = panelDrawing(g, 1, {...set, minText: 2, minDimText: 1.8}, true), bb = pd.dl.bbox();
+  drawDL(cv, pd.dl, {x0: bb.x0 - 5, y0: bb.y0 - 5, x1: bb.x1 + 5, y1: bb.y1 + 5}, {width: 760});
+}
+$("#cutAdd").onclick = () => { cutEdit.cuts.push({kind: "rect", anchor: "SW", x: "", y: "", w: "", h: ""}); renderCut(); };
+$("#cutX").onclick = $("#cutNo").onclick = () => { $("#mCut").hidden = true; cutEdit = null; };
+$("#cutOk").onclick = () => { const g = cutEdit.g; g.cuts = cutEdit.cuts.map(c => ({...c})); g.conf = false; if (g.auto) g.auto.resolved = true; S.out = null; $("#mCut").hidden = true; cutEdit = null; saveLocal(); renderGrat(); };
+
+// ======================================================================= PHASE 4: dimensions + panel drawing
+function arrow(dl, x, y, ang, size = 2) { const a1 = ang + 2.8, a2 = ang - 2.8; dl.solid([[x, y], [x + size*Math.cos(a1), y + size*Math.sin(a1)], [x + size*Math.cos(a2), y + size*Math.sin(a2)]], "DIM"); }
+function hdim(dl, x1, x2, yRef, yDim, label, h, where = "only") { if (x2 < x1) [x1, x2] = [x2, x1]; const s = yDim >= yRef ? 1 : -1;
+  dl.line(x1, yRef + s, x1, yDim + s * 1.5, "DIM"); dl.line(x2, yRef + s, x2, yDim + s * 1.5, "DIM"); dl.line(x1, yDim, x2, yDim, "DIM"); const w = x2 - x1, tw0 = tw(label, h);
+  if (w >= 7) { arrow(dl, x1, yDim, Math.PI); arrow(dl, x2, yDim, 0); } else { dl.line(x1 - 4, yDim, x1, yDim, "DIM"); dl.line(x2, yDim, x2 + 4, yDim, "DIM"); arrow(dl, x1, yDim, 0); arrow(dl, x2, yDim, Math.PI); }
+  const fits = tw0 + 1.5 <= w, up = yDim >= yRef ? 1 : -1;
+  if (fits) dl.text((x1 + x2) / 2, yDim + 0.8, label, h, "DIMTXT", "c", "b");
+  else if (where === "first") dl.text(x1 - 4.5 - tw0 / 2, yDim + 0.8, label, h, "DIMTXT", "c", "b");
+  else if (where === "mid") { const ty = yDim + 0.8 + up * (h + 1.4); dl.text((x1 + x2) / 2, ty, label, h, "DIMTXT", "c", "b"); }
+  else dl.text(x2 + 4.5 + tw0 / 2, yDim + 0.8, label, h, "DIMTXT", "c", "b"); }
+function vdim(dl, y1, y2, xRef, xDim, label, h, where = "only") { if (y2 < y1) [y1, y2] = [y2, y1]; const s = xDim >= xRef ? 1 : -1;
+  dl.line(xRef + s, y1, xDim + s * 1.5, y1, "DIM"); dl.line(xRef + s, y2, xDim + s * 1.5, y2, "DIM"); dl.line(xDim, y1, xDim, y2, "DIM"); const w = y2 - y1, tw0 = tw(label, h);
+  if (w >= 7) { arrow(dl, xDim, y1, -Math.PI/2); arrow(dl, xDim, y2, Math.PI/2); } else { dl.line(xDim, y1 - 4, xDim, y1, "DIM"); dl.line(xDim, y2, xDim, y2 + 4, "DIM"); arrow(dl, xDim, y1, Math.PI/2); arrow(dl, xDim, y2, -Math.PI/2); }
+  const fits = tw0 + 1.5 <= w, out = xDim >= xRef ? 1 : -1;
+  if (fits) dl.text(xDim - 0.8, (y1 + y2) / 2, label, h, "DIMTXT", "c", "b", 90);
+  else if (where === "only") dl.text(xDim - 0.8, y2 + 4.5 + tw0 / 2, label, h, "DIMTXT", "c", "b", 90);
+  else dl.text(xDim - 0.8 + out * (h + 1.4), (y1 + y2) / 2, label, h, "DIMTXT", "c", "b", 90); }
+const fmtD = v => String(Math.round(v * 10) / 10);
+function bbSymbol(dl, cx, cy, dir, L) { const hk = Math.min(2, L * 0.18);
+  if (dir === "W") { dl.line(cx - L/2, cy, cx + L/2, cy, "SYMBOL"); dl.line(cx - L/2, cy, cx - L/2 + hk, cy + hk, "SYMBOL"); dl.line(cx + L/2, cy, cx + L/2 - hk, cy - hk, "SYMBOL"); }
+  else { dl.line(cx, cy - L/2, cx, cy + L/2, "SYMBOL"); dl.line(cx, cy - L/2, cx - hk, cy - L/2 + hk, "SYMBOL"); dl.line(cx, cy + L/2, cx + hk, cy + L/2 - hk, "SYMBOL"); } }
+function hatchCorner(dl, x, y, qx, qy, r, dir) { const n = Math.floor(r / 0.8);
+  for (let i = 1; i < n; i++) { const d = i * 0.8, l = Math.sqrt(r*r - d*d); if (dir === "W") dl.line(x, y + qy*d, x + qx*l, y + qy*d, "HATCH"); else dl.line(x + qx*d, y, x + qx*d, y + qy*l, "HATCH"); }
+  for (let j = 1; j < 4; j++) { const d = j * r / 4, l = Math.sqrt(r*r - d*d); if (dir === "W") dl.line(x + qx*d, y, x + qx*d, y + qy*l, "HATCH"); else dl.line(x, y + qy*d, x + qx*l, y + qy*d, "HATCH"); }
+  const pts = []; for (let k = 0; k <= 12; k++) { const t = k * Math.PI / 24; pts.push([x + qx*r*Math.cos(t), y + qy*r*Math.sin(t)]); } dl.poly(pts, "HATCH", false); }
+function panelDrawing(g, k, set, forEditor = false) {
+  // returns DL in paper mm with panel SW corner at (0,0)
+  const dl = new DL(), ge = geom(g), W = ge.W / k, L = ge.L / k, th = Math.max(set.minText, 2.2), dh = Math.max(set.minDimText, 1.8);
+  if (!ge.gross) return {dl, ge};
+  for (const lp of ge.loops) dl.poly(lp.map(([x, y]) => [x / k, y / k]), "PANEL", true);
+  for (const h of ge.holes) dl.circle(h.x / k, h.y / k, h.d / 2 / k, "HOLE");
+  const dir = g.bb === "W" || g.bb === "L" ? g.bb : (g.bb_tbc = true, "L"), r = Math.max(1.6, Math.min(W, L) * 0.18);
+  const inside = ge.inside, eps = 2 * k;
+  if (inside([eps, ge.L - eps])) hatchCorner(dl, 0, L, 1, -1, r, dir);
+  if (inside([ge.W - eps, eps])) hatchCorner(dl, W, 0, -1, 1, r, dir);
+  // label + bearing bar symbol near centre (find a free inside point)
+  let c = [ge.W / 2, ge.L / 2]; if (!inside(c)) { let best = null; for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const p = [ge.W * i / 10, ge.L * j / 10]; if (inside(p)) { const d = Math.min(...ge.cuts.map(cc => Math.min(...cc.P.map(q => Math.hypot(q[0]-p[0], q[1]-p[1])))), p[0], ge.W - p[0], p[1], ge.L - p[1]); if (!best || d > best[1]) best = [p, d]; } } if (best) c = best[0]; }
+  const cx = c[0] / k, cy = c[1] / k, symL = Math.min(10, (dir === "W" ? W : L) * 0.35);
+  const sideX = cx + Math.max(4, tw(g.tag, th, true) / 2 + 3), roomRight = sideX + 2.5 < W - 0.8 && inside([(sideX + 2.5) * k, cy * k]);
+  if (g.bb) { if (dir === "W") bbSymbol(dl, cx, cy - th * 1.4, "W", symL); else if (roomRight) bbSymbol(dl, sideX, cy, "L", symL); else { const sl = Math.min(symL, Math.max(3, cy - 1.5 - th * 0.6)); bbSymbol(dl, cx, cy - 1.2 - sl / 2, "L", sl); } }
+  else dl.text(cx, cy - th * 1.6, "B.B. DIR. TBC", th * 0.7, "TBC", "c", "b");
+  if (!forEditor || true) dl.text(cx, cy + 0.3, g.tag || "?", th, "LABEL", "c", "b", 0, true);
+  // dimensions
+  const sides = {top: [], bottom: [], left: [], right: []}, notes = [];
+  const addPts = (side, pts) => sides[side].push(...pts);
+  for (const cc of ge.cuts) { const xs = cc.P.map(p => p[0]), ys = cc.P.map(p => p[1]), bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys);
+    const hs = by0 <= 1e-6 ? "bottom" : by1 >= ge.L - 1e-6 ? "top" : (by0 < ge.L - by1 ? "bottom" : "top"), vs = bx0 <= 1e-6 ? "left" : bx1 >= ge.W - 1e-6 ? "right" : (bx0 < ge.W - bx1 ? "left" : "right");
+    addPts(hs, [bx0, bx1]); addPts(vs, [by0, by1]);
+    if (cc.c.kind === "chamfer") notes.push({x: (bx0 + bx1) / 2, y: (by0 + by1) / 2, t: `CHAMFER ${fmtD(num(cc.c.w))}x${fmtD(num(cc.c.h))}`, anc: cc.c.anchor}); }
+  for (const h of ge.holes) { addPts(h.y < ge.L / 2 ? "bottom" : "top", [h.x]); addPts(h.x < ge.W / 2 ? "left" : "right", [h.y]); notes.push({x: h.x + h.d / 2, y: h.y + h.d / 2, t: `Ø${fmtD(h.d)}`, hole: h}); }
+  const chain = (side, lenMax) => { const v = [...new Set([0, lenMax, ...sides[side]].map(x => Math.round(x * 100) / 100))].filter(x => x >= 0 && x <= lenMax).sort((a, b) => a - b); return v.length > 2 ? v : null; };
+  const T1 = 6, T2 = 12.5;
+  const top = chain("top", ge.W), bot = chain("bottom", ge.W), lef = chain("left", ge.L), rig = chain("right", ge.L);
+  if (top) for (let i = 0; i + 1 < top.length; i++) hdim(dl, top[i] / k, top[i+1] / k, L, L + T1, fmtD(top[i+1] - top[i]), dh, i === 0 ? "first" : i + 2 === top.length ? "last" : "mid");
+  hdim(dl, 0, W, L, L + (top ? T2 : T1), fmtD(ge.W), dh);
+  if (bot) for (let i = 0; i + 1 < bot.length; i++) hdim(dl, bot[i] / k, bot[i+1] / k, 0, -T1, fmtD(bot[i+1] - bot[i]), dh, i === 0 ? "first" : i + 2 === bot.length ? "last" : "mid");
+  if (lef) for (let i = 0; i + 1 < lef.length; i++) vdim(dl, lef[i] / k, lef[i+1] / k, 0, -T1, fmtD(lef[i+1] - lef[i]), dh, i === 0 ? "first" : i + 2 === lef.length ? "last" : "mid");
+  vdim(dl, 0, L, 0, lef ? -T2 : -T1, fmtD(ge.L), dh);
+  if (rig) for (let i = 0; i + 1 < rig.length; i++) vdim(dl, rig[i] / k, rig[i+1] / k, W, W + T1, fmtD(rig[i+1] - rig[i]), dh, i === 0 ? "first" : i + 2 === rig.length ? "last" : "mid");
+  for (const n of notes) { const x = n.x / k, y = n.y / k; if (n.hole) { const ex = x + 4, ey = y + 4; dl.line(x - n.hole.d/2/k*0.29, y - n.hole.d/2/k*0.29, ex, ey, "DIM"); dl.line(ex, ey, ex + tw(n.t, dh) + 1, ey, "DIM"); dl.text(ex + 0.5, ey + 0.6, n.t, dh, "DIMTXT", "l", "b"); }
+    else if (n.anc) { // chamfer: label inside the panel, clear of the diagonal edge
+      const sx = n.anc.includes("W") ? 1 : -1, sy = n.anc.includes("S") ? 1 : -1, w2 = tw(n.t, dh * 0.9) / 2;
+      dl.text(x + sx * (w2 * 0.55 + 2), y + sy * (dh * 0.9 + 2) - dh * 0.45, n.t, dh * 0.9, "DIMTXT", "c", "b"); }
+    else dl.text(x + 1.5, y + 1.5, n.t, dh * 0.9, "DIMTXT", "l", "b"); }
+  return {dl, ge, bot: !!bot};
+}
+
+// ======================================================================= D. settings
+const SHEETS = {A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841]};
+const DSET = [["sheet","Sheet size (built-in template)","A3",["A3","A2","A1","A0"]],["scale","Drawing scale 1:","auto",["auto","5","10","15","20","25","30","40","50","75","100"]],["cols","Number of columns (0 = automatic)",0],["rows","Number of rows (0 = automatic)",0],
+  ["hs","Horizontal spacing (mm)",6],["vs","Vertical spacing (mm)",6],["margin","Margin to drawing area (mm)",5],["minText","Minimum text height (mm)",2.2],["minDimText","Minimum dimension text height (mm)",1.8]];
+S.set = store.get("gt2_set", {}); DSET.forEach(([k, , d]) => { if (S.set[k] === undefined) S.set[k] = d; });
+function settings() { const s = {...S.set}; ["cols","rows","hs","vs","margin","minText","minDimText"].forEach(k => s[k] = num(s[k]) || 0); s.minText = Math.max(1.8, s.minText); s.minDimText = Math.max(1.5, s.minDimText); return s; }
+$("#dset").innerHTML = DSET.map(([k, l, d, opts]) => `<label for="d_${k}">${l}</label>` + (opts ? `<select id="d_${k}" data-k="${k}">${opts.map(o => `<option ${String(S.set[k]) === String(o) ? "selected" : ""}>${o}</option>`).join("")}</select>` : `<input id="d_${k}" type="number" step="any" data-k="${k}" value="${esc(S.set[k])}">`)).join("");
+$$("#dset [data-k]").forEach(i => i.onchange = () => { S.set[i.dataset.k] = i.value; store.set("gt2_set", S.set); S.out = null; navBadges(); });
+
+// ======================================================================= B. template
+const TPL_F = [["insetL","Drawing area inset left (mm)",15],["insetR","Inset right (mm)",15],["insetT","Inset top (mm)",15],["insetB","Inset bottom (mm)",15],["tbW","Title block width (mm, bottom-right)",185],["tbH","Title block height (mm)",45],
+  ["schW","Schedule column width (mm)",128],["layPanel","Layer: panel outline","GT_PANEL"],["layDim","Layer: dimensions","GT_DIM"],["layText","Layer: text / labels","GT_TEXT"],["layTable","Layer: schedule table","GT_TABLE"],["layHatch","Layer: hatch / symbols","GT_SYMBOL"],["style","Text style","STANDARD"]];
+S.tset = store.get("gt2_tset", {}); TPL_F.forEach(([k, , d]) => { if (S.tset[k] === undefined) S.tset[k] = d; });
+function renderTplSet() {
+  const lays = S.tpl ? S.tpl.layers : null;
+  $("#tplSet").innerHTML = TPL_F.map(([k, l]) => `<label>${l}` + (lays && k.startsWith("lay") ? `<select data-t="${k}">${[...new Set([S.tset[k], "0", ...lays])].map(o => `<option ${o === S.tset[k] ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` :
+    `<input data-t="${k}" value="${esc(S.tset[k])}">`) + `</label>`).join("");
+  $$("#tplSet [data-t]").forEach(i => i.onchange = () => { const k = i.dataset.t; S.tset[k] = /^(inset|tb|sch)/.test(k) ? num(i.value) : i.value; store.set("gt2_tset", S.tset); S.out = null; drawTplPreview(); });
+}
+$("#bTpl").onclick = () => $("#inTpl").click();
+$("#inTpl").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (/\.dwg$/i.test(f.name)) { await ask("Template", "A DWG template cannot be read in a browser. Save the template as <b>ASCII DXF</b> (AutoCAD: SAVEAS → DXF, or ODA File Converter) and load the DXF."); return; }
+  try { const txt = await f.text(); if (txt.startsWith("AutoCAD Binary DXF")) throw new Error("binary DXF - save as ASCII DXF"); const d = parseDxf(txt);
+    if (!Number.isFinite(d.ext.w) || d.ext.w <= 0) throw new Error("no drawable entities found");
+    S.tpl = {name: f.name, txt, ...d}; S.tpl.placeholders = [...new Set((txt.match(/\{\{[A-Z_]+\}\}/g) || []))];
+    log("INFO", `Template loaded: ${f.name} (${d.ver || "?"}, ${d.dl.it.length} drawn items, extents ${r1(d.ext.w)} x ${r1(d.ext.h)})`);
+  } catch (err) { log("ERROR", "Template not loaded: " + err.message); await ask("Template", "Template could not be read: " + esc(err.message)); return; }
+  S.out = null; renderTplInfo(); renderTplSet(); drawTplPreview(); navBadges(); };
+$("#bTplClear").onclick = () => { S.tpl = null; S.out = null; renderTplInfo(); renderTplSet(); drawTplPreview(); navBadges(); log("INFO", "Using built-in template"); };
+function renderTplInfo() {
+  $("#tplState").textContent = S.tpl ? "DXF: " + S.tpl.name : "built-in template";
+  if (!S.tpl) { $("#tplInfo").innerHTML = "Built-in frame and title block (sheet size from D. Drawing Settings). Load the company DXF template to use its border, title block, logo, layers and styles."; return; }
+  const t = S.tpl, ph = t.placeholders;
+  $("#tplInfo").innerHTML = `<div>${chip("PASS")} ${esc(t.name)} · DXF ${esc(t.ver)} (${esc(ACADVER[t.ver] || "?")}) · extents ${r1(t.ext.w)} x ${r1(t.ext.h)} mm · ${t.layers.length} layers · ${Object.keys(t.blocks).length} blocks</div>
+    <div style="margin-top:4px">${ph.length ? chip("PASS") + " placeholders found: " + esc(ph.join(" ")) : chip("WARNING") + " no {{...}} placeholders found - title block fields cannot be filled automatically (add them to the template TEXT/ATTRIB values)."}</div>
+    <div style="margin-top:4px">${chip("WARNING")} HATCH / IMAGE / OLE entities are kept in the DXF output but not drawn in the PDF preview/output.</div>
+    <div class="muted" style="margin-top:4px">The template file itself is never modified; outputs are new files.</div>`;
+}
+function sheetFrame() {
+  // returns {W,H,x0,y0, area:{x0,y0,x1,y1}, tb:{x0,y0,x1,y1}, dl (frame items)}
+  const t = S.tset;
+  if (S.tpl) { const e = S.tpl.ext; return {tpl: true, W: e.w, H: e.h, x0: e.x0, y0: e.y0, area: {x0: e.x0 + t.insetL, y0: e.y0 + t.insetB, x1: e.x1 - t.insetR, y1: e.y1 - t.insetT}, tb: {x0: e.x1 - t.insetR - t.tbW, y0: e.y0 + t.insetB, x1: e.x1 - t.insetR, y1: e.y0 + t.insetB + t.tbH}}; }
+  const [W, H] = SHEETS[settings().sheet] || SHEETS.A3;
+  return {tpl: false, W, H, x0: 0, y0: 0, area: {x0: 12, y0: 12, x1: W - 12, y1: H - 12}, tb: {x0: W - 10 - 190, y0: 10, x1: W - 10, y1: 10 + 42}};
+}
+function phValues(si, n, scaleTxt) { const p = S.proj, no = (p.dwg_prefix || "GRATING_FABRICATION") + "-" + String(si + 1).padStart(3, "0");
+  return {PROJECT: p.project || "", CLIENT: p.client || "", DWG_NO: no, TITLE: p.title || "", REV: p.rev || "", DATE: p.date || "", SHEET: String(si + 1), SHEETS: String(n), SCALE: scaleTxt, JOB_NO: p.job_no || "", DRAWN: p.drawn || "", CHECKED: p.checked || "", APPROVED: p.approved || ""}; }
+function builtinFrame(dl, fr, vals) {
+  const {W, H} = fr; dl.rect(5, 5, W - 10, H - 10, "FRAME"); dl.rect(10, 10, W - 20, H - 20, "FRAME");
+  const x0 = fr.tb.x0, y0 = fr.tb.y0, w = fr.tb.x1 - fr.tb.x0, h = fr.tb.y1 - fr.tb.y0; dl.rect(x0, y0, w, h, "TITLE");
+  const cw = [9, 16, 45, 13, 13, 13], rh = h / 6; let cx = x0; cw.forEach(c => { cx += c; dl.line(cx, y0, cx, y0 + rh * 4, "TITLE"); });
+  for (let i = 1; i <= 4; i++) dl.line(x0, y0 + i * rh, x0 + 109, y0 + i * rh, "TITLE");
+  cx = x0; ["REV","DATE","DESCRIPTION","BY","CHK'D","APPR"].forEach((t, i) => { dl.text(cx + cw[i]/2, y0 + rh/2, t, 1.5, "TEXT", "c", "m"); cx += cw[i]; });
+  cx = x0; [vals.REV, vals.DATE, "ISSUED FOR REVIEW AND APPROVAL", vals.DRAWN, vals.CHECKED, vals.APPROVED].forEach((t, i) => { dl.text(cx + cw[i]/2, y0 + rh * 1.5, t, i === 2 ? 1.4 : 1.6, "TEXT", "c", "m"); cx += cw[i]; });
+  dl.text(x0 + 2, y0 + rh * 5.3, "CLIENT: " + vals.CLIENT, 1.5, "TEXT", "l", "m"); dl.text(x0 + 2, y0 + rh * 4.6, "PROJECT: " + vals.PROJECT, 1.5, "TEXT", "l", "m");
+  const bx = x0 + 109; dl.line(bx, y0, bx, y0 + h, "TITLE"); dl.line(bx, y0 + h * 0.62, x0 + w, y0 + h * 0.62, "TITLE"); dl.line(bx, y0 + h * 0.31, x0 + w, y0 + h * 0.31, "TITLE");
+  dl.text(bx + (w - 109) / 2, y0 + h * 0.81, vals.TITLE, 2.4, "TEXT", "c", "m", 0, true);
+  const cells = [["JOB NO.", vals.JOB_NO, 18], ["SCALE", vals.SCALE, 14], ["SHEET", `${vals.SHEET} OF ${vals.SHEETS}`, 16], ["REV", vals.REV, 10]];
+  const tot = cells.reduce((a, c) => a + c[2], 0), fac = (w - 109) / tot; cx = bx;
+  cells.forEach(([l, v, cwid]) => { const ww = cwid * fac; dl.text(cx + 1, y0 + h * 0.56, l, 1.2, "TEXT", "l", "m"); dl.text(cx + ww/2, y0 + h * 0.4, v, 1.8, "TEXT", "c", "m", 0, true); cx += ww; dl.line(cx, y0 + h * 0.31, cx, y0 + h * 0.62, "TITLE"); });
+  dl.text(bx + 2, y0 + h * 0.24, "DRAWING NO.", 1.2, "TEXT", "l", "m"); dl.text(bx + (w - 109) / 2, y0 + h * 0.11, vals.DWG_NO, 2.2, "TEXT", "c", "m", 0, true);
+  if (S.proj.afc_ref) dl.text(x0, y0 + h + 2, "AFC REF: " + S.proj.afc_ref, 1.5, "TEXT", "l", "b");
+}
+function tplFrameDL(vals) { const dl = new DL(); for (const i of S.tpl.dl.it) { const o = {...i}; if (o.k === "T") o.s = fillPh(o.s, vals); dl.it.push(o); } return dl; }
+const fillPh = (s, vals) => String(s).replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => k in vals ? vals[k] : m);
+function drawTplPreview() { const cv = $("#tplCv"); if (!cv || !$("#sB").classList.contains("on")) return; const fr = sheetFrame(), dl = new DL(), vals = phValues(0, 1, "1:" + (settings().scale));
+  if (fr.tpl) dl.add(tplFrameDL(vals)); else builtinFrame(dl, fr, vals);
+  dl.rect(fr.area.x0, fr.area.y0, fr.area.x1 - fr.area.x0, fr.area.y1 - fr.area.y0, "TBC"); dl.rect(fr.tb.x0, fr.tb.y0, fr.tb.x1 - fr.tb.x0, fr.tb.y1 - fr.tb.y0, "TBC");
+  dl.text(fr.area.x0 + 3, fr.area.y1 - 6, "drawing area (red) / title block reserve", 4, "TBC");
+  drawDL(cv, dl, {x0: fr.x0, y0: fr.y0, x1: fr.x0 + fr.W, y1: fr.y0 + fr.H}); }
+
+// ======================================================================= PHASE 5: combined layout
+function scheduleRows(list) { return list.map((g, i) => [String(i + 1), g.tag, g.type, fmtD(num(g.L)), fmtD(num(g.W)), String(g.qty), g.mat, g.rem || (g.cuts.length ? "SEE DETAIL" : "")]); }
+const SCH_COLS = [["ITEM\nNO.", 9, "c"], ["GRATING\nTAG", 16, "c"], ["GRATING TYPE", 30, "c"], ["LENGTH\n(mm)", 13, "r"], ["WIDTH\n(mm)", 13, "r"], ["QTY", 9, "c"], ["MATERIAL", 22, "c"], ["REMARKS", 16, "c"]];
+function table(dl, x, ytop, cols, rows, rh, h, hh) {
+  const Wt = cols.reduce((a, c) => a + c[1], 0); dl.rect(x, ytop - hh, Wt, hh, "TABLE");
+  let cx = x; for (const [t, w] of cols) { t.split("\n").forEach((p, i, a) => dl.text(cx + w/2, ytop - hh/2 + (a.length - 1) * h * 0.65 - i * h * 1.3, p, h * 0.95, "TEXT", "c", "m", 0, true)); cx += w; dl.line(cx, ytop, cx, ytop - hh - rh * rows.length, "TABLE"); }
+  dl.line(x, ytop, x, ytop - hh - rh * rows.length, "TABLE"); let y = ytop - hh;
+  for (const r of rows) { dl.line(x, y - rh, x + Wt, y - rh, "TABLE"); cx = x; r.forEach((v, j) => { const [, w, a] = cols[j]; let s = String(v ?? ""), th = h;
+      // long cell text: smaller letters first (down to 65 %), then two lines, cut with "..." only as a last resort
+      if (tw(s, th) > w - 1.4) th = Math.max(h * 0.65, h * (w - 1.4) / tw(s, h));
+      let lines = [s]; if (tw(s, th) > w - 1.4 && rh >= th * 2.3) { const ws = s.split(" "); let l1 = ""; for (const wd of ws) { if (tw((l1 + " " + wd).trim(), th) <= w - 1.4) l1 = (l1 + " " + wd).trim(); else break; } if (l1) lines = [l1, s.slice(l1.length).trim()]; }
+      lines = lines.map(q => { if (tw(q, th) <= w - 1.4) return q; while (q.length > 1 && tw(q + "...", th) > w - 1.4) q = q.slice(0, -1); return q + "..."; });
+      const xx = a === "r" ? cx + w - 0.8 : a === "c" ? cx + w/2 : cx + 0.8, al = a === "r" ? "r" : a === "c" ? "c" : "l";
+      if (lines.length === 1) dl.text(xx, y - rh/2, lines[0], th, "TEXT", al, "m"); else { dl.text(xx, y - rh/2 + th * 0.62, lines[0], th, "TEXT", al, "m"); dl.text(xx, y - rh/2 - th * 0.62, lines[1], th, "TEXT", al, "m"); }
+      cx += w; }); y -= rh; }
+  return {w: Wt, bottom: y};
+}
+function chooseScale(list, fr, set) {
+  if (set.scale !== "auto") return +set.scale;
+  const avail = {w: fr.area.x1 - fr.area.x0 - S.tset.schW - 8, h: fr.area.y1 - fr.area.y0 - 10};
+  for (const k of [5, 10, 15, 20, 25, 30, 40, 50, 75, 100]) { const ok = list.every(g => { const pd = panelDrawing(g, k, set), b = pd.dl.bbox(); return b.w + 2 * set.margin <= avail.w && b.h + 12 + 2 * set.margin <= avail.h; });
+    // prefer a scale where the biggest panel uses <= 45% of the drawing area width
+    if (ok && list.every(g => num(g.W) / k <= avail.w * 0.45 && num(g.L) / k <= avail.h * 0.55)) return k; }
+  return 100;
+}
+function layout() {
+  const set = settings(), list = [...S.grat].sort((a, b) => natural(a.tag, b.tag)), fr = sheetFrame(), k = chooseScale(list, fr, set), sheets = [], issues = [];
+  const schW = SCH_COLS.reduce((a, c) => a + c[1], 0), schX = fr.area.x1 - schW, panX1 = schX - 6;
+  const cells = list.map(g => { const pd = panelDrawing(g, k, set), b = pd.dl.bbox(), lab = 7; return {g, pd, b, w: b.w + set.hs, h: b.h + lab + set.vs}; });
+  const rowH = 4.0, hh = 6.5, maxRows = Math.floor((fr.area.y1 - fr.area.y0 - 70) / rowH);
+  let cur = null;
+  const newSheet = () => { cur = {cells: [], x: fr.area.x0 + set.margin, ytop: fr.area.y1 - set.margin, rowh: 0, n: 0}; sheets.push(cur); };
+  const fixedGrid = set.cols > 0 || set.rows > 0;
+  let gw = 0, gh = 0; if (fixedGrid) { gw = Math.max(...cells.map(c => c.w)); gh = Math.max(...cells.map(c => c.h)); }
+  newSheet();
+  for (const c of cells) {
+    if (c.b.w > panX1 - fr.area.x0 - 2 * set.margin || c.b.h + 7 > fr.area.y1 - fr.area.y0 - 2 * set.margin) { issues.push({s: "ERROR", item: c.g.tag, m: `Panel does not fit the drawing area at 1:${k} - choose a smaller scale or a larger sheet`}); continue; }
+    const place = () => {
+      if (cur.n >= maxRows) return false;
+      if (fixedGrid) { const cols = set.cols > 0 ? set.cols : Math.max(1, Math.floor((panX1 - fr.area.x0 - set.margin) / gw)), rows = set.rows > 0 ? set.rows : Math.max(1, Math.floor((fr.area.y1 - fr.area.y0 - 2 * set.margin) / gh));
+        const idx = cur.cells.length; if (idx >= cols * rows) return false; const ci = idx % cols, ri = Math.floor(idx / cols), x = fr.area.x0 + set.margin + ci * gw, y = fr.area.y1 - set.margin - ri * gh;
+        if (x + c.w > panX1 + set.hs + 0.01 || y - c.h < fr.area.y0) return false;
+        if (y - c.h < fr.tb.y1 + 3 && x + c.w > fr.tb.x0) return false;
+        cur.cells.push({...c, x, ytop: y}); cur.n++; return true; }
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const bottom = cur.ytop - c.h, xmax = bottom < fr.tb.y1 + 3 ? Math.min(panX1, fr.tb.x0 - 3) : panX1;
+        if (cur.x + c.b.w <= xmax && bottom >= fr.area.y0 + set.margin - 0.01) { cur.cells.push({...c, x: cur.x, ytop: cur.ytop}); cur.x += c.w; cur.rowh = Math.max(cur.rowh, c.h); cur.n++; return true; }
+        if (attempt === 0 && cur.cells.length) { cur.x = fr.area.x0 + set.margin; cur.ytop -= cur.rowh; cur.rowh = 0; } else break;
+      } return false; };
+    if (!place()) { newSheet(); if (!place()) issues.push({s: "ERROR", item: c.g.tag, m: "Panel could not be placed on a new sheet"}); }
+  }
+  if (!sheets[sheets.length - 1].cells.length && sheets.length > 1) sheets.pop();
+  return {sheets, k, fr, issues, set, schX, rowH, hh};
+}
+function composeSheets(L) {
+  const {sheets, k, fr, set, schX, rowH, hh} = L, n = sheets.length, out = [];
+  sheets.forEach((sh, si) => {
+    const dl = new DL(), vals = phValues(si, n, "1:" + k);
+    if (fr.tpl) dl.add(tplFrameDL(vals)); else builtinFrame(dl, fr, vals);
+    const panels = [];
+    for (const c of sh.cells) { const dx = c.x - c.b.x0, dy = c.ytop - c.b.y1; dl.add(c.pd.dl, dx, dy);
+      const lx = c.x + c.b.w / 2, ly = c.ytop - c.b.h - 2.6, lab = `${c.g.tag}  x${c.g.qty}`; dl.text(lx, ly, lab, Math.max(set.minText, 2.4), "LABEL", "c", "t", 0, true);
+      panels.push({tag: c.g.tag, box: {x0: c.x, y0: c.ytop - c.b.h - 7, x1: c.x + c.b.w, y1: c.ytop}}); }
+    // schedule + notes in the right column
+    const list = sh.cells.map(c => c.g), ytop = fr.area.y1 - set.margin;
+    dl.text(schX, ytop + 1.2, "GRATING SCHEDULE", 2.4, "LABEL", "l", "b", 0, true);
+    const t = table(dl, schX, ytop - 0.5, SCH_COLS, scheduleRows(list), rowH, 1.6, hh);
+    const tq = list.reduce((a, g) => a + num(g.qty), 0), ta = list.reduce((a, g) => a + num(g.W) * num(g.L) * num(g.qty), 0) / 1e6;
+    dl.text(schX, t.bottom - 3, `SHEET TOTAL: ${tq} NOS, ${ta.toFixed(3)} m² (GROSS W x L)`, 1.6, "TEXT", "l", "m");
+    const sp = S.spec, tbc = v => v ? v : "TBC";
+    const notes = ["NOTES:", "1. ALL DIMENSIONS IN mm. DO NOT SCALE.", `2. GRATING: ${tbc(sp.gtype)}`, `   BEARING BAR ${tbc(sp.bb_size)} @ ${tbc(sp.bb_pitch)} PITCH`, `   CROSS BAR ${tbc(sp.cb)} @ ${tbc(sp.cb_pitch)}`,
+      `   EDGE BAR ${tbc(sp.edge)}, SERRATION: ${tbc(sp.serr)}`, `3. FINISH: ${tbc(sp.finish)}`, `4. FIXING: ${tbc(sp.fixing)}`, "5. ARROW SYMBOL = BEARING BAR DIRECTION.", "6. W = HORIZONTAL, L = VERTICAL ON THIS DRAWING.", `7. SCALE 1:${k} UNLESS NOTED.`];
+    let ny = t.bottom - 9; const nlim = fr.tb.y1 + 4;
+    for (const s of notes) { if (ny < nlim) break; dl.text(schX, ny, s, 1.6, s.includes("TBC") ? "TBC" : "TEXT", "l", "m", 0, s === "NOTES:"); ny -= 3.1; }
+    if (ny < nlim) L.issues.push({s: "WARNING", item: `Sheet ${si + 1}`, m: "Not all notes fit above the title block"});
+    out.push({dl, vals, panels, list, k, idx: si});
+  });
+  return out;
+}
+
+// ======================================================================= PHASE 7: QC
+function runQC(L, sheets) {
+  const qc = [], add = (s, item, m) => qc.push({s, item, m});
+  // input files
+  S.files.forEach(f => { if (f.status === "ERROR") add("WARNING", f.name, "Input file has ERROR status (not used)"); });
+  if (!S.files.some(f => f.kind === "PDF" || f.kind === "DXF")) add("WARNING", "Input", "No AFC PDF/DXF file in the input list - data has no AFC source");
+  if (!S.grat.length) add("ERROR", "Data", "No grating data");
+  (S.extractWarn || []).forEach(m => add("WARNING", "AFC", m));
+  S.grat.forEach(g => recIssues(g).forEach(x => add(x.s, g.tag || "(no tag)", x.m)));
+  SPEC_F.forEach(([k, l]) => { if (!S.spec[k]) add("NEED CONFIRMATION", "Specification", `${l} not given - shown as TBC on drawing`); });
+  ["project","title","rev","date"].forEach(k => { if (!S.proj[k]) add("WARNING", "Title block", `${PROJ_F.find(p => p[0] === k)[1]} is empty`); });
+  if (S.tpl) { const need = ["{{PROJECT}}","{{DWG_NO}}","{{TITLE}}","{{REV}}","{{DATE}}","{{SHEET}}"]; const miss = need.filter(p => !S.tpl.placeholders.includes(p));
+    if (miss.length) add("WARNING", "Title block", `Template has no placeholder ${miss.join(" ")} - that field is not filled automatically`); }
+  if (S.tpl) ["layPanel","layDim","layText","layTable","layHatch"].forEach(k => { if (!S.tpl.layers.includes(S.tset[k])) add("WARNING", "Template", `Layer "${S.tset[k]}" does not exist in the template - CAD will create it; choose a template layer in B. Template to keep the template layers`); });
+  if (L) { L.issues.forEach(x => add(x.s, x.item, x.m));
+    // every panel on exactly one sheet, schedule complete
+    const placed = {}; sheets.forEach((sh, si) => sh.panels.forEach(p => (placed[p.tag] ||= []).push(si + 1)));
+    S.grat.forEach(g => { const p = placed[g.tag]; if (!p) add("ERROR", g.tag, "Grating missing on the sheets"); else if (p.length > 1) add("ERROR", g.tag, `Grating placed on more than one sheet (${p.join(", ")})`); });
+    sheets.forEach((sh, si) => { if (sh.list.length !== sh.panels.length) add("ERROR", `Sheet ${si + 1}`, "Schedule rows do not match the panels on the sheet");
+      // overlaps: panels
+      for (let i = 0; i < sh.panels.length; i++) for (let j = i + 1; j < sh.panels.length; j++) { const a = sh.panels[i].box, b = sh.panels[j].box; if (a.x0 < b.x1 - 0.3 && b.x0 < a.x1 - 0.3 && a.y0 < b.y1 - 0.3 && b.y0 < a.y1 - 0.3) add("ERROR", `Sheet ${si + 1}`, `${sh.panels[i].tag} overlaps ${sh.panels[j].tag}`); }
+      // dimension text overlaps
+      const tx = sh.dl.it.filter(i => i.k === "T" && (i.L === "DIMTXT" || i.L === "LABEL")).map(i => { const p = sh.dl.textBox(i); const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return {i, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys)}; });
+      let ov = 0; for (let i = 0; i < tx.length; i++) for (let j = i + 1; j < tx.length; j++) { const a = tx[i], b = tx[j]; if (a.x0 < b.x1 - 0.2 && b.x0 < a.x1 - 0.2 && a.y0 < b.y1 - 0.2 && b.y0 < a.y1 - 0.2) { ov++; if (ov <= 10) add("WARNING", `Sheet ${si + 1}`, `Dimension/label text overlap: "${a.i.s}" and "${b.i.s}"`); } }
+      if (ov > 10) add("WARNING", `Sheet ${si + 1}`, `${ov - 10} more text overlaps`);
+      // inside border
+      const fr = L.fr, bb = sh.dl.bbox(i => i.L !== "TEMPLATE" && i.L !== "FRAME"); if (bb.x0 < fr.x0 - 0.1 || bb.y0 < fr.y0 - 0.1 || bb.x1 > fr.x0 + fr.W + 0.1 || bb.y1 > fr.y0 + fr.H + 0.1) add("ERROR", `Sheet ${si + 1}`, "Drawing content exceeds the drawing border");
+      // title block values
+      const v = sh.vals; if (!v.DWG_NO || !v.SHEET) add("ERROR", `Sheet ${si + 1}`, "Title block drawing number / sheet number missing"); });
+    if (!qc.some(x => x.item.startsWith("Sheet") && x.m.includes("overlap") && x.s === "ERROR")) add("PASS", "Layout", `${S.grat.length} grating(s) on ${sheets.length} sheet(s) at 1:${L.k}, no panel overlap, all inside border`); }
+  return qc;
+}
+function renderQC() { const q = S.qc, cnt = s => q.filter(x => x.s === s).length;
+  $("#qcSum").innerHTML = ORDER.filter(cnt).map(s => `<span class="chip s-${s==="NEED CONFIRMATION"?"NEED":s}">${s} ${cnt(s)}</span>`).join(" ");
+  const sorted = [...q].sort((a, b) => ORDER.indexOf(b.s) - ORDER.indexOf(a.s));
+  $("#qcBody").innerHTML = sorted.map(x => `<tr><td>${chip(x.s)}</td><td>${esc(x.item)}</td><td>${esc(x.m)}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">No findings.</td></tr>'; }
+$("#bQC").onclick = () => { S.qc = runQC(null, []); renderQC(); log("INFO", `Quality check (data): ${S.qc.length} finding(s)`); };
+
+// ======================================================================= E. generate
+$("#bGen").onclick = async () => {
+  if (!S.grat.length) { await ask("Generate", "No grating data. Extract or enter data in <b>C. Grating Data</b> first."); return; }
+  const pre = runQC(null, []), errs = pre.filter(x => x.s === "ERROR"), unconf = S.grat.filter(g => !g.conf);
+  if (errs.length || unconf.length) { S.qc = pre; renderQC();
+    await ask("Cannot generate yet", `${errs.length ? `<p>${errs.length} ERROR(s) must be fixed (see Quality check).</p>` : ""}${unconf.length ? `<p>${unconf.length} row(s) not confirmed. Check each row against the AFC in <b>C. Grating Data</b> and confirm it.</p>` : ""}`); return; }
+  prog(0.2, "Laying out sheets…"); await tick();
+  const L = layout(), sheets = composeSheets(L); S.L = L; S.sheets = sheets; S.qc = runQC(L, sheets); renderQC(); S.shIdx = 0;
+  const hardErr = S.qc.filter(x => x.s === "ERROR");
+  S.out = hardErr.length ? null : {time: new Date()};
+  $("#genState").textContent = hardErr.length ? `layout has ${hardErr.length} error(s)` : `${sheets.length} sheet(s) at 1:${L.k}`;
+  log(hardErr.length ? "ERROR" : "INFO", `Combined drawing: ${sheets.length} sheet(s), scale 1:${L.k}, ${S.grat.length} grating(s); QC: ${hardErr.length} error(s)`);
+  prog(0, "Ready"); renderDownloads(); drawSheetPreview(); navBadges();
+};
+function drawSheetPreview() { const cv = $("#shCv"); if (!cv || !$("#sE").classList.contains("on")) return; const sh = S.sheets[S.shIdx];
+  if (!sh) { cv.width = 10; cv.height = 10; $("#shNo").textContent = "-"; $("#shTitle").textContent = "Sheet preview"; return; }
+  const fr = S.L.fr, box = cv.parentElement, ratio = fr.H / fr.W, w = box.clientWidth - 2, h = Math.min(box.clientHeight - 44, w * ratio);
+  drawDL(cv, sh.dl, {x0: fr.x0, y0: fr.y0, x1: fr.x0 + fr.W, y1: fr.y0 + fr.H}, {width: h / ratio}); cv.style.width = (h / ratio) + "px"; cv.style.flex = "none"; cv.style.height = h + "px";
+  $("#shNo").textContent = `${S.shIdx + 1} / ${S.sheets.length}`; $("#shTitle").textContent = sh.vals.DWG_NO; }
+$("#shPrev").onclick = () => { if (S.shIdx > 0) { S.shIdx--; drawSheetPreview(); } }; $("#shNext").onclick = () => { if (S.shIdx < S.sheets.length - 1) { S.shIdx++; drawSheetPreview(); } };
+$("#shCv").onclick = () => { const sh = S.sheets[S.shIdx]; if (!sh) return; $("#zT").textContent = sh.vals.DWG_NO; $("#mZoom").hidden = false; const fr = S.L.fr; drawDL($("#zCv"), sh.dl, {x0: fr.x0, y0: fr.y0, x1: fr.x0 + fr.W, y1: fr.y0 + fr.H}, {width: 2600}); $("#zCv").style.width = "2600px"; };
+$("#zX").onclick = () => $("#mZoom").hidden = true;
+window.addEventListener("resize", () => drawSheetPreview());
+
+// ======================================================================= PHASE 8: outputs
+const ascii = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[²]/g, "2").replace(/[^\x20-\x7E\xA0-\xFF]/g, "?");
+function hexRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255); }
+async function pdfFor(sheetList) {
+  const PL = await loadScript(PDFLIB, "PDFLib"), doc = await PL.PDFDocument.create(), font = await doc.embedFont(PL.StandardFonts.Helvetica), fontB = await doc.embedFont(PL.StandardFonts.HelveticaBold);
+  doc.setTitle(ascii((S.proj.title || "Grating fabrication drawing"))); doc.setCreator("GRATING TOOL " + VERSION); doc.setProducer("GRATING TOOL " + VERSION);
+  const fr = S.L.fr, MM = 72 / 25.4;
+  for (const sh of sheetList) {
+    const page = doc.addPage([fr.W * MM, fr.H * MM]), X = x => (x - fr.x0) * MM, Y = y => (y - fr.y0) * MM;
+    for (const i of sh.dl.it) {
+      const [hex, w] = STYLE[i.L] || ["#000", .2], col = PL.rgb(...hexRgb(hex)), th = Math.max(0.1, w) * MM;
+      if (i.k === "L" || i.k === "P") { const p = i.p.concat(i.closed ? [i.p[0]] : []); for (let j = 1; j < p.length; j++) page.drawLine({start: {x: X(p[j-1][0]), y: Y(p[j-1][1])}, end: {x: X(p[j][0]), y: Y(p[j][1])}, thickness: th, color: col, lineCap: PL.LineCapStyle.Round}); }
+      else if (i.k === "C") page.drawCircle({x: X(i.x), y: Y(i.y), size: i.r * MM, borderColor: col, borderWidth: th});
+      else if (i.k === "S") { const H = fr.H * MM, path = i.p.map(([x, y], j) => `${j ? "L" : "M"} ${X(x).toFixed(3)} ${(H - Y(y)).toFixed(3)}`).join(" ") + " Z"; page.drawSvgPath(path, {x: 0, y: H, color: col}); }
+      else if (i.k === "T") { const f = i.bold ? fontB : font, s = ascii(i.s), size = i.h / 0.72 * MM, wd = f.widthOfTextAtSize(s, size), a = i.rot * Math.PI / 180;
+        let ox = i.ha === "c" ? -wd / 2 : i.ha === "r" ? -wd : 0, oy = i.va === "m" ? -i.h * MM / 2 : i.va === "t" ? -i.h * MM : 0;
+        page.drawText(s, {x: X(i.x) + ox * Math.cos(a) - oy * Math.sin(a), y: Y(i.y) + ox * Math.sin(a) + oy * Math.cos(a), size, font: f, color: col, rotate: PL.degrees(i.rot)}); }
+    }
+  }
+  return await doc.save();
+}
+// ---- DXF writer (built-in R12, or appended into the template DXF)
+const LAYMAP = () => ({PANEL: S.tset.layPanel, CUT: S.tset.layPanel, HOLE: S.tset.layPanel, DIM: S.tset.layDim, DIMTXT: S.tset.layDim, TEXT: S.tset.layText, LABEL: S.tset.layText, TBC: S.tset.layText,
+  TABLE: S.tset.layTable, HATCH: S.tset.layHatch, SYMBOL: S.tset.layHatch, FRAME: "GT_FRAME", TITLE: "GT_FRAME", TEMPLATE: "0"});
+const ACI = {GT_PANEL: 7, GT_DIM: 3, GT_TEXT: 7, GT_TABLE: 7, GT_SYMBOL: 8, GT_FRAME: 7};
+function dxfEntities(items, mode, ctx) {
+  const o = [], g = (c, v) => o.push(String(c), String(v)), f = v => (Math.round(v * 1e4) / 1e4).toString(), lm = LAYMAP(), R12 = mode === "R12";
+  const head = (type, layer, sub) => { g(0, type); if (!R12) { g(5, (ctx.h++).toString(16).toUpperCase()); if (ctx.owner) g(330, ctx.owner); g(100, "AcDbEntity"); } g(8, layer); if (!R12 && sub) g(100, sub); };
+  for (const i of items) {
+    if (i.L === "TEMPLATE") continue; const layer = lm[i.L] || "0", color = i.L === "TBC" ? 1 : null;
+    if (i.k === "L") { head("LINE", layer, "AcDbLine"); if (color) g(62, color); g(10, f(i.p[0][0])); g(20, f(i.p[0][1])); g(30, 0); g(11, f(i.p[1][0])); g(21, f(i.p[1][1])); g(31, 0); }
+    else if (i.k === "P") { if (R12) { head("POLYLINE", layer); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, i.closed ? 1 : 0); for (const p of i.p) { g(0, "VERTEX"); g(8, layer); g(10, f(p[0])); g(20, f(p[1])); g(30, 0); } g(0, "SEQEND"); g(8, layer); }
+      else { head("LWPOLYLINE", layer, "AcDbPolyline"); g(90, i.p.length); g(70, i.closed ? 1 : 0); for (const p of i.p) { g(10, f(p[0])); g(20, f(p[1])); } } }
+    else if (i.k === "C") { head("CIRCLE", layer, "AcDbCircle"); g(10, f(i.x)); g(20, f(i.y)); g(30, 0); g(40, f(i.r)); }
+    else if (i.k === "S") { head("SOLID", layer, "AcDbTrace"); const p = [i.p[0], i.p[1], i.p[2], i.p[3] || i.p[2]]; [0, 1, 3, 2].forEach((src, j) => { g(10 + j, f(p[src][0])); g(20 + j, f(p[src][1])); g(30 + j, 0); }); }
+    else if (i.k === "T") { head("TEXT", layer, "AcDbText"); if (color) g(62, color); g(10, f(i.x)); g(20, f(i.y)); g(30, 0); g(40, f(i.h)); g(1, ascii(i.s)); if (i.rot) g(50, f(i.rot)); g(41, 0.85); g(7, S.tset.style || "STANDARD");
+      const ha = {l: 0, c: 1, r: 2}[i.ha], va = {b: 0, m: 2, t: 3}[i.va]; if (ha) g(72, ha); if (ha || va) { g(11, f(i.x)); g(21, f(i.y)); g(31, 0); } if (!R12) g(100, "AcDbText"); if (va) g(73, va); }
+  }
+  return o.join("\n") + "\n";
+}
+function dxfBuiltin(sh) {
+  const lm = LAYMAP(), names = [...new Set(Object.values(lm))].filter(n => n !== "0");
+  const H = ["0","SECTION","2","HEADER","9","$ACADVER","1","AC1009","9","$INSUNITS","70","4","9","$EXTMIN","10","0","20","0","9","$EXTMAX","10",S.L.fr.W,"20",S.L.fr.H,"0","ENDSEC",
+    "0","SECTION","2","TABLES","0","TABLE","2","LTYPE","70","1","0","LTYPE","2","CONTINUOUS","70","0","3","Solid line","72","65","73","0","40","0.0","0","ENDTAB",
+    "0","TABLE","2","LAYER","70", String(names.length + 1), "0","LAYER","2","0","70","0","62","7","6","CONTINUOUS", ...names.flatMap(n => ["0","LAYER","2",n,"70","0","62",String(ACI[n] || 7),"6","CONTINUOUS"]), "0","ENDTAB",
+    "0","TABLE","2","STYLE","70","1","0","STYLE","2","STANDARD","70","0","40","0.0","41","0.85","50","0.0","71","0","42","2.5","3","txt","4","","0","ENDTAB","0","ENDSEC",
+    "0","SECTION","2","ENTITIES"].join("\n") + "\n";
+  return H + dxfEntities(sh.dl.it, "R12", {}) + "0\nENDSEC\n0\nEOF\n";
+}
+function dxfFromTemplate(sh) {
+  const t = S.tpl, R12 = !t.ver || t.ver === "AC1009", nl = t.txt.includes("\r\n") ? "\r\n" : "\n";
+  let txt = t.txt.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => k in sh.vals ? ascii(sh.vals[k]) : m);
+  const L = txt.split(/\r?\n/); let hs = 0, hsIdx = -1, owner = "";
+  for (let i = 0; i + 1 < L.length; i += 2) { if (L[i].trim() === "9" && L[i+1].trim() === "$HANDSEED") { hsIdx = i + 3; hs = parseInt(L[i+3], 16) || 0; }
+    if (L[i].trim() === "0" && L[i+1].trim() === "BLOCK_RECORD") { let h = "", nm = ""; for (let j = i + 2; j + 1 < L.length && L[j].trim() !== "0"; j += 2) { if (L[j].trim() === "5") h = L[j+1].trim(); if (L[j].trim() === "2") nm = L[j+1].trim(); } if (/^\*model_space$/i.test(nm)) owner = h; } }
+  let maxH = 0; for (let i = 0; i + 1 < L.length; i += 2) if (["5","105"].includes(L[i].trim())) { const v = parseInt(L[i+1], 16); if (v > maxH) maxH = v; }
+  const ctx = {h: Math.max(hs, maxH + 1, 0x1000), owner};
+  const ents = dxfEntities(sh.dl.it, R12 ? "R12" : "R2000", ctx).replace(/\n/g, nl);
+  if (!R12 && hsIdx > 0) L[hsIdx] = ctx.h.toString(16).toUpperCase();
+  // insert before ENDSEC of ENTITIES
+  let inEnt = false; for (let i = 0; i + 1 < L.length; i += 2) { const c = L[i].trim(), v = L[i+1].trim();
+    if (c === "2" && v === "ENTITIES" && L[i-1] && L[i-1].trim() === "SECTION") inEnt = true;
+    else if (inEnt && c === "0" && v === "ENDSEC") { L.splice(i, 0, ...ents.replace(/\r?\n$/, "").split(/\r?\n/)); break; } }
+  return L.join(nl);
+}
+// ---- XLSX writer (SpreadsheetML in a zip; formulas recalculate on open)
+function xcol(n) { let s = ""; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+const xe = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const XSTYLE = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts>
+<fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FFC00000"/><name val="Arial"/></font><font><b/><sz val="12"/><name val="Arial"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF002060"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF808080"/></left><right style="thin"><color rgb="FF808080"/></right><top style="thin"><color rgb="FF808080"/></top><bottom style="thin"><color rgb="FF808080"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="2" fontId="2" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="2" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="5" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+// sheet spec: {name, cols:[widths], rows:[[cell...]], merges:[...], freeze}; cell = value | {v, f, s, t}
+async function makeXlsx(sheets) {
+  const Z = await loadScript(JSZIP, "JSZip"), z = new Z();
+  z.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`);
+  z.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`);
+  z.file("docProps/core.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>GRATING TOOL ${VERSION}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>`);
+  z.file("xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`);
+  z.file("xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  z.file("xl/styles.xml", XSTYLE);
+  sheets.forEach((s, si) => {
+    const rows = s.rows.map((r, ri) => `<row r="${ri+1}"${s.heights?.[ri] ? ` ht="${s.heights[ri]}" customHeight="1"` : ""}>${r.map((c, ci) => { if (c === null || c === undefined) return ""; const o = typeof c === "object" ? c : {v: c}, ref = xcol(ci) + (ri + 1), st = o.s ? ` s="${o.s}"` : "";
+      if (o.f) return `<c r="${ref}"${st}><f>${xe(o.f)}</f></c>`; if (o.v === "" || o.v === undefined) return o.s ? `<c r="${ref}"${st}/>` : "";
+      if (typeof o.v === "number" && Number.isFinite(o.v)) return `<c r="${ref}"${st}><v>${o.v}</v></c>`; return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`; }).join("")}</row>`).join("");
+    const cols = s.cols ? `<cols>${s.cols.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols>` : "";
+    const fr = s.freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${s.freeze}" topLeftCell="A${s.freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : `<sheetViews><sheetView workbookViewId="0"/></sheetViews>`;
+    const mg = s.merges?.length ? `<mergeCells count="${s.merges.length}">${s.merges.map(m => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
+    z.file(`xl/worksheets/sheet${si+1}.xml`, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${fr}<sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${rows}</sheetData>${mg}</worksheet>`);
+  });
+  return await z.generateAsync({type: "uint8array", compression: "DEFLATE"});
+}
+function mtoSheet() { // same structure, headers and formulas as the AL5740 MTO template
+  const list = [...S.grat].sort((a, b) => natural(a.tag, b.tag)), H = ["ITEM NO.","MEMBER SPECIFICATION","QUANTITY (No's)","LENGTH/AREA","UNIT","MATERIAL DESCRIPTION","Diện tích 1 cấu kiện","Tổng diện tích(M2)"];
+  const rows = [H.map(v => ({v, s: 1}))];
+  list.forEach((g, i) => { const r = i + 2; rows.push([{v: g.tag, s: 2}, {v: g.type, s: 3}, {v: num(g.qty), s: 2}, {v: `${fmtD(num(g.W))}X${fmtD(num(g.L))}`, s: 2}, {v: "Sq.mm", s: 2}, {v: g.mat, s: 2},
+    {f: `LEFT(D${r}, FIND("X", D${r})-1) * MID(D${r}, FIND("X", D${r})+1, 10) / 1000000`, s: 4}, {f: `C${r} * G${r}`, s: 4}]); });
+  const sr = list.length + 2; rows.push([{v: "SUM AREA", s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {f: `SUM(H2:H${sr - 1})`, s: 6}]);
+  return {name: "Grating Summary", cols: [12, 26, 18, 16, 12, 24, 22, 20], rows, merges: [`A${sr}:G${sr}`], freeze: 1, heights: {0: 30}};
+}
+function indexSheet() { const rows = [["SHEET NO.","DRAWING NO.","DRAWING TITLE","REV","DATE","SCALE","GRATING TAGS ON SHEET","NO. OF TAGS","QTY (NOS)","PDF FILE","DXF FILE"].map(v => ({v, s: 1}))];
+  S.sheets.forEach((sh, i) => { const nm = fileBase(i); rows.push([{v: i + 1, s: 2}, {v: sh.vals.DWG_NO, s: 2}, {v: sh.vals.TITLE, s: 3}, {v: sh.vals.REV, s: 2}, {v: sh.vals.DATE, s: 2}, {v: "1:" + sh.k, s: 2}, {v: sh.list.map(g => g.tag).join(", "), s: 3},
+    {v: sh.list.length, s: 2}, {v: sh.list.reduce((a, g) => a + num(g.qty), 0), s: 2}, {v: nm + ".pdf", s: 3}, {v: nm + ".dxf", s: 3}]); });
+  const n = S.sheets.length + 1; rows.push([{v: "TOTAL", s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {f: `SUM(H2:H${n})`, s: 6}, {f: `SUM(I2:I${n})`, s: 6}, {s: 5}, {s: 5}]);
+  return [{name: "Drawing Index", cols: [10, 30, 34, 7, 11, 9, 60, 11, 10, 34, 34], rows, freeze: 1, heights: {0: 30}},
+    {name: "Project", cols: [26, 60], rows: [[{v: "GRATING DRAWING INDEX", s: 9}], [], ...PROJ_F.map(([k, l]) => [{v: l, s: 3}, {v: S.proj[k] || "", s: 3}]), [{v: "Output mode", s: 3}, {v: "COMBINED DRAWING", s: 3}], [{v: "Generated by", s: 3}, {v: "GRATING TOOL " + VERSION + " (HTML)", s: 3}], [{v: "Generated", s: 3}, {v: new Date().toLocaleString(), s: 3}]]}]; }
+function reportSheets() {
+  const qc = [...S.qc].sort((a, b) => ORDER.indexOf(b.s) - ORDER.indexOf(a.s)), sty = s => s === "PASS" ? 2 : 8;
+  const sumRows = ORDER.map(s => [{v: s, s: 3}, {v: qc.filter(x => x.s === s).length, s: 2}]);
+  const data = [["NO","GRATING TAG","GRATING TYPE","THK","WIDTH W (mm)","LENGTH L (mm)","QTY","MATERIAL","BEARING BAR //","CUT-OUTS","GROSS AREA/PC (m2)","NET AREA/PC (m2)","SOURCE","AFC TEXT","EDITED FROM AFC","AUTO-DETECTED FROM AFC DRAWINGS","CONFIRMED","SHEET","STATUS"].map(v => ({v, s: 1}))];
+  [...S.grat].sort((a, b) => natural(a.tag, b.tag)).forEach((g, i) => { const ge = geom(g), st = recStatus(g).s, sh = S.sheets.findIndex(s => s.list.includes(g));
+    const ed = g.orig ? [...["tag","type","qty","mat"].filter(k => String(g[k]) !== String(g.orig[k])).map(k => `${k}: ${g.orig[k]} -> ${g[k]}`), ...(sizeSame(g) ? [] : [`size: ${g.orig.W}X${g.orig.L} -> ${g.W}X${g.L}`])].join("; ") : "manual row";
+    data.push([{v: i + 1, s: 2}, {v: g.tag, s: 2}, {v: g.type, s: 3}, {v: g.thk, s: 2}, {v: num(g.W), s: 2}, {v: num(g.L), s: 2}, {v: num(g.qty), s: 2}, {v: g.mat, s: 2}, {v: g.bb === "L" ? "LENGTH" : g.bb === "W" ? "WIDTH" : "TBC", s: 2},
+      {v: g.cuts.map(c => c.kind === "hole" ? `HOLE Ø${c.w} @ ${c.x},${c.y}` : `${c.kind === "chamfer" ? "CHAMFER" : "CUT"} ${c.anchor} ${c.w}x${c.h}${c.anchor === "XY" ? ` @ ${c.x},${c.y}` : ""}`).join("; ") || "-", s: 3},
+      {v: +(ge.gross / 1e6).toFixed(6), s: 4}, {v: +(ge.net / 1e6).toFixed(6), s: 4}, {v: (g.srcs || []).join("; ") || "manual", s: 3}, {v: g.src?.text || "", s: 3}, {v: ed || "-", s: ed ? 8 : 3}, {v: g.auto ? [...g.auto.notes, ...g.auto.conflicts.map(c => "CONFLICT: " + c), g.auto.src.plan && "plan " + g.auto.src.plan, g.auto.src.detail && "detail " + g.auto.src.detail].filter(Boolean).join("; ") : "-", s: g.auto?.conflicts?.length && !g.auto.resolved ? 8 : 3}, {v: g.conf ? "YES" : "NO", s: 2}, {v: sh >= 0 ? sh + 1 : "-", s: 2}, {v: st, s: sty(st)}]); });
+  const inp = [["FILE","FOLDER PATH","TYPE","SIZE (BYTES)","PAGES / VERSION","STATUS","CHECK CODE","CHECK STATUS","MESSAGE","SHA-256"].map(v => ({v, s: 1}))];
+  S.files.forEach(f => (f.checks.length ? f.checks : [{c: "", s: "", m: "not checked"}]).forEach(c => inp.push([{v: f.name, s: 3}, {v: f.rel, s: 3}, {v: f.kind, s: 2}, {v: f.size, s: 2}, {v: pv(f), s: 2}, {v: f.status, s: sty(f.status)}, {v: c.c, s: 2}, {v: c.s, s: c.s ? sty(c.s) : 2}, {v: c.m, s: 3}, {v: f.sha, s: 3}])));
+  return [{name: "Summary", cols: [26, 14], rows: [[{v: "GRATING CHECK REPORT", s: 9}], [{v: "Project", s: 3}, {v: S.proj.project || "", s: 3}], [{v: "Generated", s: 3}, {v: new Date().toLocaleString(), s: 3}], [{v: "Sheets", s: 3}, {v: S.sheets.length, s: 2}], [{v: "Scale", s: 3}, {v: S.L ? "1:" + S.L.k : "", s: 2}], [], [{v: "STATUS", s: 1}, {v: "FINDINGS", s: 1}], ...sumRows]},
+    {name: "Quality Check", cols: [20, 22, 100], rows: [["STATUS","ITEM","MESSAGE"].map(v => ({v, s: 1})), ...qc.map(x => [{v: x.s, s: sty(x.s)}, {v: x.item, s: 3}, {v: x.m, s: 3}])], freeze: 1},
+    {name: "Grating Data", cols: [6, 12, 22, 6, 12, 12, 6, 16, 14, 40, 14, 14, 34, 40, 40, 60, 11, 7, 18], rows: data, freeze: 1},
+    {name: "Input Files", cols: [40, 50, 7, 13, 22, 18, 20, 18, 80, 30], rows: inp, freeze: 1}]; }
+const fileBase = i => "GRATING_FABRICATION_" + String(i + 1).padStart(3, "0");
+let downloads = null; (async () => { try { if (window.claude?.use) downloads = await window.claude.use("downloads"); } catch {} renderDownloads(); })();
+const INFRAME = (() => { try { return window.self !== window.top; } catch { return true; } })();
+async function save(name, data, mime) {
+  try {
+    if (downloads) { await downloads.save({filename: name, data: new Blob([data], {type: mime})}); log("INFO", "Saved " + name); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], {type: mime})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); log("INFO", "Downloaded " + name);
+  } catch (e) { log(e?.code === "declined" ? "WARN" : "ERROR", `${name}: ${e?.code === "declined" ? "save declined" : (e?.message || e)}`); if (e?.code === "rejected_extension") log("WARN", "This viewer cannot save ." + name.split(".").pop() + " files directly - use Download all (ZIP)."); }
+}
+const outFiles = {
+  pdfAll: async () => [(S.proj.dwg_prefix || "GRATING_FABRICATION") + "_ALL_SHEETS.pdf", await pdfFor(S.sheets), "application/pdf"],
+  pdf: async i => [fileBase(i) + ".pdf", await pdfFor([S.sheets[i]]), "application/pdf"],
+  dxf: async i => [fileBase(i) + ".dxf", S.tpl ? dxfFromTemplate(S.sheets[i]) : dxfBuiltin(S.sheets[i]), "application/dxf"],
+  mto: async () => ["MTO.xlsx", await makeXlsx([mtoSheet()]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  index: async () => ["Grating Drawing Index.xlsx", await makeXlsx(indexSheet()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  report: async () => ["Grating Check Report.xlsx", await makeXlsx(reportSheets()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+};
+async function buildZip() { const Z = await loadScript(JSZIP, "JSZip"), z = new Z(), base = (S.proj.dwg_prefix || "GRATING_FABRICATION");
+  const parts = [await outFiles.pdfAll(), await outFiles.mto(), await outFiles.index(), await outFiles.report()];
+  for (let i = 0; i < S.sheets.length; i++) { parts.push(await outFiles.pdf(i)); parts.push(await outFiles.dxf(i)); prog((i + 1) / S.sheets.length, "Building files…"); await tick(); }
+  for (const [n, d] of parts) z.file(n.endsWith(".pdf") && !n.includes("ALL") ? "PDF/" + n : n.endsWith(".dxf") ? "DXF/" + n : n, d);
+  z.file("README.txt", `Grating combined fabrication drawing - ${S.proj.project || ""}\r\nGenerated by GRATING TOOL ${VERSION} (HTML) on ${new Date().toLocaleString()}\r\nSheets: ${S.sheets.length}, scale 1:${S.L.k}\r\nDXF: 1 drawing unit = 1 mm on the sheet (geometry drawn at 1:${S.L.k}). DWG: convert the DXF files with ODA File Converter or AutoCAD.\r\n`);
+  prog(0, "Ready"); return [base + "_" + new Date().toISOString().slice(0, 10) + ".zip", await z.generateAsync({type: "uint8array", compression: "DEFLATE"}), "application/zip"]; }
+function renderDownloads() {
+  const ok = !!S.out && S.sheets.length; $("#bZip").disabled = !ok;
+  if (!ok) { $("#dlList").innerHTML = '<span class="muted small">Generate the combined drawing first.</span>'; $("#dlNote").textContent = ""; return; }
+  const dxfDirect = !INFRAME || !downloads;
+  $("#dlList").innerHTML = `<button data-o="pdfAll">PDF - all sheets (1 file)</button>` + S.sheets.map((s, i) => `<button data-o="pdf" data-i="${i}">PDF - ${fileBase(i)}.pdf</button>`).join("") +
+    S.sheets.map((s, i) => `<button data-o="dxf" data-i="${i}" ${dxfDirect ? "" : 'title="saved inside the ZIP in this viewer"'}>DXF - ${fileBase(i)}.dxf</button>`).join("") +
+    `<button data-o="mto">MTO.xlsx</button><button data-o="index">Grating Drawing Index.xlsx</button><button data-o="report">Grating Check Report.xlsx</button><button disabled title="a browser cannot write DWG">DWG - convert DXF with ODA File Converter / AutoCAD</button>`;
+  $$("#dlList [data-o]").forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await outFiles[b.dataset.o](+b.dataset.i); await save(...r); } catch (e) { log("ERROR", "Output failed: " + e.message); } b.disabled = false; });
+  $("#dlNote").textContent = (downloads ? "Each save asks you to confirm. " : "") + (dxfDirect ? "" : "In this viewer .dxf files are delivered inside the ZIP. ") + "Original AFC and template files are never overwritten.";
+}
+$("#bZip").onclick = async () => { $("#bZip").disabled = true; try { await save(...await buildZip()); } catch (e) { log("ERROR", "ZIP failed: " + e.message); } $("#bZip").disabled = false; };
+
+// ======================================================================= persistence
+function snapshot() { return {tool: "GRATING TOOL", version: VERSION, mode: "COMBINED", proj: S.proj, spec: S.spec, grat: S.grat, set: S.set, tset: S.tset}; }
+function saveLocal() { store.set("gt2_data", {proj: S.proj, spec: S.spec, grat: S.grat}); }
+function restore(d) { if (!d) return; S.proj = d.proj || {}; S.spec = d.spec || {}; S.grat = (d.grat || []).map(g => ({cuts: [], srcs: [], ...g})); if (d.set) { S.set = {...S.set, ...d.set}; store.set("gt2_set", S.set); } if (d.tset) { S.tset = {...S.tset, ...d.tset}; store.set("gt2_tset", S.tset); } }
+$("#bSaveData").onclick = () => save(`GratingTool_project_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(snapshot(), null, 1), "application/json");
+$("#bLoadData").onclick = () => $("#inProj").click();
+$("#inProj").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const d = JSON.parse(await f.text()); if (d.tool !== "GRATING TOOL") throw new Error("not a GRATING TOOL project file"); restore(d); saveLocal(); renderProj(); renderGrat(); renderTplSet(); S.out = null; log("INFO", "Project opened: " + f.name); location.hash = ""; go("C"); } catch (err) { log("ERROR", "Open project failed: " + err.message); } };
+$("#bNew").onclick = async () => {
+  if (!await ask("New project", "Clear everything and start again?<ul><li>input file list</li><li>grating data table, cut-outs, confirmations</li><li>project / title block and specification fields</li><li>loaded template and generated sheets</li></ul><span class=\"muted\">Your original AFC, template and downloaded output files are not touched. Drawing settings (D) are kept. Use Save Project first if you may need this data again.</span>", "Clear all")) return;
+  S.files = []; S.sel.clear(); S.active = null; S.grat = []; S.gsel.clear(); S.proj = {}; S.spec = {}; S.projSrc = null; S.tpl = null; S.sheets = []; S.qc = []; S.out = null; S.L = null; S.shIdx = 0;
+  try { localStorage.removeItem("gt2_data"); } catch {}
+  $("#det").innerHTML = noSel; $("#log").innerHTML = ""; $("#genState").textContent = "not generated"; $("#qcSum").innerHTML = ""; $("#qcBody").innerHTML = '<tr><td colspan="3" class="muted">Not run yet.</td></tr>';
+  render(); renderProj(); renderGrat(); renderTplSet(); renderTplInfo(); renderDownloads(); drawSheetPreview(); go("A"); prog(0, "Ready");
+  log("INFO", "New project - all data cleared (original files untouched)");
+};
+$("#bAbout").onclick = () => $("#mAbout").hidden = false; $("#abX").onclick = () => $("#mAbout").hidden = true;
+
+// ======================================================================= init
+restore(store.get("gt2_data", null)); renderProj(); renderGrat(); renderTplSet(); renderTplInfo(); render();
+window.GT = S; // for testing
+log("INFO", `GRATING TOOL ${VERSION} (HTML) ready - output mode: COMBINED DRAWING only. Files are read locally and never modified.`);
+}
+</script>
+</body>
+</html>
