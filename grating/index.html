@@ -559,7 +559,7 @@ const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs
 const PDFJS_W = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs";
 const PDFLIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const VERSION = "2.1.0";
+const VERSION = "2.1.1";
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? (n/1024).toFixed(0)+" KB" : n+" B";
@@ -937,6 +937,18 @@ function parseFixRows(rows, src) { const out = [], all = rows.flatMap(r => r.it)
   const set = out.filter(o => !/CLIP/i.test(o.desc)); if (set.length) { const c = pick(set.reduce((a, o) => a + o.y, 0) / set.length, Math.min(...set.map(o => o.x)), set[0].h); set.forEach(o => o.code = c ? c.s.trim().toUpperCase() : ""); }
   out.filter(o => /CLIP/i.test(o.desc)).forEach(o => { const c = pick(o.y, o.x, o.h); o.code = c ? c.s.trim().toUpperCase() : ""; });
   return out.map(({_it, y, h, x, ...o}) => o); }
+// bolt / nut / washer / clip lost (data restored from an older version / saved project, or read before the parser could read them):
+// read only those rows again from the AFC files that are loaded and checked; the grating table is not touched
+async function ensureFix() {
+  if (S.fix?.length) return false;
+  const src = S.files.filter(f => (f.status === "PASS" || f.status === "WARNING") && ((f.kind === "PDF" && f.file) || ((f.kind === "DXF" || f.kind === "DWG") && (f.dxfText || f.file))));
+  if (!src.length) return false;
+  const fm = new Map();
+  for (const f of src) { try { const r = f.kind === "PDF" ? await extractFromPdf(f, (fr, m) => prog(fr, m)) : await extractFromDxf(f); for (const x of r.fix || []) if (!fm.has(x.desc)) fm.set(x.desc, x); }
+    catch (e) { log("WARN", `Đọc bolt / nut từ ${f.rel || f.name} lỗi: ${e.message}`); } }
+  prog(0, "Ready"); if (!fm.size) return false;
+  S.fix = [...fm.values()]; saveLocal();
+  log("INFO", `Tự đọc lại bolt / nut / washer / clip từ MTO AFC (SL / unit): ${S.fix.map(x => `${x.code ? x.code + " " : ""}${x.desc} = ${x.q}`).join("; ")}`); return true; }
 function projectFromRows(rows) {
   const res = {}, txt = rows.map(r => r.it.map(t => t.s).join(" ")).join("\n");
   // title-block cell: text under a label, limited to the label's column (up to the next label on the same line), up to 3 lines
@@ -1464,6 +1476,7 @@ $("#bQC").onclick = () => { S.qc = runQC(null, []); renderQC(); log("INFO", `Ki�
 // ======================================================================= E. generate
 $("#bGen").onclick = async () => {
   if (!S.grat.length) { await ask("Tạo bản vẽ", "Chưa có dữ liệu grating. Đọc hoặc nhập dữ liệu ở <b>bước C</b> trước."); return; }
+  await ensureFix();
   const pre = runQC(null, []), errs = pre.filter(x => x.s === "ERROR"), unconf = S.grat.filter(g => !g.conf);
   if (errs.length || unconf.length) { S.qc = pre; renderQC();
     await ask("Chưa tạo được bản vẽ", `${errs.length ? `<p>Cần sửa ${errs.length} lỗi ERROR (xem bảng Kiểm tra).</p>` : ""}${unconf.length ? `<p>${unconf.length} dòng chưa xác nhận. Kiểm tra từng dòng với AFC ở <b>bước C</b> rồi tích Xác nhận.</p>` : ""}`); return; }
@@ -1640,12 +1653,15 @@ const outFiles = {
   pdfAll: async () => [dwgBase() + ".pdf", await pdfFor(S.sheets), "application/pdf"],
   pdf: async i => [fileBase(i) + ".pdf", await pdfFor([S.sheets[i]]), "application/pdf"],
   dxf: async i => [fileBase(i) + ".dxf", S.tpl ? dxfFromTemplate(S.sheets[i]) : dxfBuiltin(S.sheets[i]), "application/dxf"],
-  mto: async () => [dwgBase() + "_MTO.xlsx", await makeXlsx([mtoSheet()]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  mto: async (inZip) => { if (!inZip) await fixGuard(); return [dwgBase() + "_MTO.xlsx", await makeXlsx([mtoSheet()]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]; },
   index: async () => ["Grating Drawing Index.xlsx", await makeXlsx(indexSheet()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   report: async () => ["Grating Check Report.xlsx", await makeXlsx(reportSheets()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
 };
-async function buildZip() { const Z = await loadScript(JSZIP, "JSZip"), z = new Z(), base = dwgBase();
-  const parts = [await outFiles.pdfAll(), await outFiles.mto()];
+async function fixGuard() {
+  if (await ensureFix()) { await ask("Bolt / nut / clip", `Đã đọc thêm ${S.fix.length} dòng bolt / nut / washer / clip từ MTO AFC. Bản vẽ hiện tại tạo trước đó nên chưa có bảng này: bấm <b>Tạo bản vẽ</b> lại rồi xuất file.`); throw new Error("cần Tạo bản vẽ lại để có bolt / nut / clip"); }
+  if (!S.fix?.length && !(num(S.spec.clips) > 0) && !await ask("Chưa có bolt / nut / clip", "Không đọc được dòng bolt / nut / washer / clip trong MTO AFC và chưa nhập <b>Số bộ clip / 1 tấm</b> (bước D).<br>Thêm lại file AFC ở bước A (Kiểm tra tất cả) hoặc nhập số bộ clip / tấm, rồi Tạo bản vẽ lại.", "Vẫn xuất không có bolt / nut")) throw new Error("đã dừng: chưa có bolt / nut / clip"); }
+async function buildZip() { await fixGuard(); const Z = await loadScript(JSZIP, "JSZip"), z = new Z(), base = dwgBase();
+  const parts = [await outFiles.pdfAll(), await outFiles.mto(true)];
   for (let i = 0; i < S.sheets.length; i++) { parts.push(await outFiles.pdf(i)); parts.push(await outFiles.dxf(i)); prog((i + 1) / S.sheets.length, "Đang tạo file…"); await tick(); }
   for (const [n, d] of parts) z.file(n.endsWith(".pdf") && /_SH\d+\.pdf$/.test(n) ? "PDF/" + n : n.endsWith(".dxf") ? "DXF/" + n : n, d);
   let nAfc = 0; for (const f of S.files) { if (!f.file) continue; z.file("AFC/" + String(f.rel || f.name).replace(/^[\\/]+/, ""), f.file); nAfc++; }
