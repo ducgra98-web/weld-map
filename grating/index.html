@@ -185,7 +185,7 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
         <div class="scroll">
           <div class="card"><h4>Chọn option grating</h4><div id="optList"></div></div>
           <div class="card"><h4>Thông số grating (ghi vào MTO và chi tiết typical, có thể sửa)</h4><div class="fgrid" id="specF"></div>
-            <p class="small muted">Nhập <b>Số bộ clip / 1 tấm</b> thì bảng <b>GRATING FIXING MTO</b> trên bản vẽ và file MTO Excel tự thêm bu lông, đai ốc, long đen và clip (= số bộ x số tấm x số unit). Để trống thì không tính.</p></div>
+            <p class="small muted">Bu lông, đai ốc, long đen, clip <b>tự lấy số lượng từ MTO của AFC</b> (x số unit) khi bấm Đọc dữ liệu. Nếu AFC không có, nhập <b>Số bộ clip / 1 tấm</b> thì bảng <b>GRATING FIXING MTO</b> trên bản vẽ và file MTO Excel tự thêm bu lông, đai ốc, long đen và clip (= số bộ x số tấm x số unit). Để trống thì không tính.</p></div>
         </div>
         <aside class="det"><div class="prev" style="border:0"><div class="pb"><b>Chi tiết typical sẽ chèn vào khung</b></div><canvas id="optCv" height="60"></canvas></div></aside>
       </div>
@@ -917,6 +917,24 @@ function parseGratingRows(rows, src) {
   }
   return out;
 }
+// bolt / nut / washer / grating clip rows of the AFC MTO (quantities per unit): "GR203 | 1/4" BOLT | 48 | 1- 1/4" | NO'S | SS304"
+const FIX_DESC = /(\d\/\d\s*["”“'’]*\s*(?:HEX\s*)?(?:BOLTS?|NUTS?|WASHERS?)|\d+(?:\.\d+)?\s*THK\.?\s*(?:GRATING\s*)?CLIPS?)\s*$/i;
+function parseFixRows(rows, src) { const out = [], all = rows.flatMap(r => r.it), wOf = u => u.w || u.s.length * u.h * 0.55;
+  for (const r of rows) for (let a = 0; a < r.it.length; a++) for (let b = a; b < Math.min(a + 3, r.it.length); b++) {
+    const seg = r.it.slice(a, b + 1), txt = seg.map(u => u.s.trim()).join(" ").replace(/\s+/g, " ").trim(), m = txt.match(FIX_DESC);
+    if (!m || m.index > 0 || /\bLG\b|WITH|\bx\b/i.test(txt) || out.some(o => o._it === seg[0])) continue;
+    const last = seg[seg.length - 1], xe = last.x + wOf(last), h = last.h, y = last.y;
+    const near = all.filter(u => u.x > xe - 0.5 && Math.abs(u.y - y) <= 1.6 * h && Math.abs(u.h - h) <= 0.5 * h && u.s.trim()), qi = near.filter(u => /^\d{1,5}$/.test(u.s.trim())).sort((p, q2) => p.x - q2.x)[0];
+    if (!qi) continue; const q = [, qi.s.trim()], right = near.filter(u => u.x > qi.x && Math.abs(u.y - qi.y) <= 1.0 * h).sort((p, q2) => p.x - q2.x).map(u => u.s.trim());
+    const rest = right.slice(0, 7).join(" ") + " ", mm = rest.match(/^(.*?)\s*(NO'?S|NOS|PCS|EA|SETS?)\s+(.*)$/i) || rest.match(/^(.*?)\s*(-)\s+(.*)$/);
+    const mat = ((mm ? mm[3] : rest).split(" ").find(t => MAT_LIKE.test(t)) || "");
+    const desc = txt.replace(/\s*["”“'’]+\s*/g, '" ').replace(/\s+/g, " ").trim().toUpperCase();
+    out.push({_it: seg[0], y, h, x: seg[0].x, desc, q: +q[1], len: mm ? (mm[1].replace(/[”“]/g, '"').trim() || "-") : "-", unit: mm ? mm[2].toUpperCase().replace("NOS", "NO'S") : "", mat, src: `${src.file} p.${src.page}`}); break; }
+  // item code (GR203...) sits in a merged cell left of the descriptions: bolt + nut + washer share one code (nearest to the set's centre), a clip has its own
+  const codes = all.filter(u => /^GR\d{2,4}$/i.test(u.s.trim())), pick = (y, x, h) => codes.filter(u => u.x < x && Math.abs(u.y - y) < 6 * h).sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0];
+  const set = out.filter(o => !/CLIP/i.test(o.desc)); if (set.length) { const c = pick(set.reduce((a, o) => a + o.y, 0) / set.length, Math.min(...set.map(o => o.x)), set[0].h); set.forEach(o => o.code = c ? c.s.trim().toUpperCase() : ""); }
+  out.filter(o => /CLIP/i.test(o.desc)).forEach(o => { const c = pick(o.y, o.x, o.h); o.code = c ? c.s.trim().toUpperCase() : ""; });
+  return out.map(({_it, y, h, x, ...o}) => o); }
 function projectFromRows(rows) {
   const res = {}, txt = rows.map(r => r.it.map(t => t.s).join(" ")).join("\n");
   // title-block cell: text under a label, limited to the label's column (up to the next label on the same line), up to 3 lines
@@ -932,7 +950,7 @@ function projectFromRows(rows) {
   return res;
 }
 async function extractFromPdf(f, sub) {
-  const lib = await loadPdfjs(), task = lib.getDocument({data: new Uint8Array(await f.file.arrayBuffer()), isEvalSupported: false, disableFontFace: true}), doc = await task.promise, found = [], proj = {}, dwgCnt = {}, spec = {};
+  const lib = await loadPdfjs(), task = lib.getDocument({data: new Uint8Array(await f.file.arrayBuffer()), isEvalSupported: false, disableFontFace: true}), doc = await task.promise, found = [], fix = [], proj = {}, dwgCnt = {}, spec = {};
   for (let p = 1; p <= doc.numPages; p++) {
     const pg = await doc.getPage(p), tc = await pg.getTextContent();
     // read in the orientation the sheet is viewed in (page /Rotate applied), y up
@@ -941,7 +959,7 @@ async function extractFromPdf(f, sub) {
       const ra = V[0]*a + V[2]*b, rb = -(V[1]*a + V[3]*b); return {s: t.str, x, y, w: t.width || 0, h: Math.hypot(c, d) || 6, rot: Math.round(Math.atan2(rb, ra) * 180 / Math.PI)}; })
       .filter(t => Math.abs(t.rot % 180) < 5);
     const rows = rowsFromItems(items);
-    found.push(...parseGratingRows(rows, {file: f.name, page: p}));
+    found.push(...parseGratingRows(rows, {file: f.name, page: p})); fix.push(...parseFixRows(rows, {file: f.name, page: p}));
     specFromText(tc.items.map(t => t.str).join(" "), `${f.name} p.${p}`, spec);
     const pj = projectFromRows(rows); delete pj.afc_dwg; for (const k in pj) if (pj[k] && !proj[k]) proj[k] = {v: pj[k], src: `${f.name} p.${p}`};
     // AFC drawing number = the number repeated on the most sheets (title blocks), not a reference in a note
@@ -950,7 +968,7 @@ async function extractFromPdf(f, sub) {
   }
   const dw = Object.entries(dwgCnt).sort((a, b) => b[1] - a[1])[0]; if (dw) proj.afc_dwg = {v: dw[0], src: `${f.name} (title block, ${dw[1]} of ${doc.numPages} sheet(s))`};
   const fn = (f.name.toUpperCase().replace(/[_.]/g, " ").match(DWG_NO_RE) || [])[0]; if (dw && fn && !dw[0].includes(fn) && !fn.includes(dw[0])) { const m = `${f.name}: drawing number in the title block (${dw[0]}) differs from the file name (${fn}) - AFC REF uses the title block; check with the AFC issuer`; log("WARN", m); (S.extractWarn ||= []).push(m); }
-  await task.destroy(); return {found, proj, spec};
+  await task.destroy(); return {found, fix, proj, spec};
 }
 // grating specification written as TEXT on the AFC (typical grating detail / notes). Only explicit wording is taken.
 const SPEC_RX = {bb_size: [/BEARING\s*BARS?[\s\S]{0,20}?(\d{2,3})\s*[xX×]\s*(\d{1,2}(?:\.\d)?)/i, m => m[1] + "x" + m[2]],
@@ -964,19 +982,19 @@ async function extractFromDxf(f) {
   const d = parseDxf(f.dxfText ?? await f.file.text()), items = [];
   for (const i of d.dl.it) if (i.k === "T" && (((i.rot % 180) + 180) % 180 < 1 || ((i.rot % 180) + 180) % 180 > 179)) items.push({s: i.s, x: i.x, y: i.y, h: i.h});
   const rows = rowsFromItems(items);
-  return {found: parseGratingRows(rows, {file: f.name, page: "model"}), proj: Object.fromEntries(Object.entries(projectFromRows(rows)).filter(([, v]) => v).map(([k, v]) => [k, {v, src: f.name}]))};
+  return {found: parseGratingRows(rows, {file: f.name, page: "model"}), fix: parseFixRows(rows, {file: f.name, page: "model"}), proj: Object.fromEntries(Object.entries(projectFromRows(rows)).filter(([, v]) => v).map(([k, v]) => [k, {v, src: f.name}]))};
 }
 $("#bExtract").onclick = async () => {
   if (S.busy) return;
   const src = S.files.filter(f => (f.kind === "PDF" || f.kind === "DXF" || (f.kind === "DWG" && f.dxfText)) && (f.status === "PASS" || f.status === "WARNING"));
   if (!src.length) { await ask("Đọc dữ liệu", "Chưa có file PDF / DXF / DWG đã kiểm tra (PASS hoặc WARNING). Nhập bản vẽ AFC ở <b>bước A</b> và bấm <b>Kiểm tra tất cả</b> trước."); return; }
   if (S.grat.length && !await ask("Đọc dữ liệu", `Thay bảng hiện tại (${S.grat.length} dòng) bằng dữ liệu đọc từ ${src.length} file?<br><span class="muted">Các dòng nhập tay và mọi chỉnh sửa sẽ mất. Bấm Lưu dự án trước nếu cần.</span>`, "Thay")) return;
-  S.busy = true; S.extractWarn = []; const all = [], proj = {}, spec = {};
+  S.busy = true; S.extractWarn = []; const all = [], proj = {}, spec = {}, fixAll = [];
   try {
     for (let k = 0; k < src.length; k++) { const f = src[k]; log("INFO", `Extracting ${f.rel}`);
       const r = f.kind === "PDF" ? await extractFromPdf(f, (fr, m) => prog((k + fr) / src.length, m)) : await extractFromDxf(f);
       for (const kk in r.spec || {}) if (!spec[kk]) spec[kk] = r.spec[kk];
-      all.push(...r.found); if (r.found.length) { for (const kk in r.proj) if (!proj[kk] || !proj[kk].rows) proj[kk] = {...r.proj[kk], rows: r.found.length}; } else for (const kk in r.proj) if (!proj[kk]) proj[kk] = r.proj[kk];
+      fixAll.push(...(r.fix || [])); all.push(...r.found); if (r.found.length) { for (const kk in r.proj) if (!proj[kk] || !proj[kk].rows) proj[kk] = {...r.proj[kk], rows: r.found.length}; } else for (const kk in r.proj) if (!proj[kk]) proj[kk] = r.proj[kk];
       log(r.found.length ? "INFO" : "WARN", `${f.rel}: tìm thấy ${r.found.length} dòng grating`); }
   } catch (e) { log("ERROR", "Đọc dữ liệu lỗi: " + e.message); }
   S.busy = false; prog(0, "Đã đọc xong");
@@ -988,6 +1006,9 @@ $("#bExtract").onclick = async () => {
       src: g.src, srcs: [`${g.src.file} p.${g.src.page}`], orig: {tag: g.tag, type: g.type, thk: g.thk, W: g.a, L: g.b, qty: g.qty, mat: g.mat}};
     seen.set(key, rec); S.grat.push(rec); }
   S.grat.sort((a, b) => natural(a.tag, b.tag));
+  // bolt / nut / washer / clip from the AFC MTO (same description on several files / sheets = one item); code of the merged cell carried down
+  { const fm = new Map(); for (const x of fixAll) if (!fm.has(x.desc)) fm.set(x.desc, x);
+    S.fix = [...fm.values()]; if (S.fix.length) log("INFO", `Bolt / nut / washer / clip từ MTO AFC (SL / unit): ${S.fix.map(x => `${x.code ? x.code + " " : ""}${x.desc} = ${x.q}`).join("; ")}`); }
   // AFC project info as suggestions (only fill empty fields)
   projDefaults(); if (proj.project && !S.proj.project) S.proj.project = proj.project.v;
   if (proj.afc_dwg) S.proj.afc_ref = proj.afc_dwg.v + (proj.afc_rev ? " REV " + proj.afc_rev.v : "");
@@ -1385,11 +1406,11 @@ function composeSheets(L) {
     const t = table(dl, schX, ytop - 0.5, schCols(), scheduleRows(list), rowH, 1.6, hh);
     const tq = list.reduce((a, g) => a + num(g.qty), 0), ta = list.reduce((a, g) => a + num(g.W) * num(g.L) * num(g.qty), 0) / 1e6, nu = units();
     dl.text(schX, t.bottom - 3, nu > 1 ? `SHEET TOTAL: ${tq} NOS/UNIT x ${nu} UNITS = ${tq * nu} NOS, ${(ta * nu).toFixed(3)} m² (GROSS W x L)` : `SHEET TOTAL: ${tq} NOS, ${ta.toFixed(3)} m² (GROSS W x L)`, 1.6, "TEXT", "l", "m");
-    let yb = t.bottom - 8; const fx = fixRows(tq * nu);
+    let yb = t.bottom - 8; const fx = S.fix?.length ? (si === 0 ? fixRows(0) : []) : fixRows(tq * nu);
     if (fx.length) { const fy = t.bottom - 9, sw = t.w, fc = [["ITEM\nNO.", 14, "c"], ["DESCRIPTION", 30, "l"], ["QTY", 11, "c"], ["LENGTH", 15, "c"], ["UNIT", 12, "c"], ["MATERIAL", 18, "c"]].map(([a, w, al]) => [a, w * sw / 100, al]);
       dl.text(schX, fy + 1.2, "GRATING FIXING MTO", 2.4, "LABEL", "l", "b", 0, true);
-      const ft = table(dl, schX, fy - 0.5, fc, fx.map(x => [x.code, x.desc, String(x.q), x.len, x.unit, x.mat]), rowH, 1.6, hh);
-      dl.text(schX, ft.bottom - 3, `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS`, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; }
+      const ft = table(dl, schX, fy - 0.5, fc, fx.map((x, i) => [i && x.code === fx[i - 1].code ? "" : x.code, x.desc, String(x.q), x.len, x.unit, x.mat]), rowH, 1.6, hh);
+      dl.text(schX, ft.bottom - 3, fx[0].afc ? (nu > 1 ? `QTY AS AFC MTO x ${nu} UNITS (ALL SHEETS)` : "QTY AS AFC MTO (ALL SHEETS)") : `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS`, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; }
     if (det && (pos === "all" || (pos === "first" && si === 0))) placeDetail(dl, det, {x0: schX, x1: fr.area.x1, y0: fr.area.y0 + 1, y1: yb}, L.issues, `Tờ ${si + 1}`, 1.3);
     out.push({dl, vals, panels, list, k, idx: si});
   });
@@ -1408,7 +1429,7 @@ function runQC(L, sheets) {
   (S.extractWarn || []).forEach(m => add("WARNING", "AFC", m));
   S.grat.forEach(g => recIssues(g).forEach(x => add(x.s, g.tag || "(no tag)", x.m)));
   if (!getOpt(S.opt)) add(allOpts().length ? "NEED CONFIRMATION" : "WARNING", "Option grating", allOpts().length ? "Chưa chọn option grating (bước D)" : "Chưa có option grating - bản vẽ không có chi tiết typical (thêm ở bước D)");
-  if (!(num(S.spec.clips) > 0)) add("NEED CONFIRMATION", "Bolt / nut / washer", "Chưa nhập Số bộ clip / 1 tấm (bước D) - MTO chưa có bu lông, đai ốc, long đen, clip");
+  if (!S.fix?.length && !(num(S.spec.clips) > 0)) add("NEED CONFIRMATION", "Bolt / nut / washer", "MTO AFC không có dòng bolt / nut / washer / clip và chưa nhập Số bộ clip / 1 tấm (bước D) - MTO chưa có phụ kiện kẹp");
   [["gtype", "Loại grating"], ["bb_size", "Bearing bar"], ["bb_pitch", "Bước bearing bar"]].forEach(([k, l]) => { if (!S.spec[k]) add("NEED CONFIRMATION", "Thông số grating", `${l} chưa có (bước D)`); });
   [["project", "Tên dự án"], ["title", "Tên bản vẽ"], ["dwg_no", "Số bản vẽ"], ["rev", "Rev"]].forEach(([k, l]) => { if (!S.proj[k]) add("WARNING", "Khung tên", `${l} đang trống (bước B)`); });
   if (S.tpl) { const need = ["{{PROJECT}}","{{DWG_NO}}","{{TITLE}}","{{REV}}","{{DATE}}","{{SHEET}}"]; const miss = need.filter(p => !S.tpl.placeholders.includes(p));
@@ -1578,8 +1599,8 @@ function mtoSheet() { // same structure, headers and formulas as the AL5740 MTO 
   // grating clips / bolts from the option (only when the number of clip sets per panel is given)
   const cpp = num(S.spec.clips), pcs = list.reduce((a, g) => a + (num(g.qty) || 0), 0) * nu, merges = [`A${sr}:G${sr}`];
   const fr = fixRows(pcs); if (fr.length) { rows.push([]); rows.push([{v: "PHỤ KIỆN KẸP GRATING (BOLT / NUT / WASHER / CLIP)", s: 9}]); const f0 = rows.length + 1;
-    fr.forEach(x => rows.push([{v: x.code, s: 2}, {v: x.desc, s: 3}, {v: x.q, s: 2}, {v: x.len, s: 2}, {v: x.unit, s: 2}, {v: x.mat, s: 2}]));
-    merges.push(`A${f0}:A${f0 + 2}`); rows.push([{v: `= ${cpp} bộ / tấm x ${pcs} tấm (${nu} unit). Kiểm tra vật liệu với AFC.`, s: 7}]); }
+    fr.forEach((x, i) => rows.push([{v: i && x.code === fr[i - 1].code ? "" : x.code, s: 2}, {v: x.desc, s: 3}, {v: x.q, s: 2}, {v: x.len, s: 2}, {v: x.unit, s: 2}, {v: x.mat, s: 2}]));
+    if (!fr[0].afc) merges.push(`A${f0}:A${f0 + 2}`); rows.push([{v: fr[0].afc ? `= SL theo MTO AFC x ${nu} unit (${[...new Set(S.fix.map(x => x.src))].join(", ")})` : `= ${cpp} bộ / tấm x ${pcs} tấm (${nu} unit). Kiểm tra vật liệu với AFC.`, s: 7}]); }
   return {name: "Grating Summary", cols: [12, 30, 18, 16, 12, 24, 22, 20, 12, 10], rows, merges, freeze: 1, heights: {0: 30}};
 }
 function indexSheet() { const rows = [["SHEET NO.","DRAWING NO.","DRAWING TITLE","REV","DATE","SCALE","GRATING TAGS ON SHEET","NO. OF TAGS","QTY (NOS)","PDF FILE","DXF FILE"].map(v => ({v, s: 1}))];
@@ -1642,9 +1663,9 @@ function renderDownloads() {
 $("#bZip").onclick = async () => { $("#bZip").disabled = true; try { await save(...await buildZip()); } catch (e) { log("ERROR", "Tạo ZIP lỗi: " + e.message); } $("#bZip").disabled = false; };
 
 // ======================================================================= persistence
-function snapshot() { return {tool: "GRATING TOOL", version: VERSION, mode: "COMBINED", proj: S.proj, spec: S.spec, grat: S.grat, set: S.set, tset: S.tset, opt: S.opt, optCustom: S.optCustom, cad: cadSnap()}; }
-function saveLocal() { store.set("gt2_data", {proj: S.proj, spec: S.spec, grat: S.grat}); store.set("gt3_opt", S.opt); }
-function restore(d) { if (!d) return; S.proj = d.proj || {}; S.spec = d.spec || {}; S.grat = (d.grat || []).map(g => ({cuts: [], srcs: [], ...g})); if (d.set) { S.set = {...S.set, ...d.set}; store.set("gt2_set", S.set); } if (d.tset) { S.tset = {...S.tset, ...d.tset}; store.set("gt2_tset", S.tset); }
+function snapshot() { return {tool: "GRATING TOOL", version: VERSION, mode: "COMBINED", proj: S.proj, spec: S.spec, grat: S.grat, fix: S.fix || [], set: S.set, tset: S.tset, opt: S.opt, optCustom: S.optCustom, cad: cadSnap()}; }
+function saveLocal() { store.set("gt2_data", {proj: S.proj, spec: S.spec, grat: S.grat, fix: S.fix || []}); store.set("gt3_opt", S.opt); }
+function restore(d) { if (!d) return; S.fix = d.fix || []; S.proj = d.proj || {}; S.spec = d.spec || {}; S.grat = (d.grat || []).map(g => ({cuts: [], srcs: [], ...g})); if (d.set) { S.set = {...S.set, ...d.set}; store.set("gt2_set", S.set); } if (d.tset) { S.tset = {...S.tset, ...d.tset}; store.set("gt2_tset", S.tset); }
   if (Array.isArray(d.optCustom)) { for (const o of d.optCustom) if (!S.optCustom.some(x => x.id === o.id)) S.optCustom.push(o); saveOpts(); } if (d.opt && getOpt(d.opt)) S.opt = d.opt;
   if (!S.spec || !Object.keys(S.spec).length) S.spec = {...(getOpt(S.opt)?.spec || {})};
   S.sheets = []; S.out = null; if (d.cad) cadRestore(d.cad); }
@@ -1713,7 +1734,8 @@ function leader(dl, lines, tx, ty, px, py, h, align = "l") { // label (lines top
 function titleBlk(dl, x, y, t, sub, h = 2.6) { dl.text(x, y, t, h, "LABEL", "c", "b"); const w = tw(t, h); dl.line(x - w / 2, y - 0.9, x + w / 2, y - 0.9, "LABEL"); if (sub) dl.text(x, y - 0.9 - h * 1.1, sub, h * 0.6, "TEXT", "c", "t"); }
 function bubble(dl, x, y, s, h) { const w = Math.max(tw(s, h) + 2.4, h * 2.6); dl.poly([[x - w / 2 + 1.2, y - h * 0.95], [x + w / 2 - 1.2, y - h * 0.95], [x + w / 2, y], [x + w / 2 - 1.2, y + h * 0.95], [x - w / 2 + 1.2, y + h * 0.95], [x - w / 2, y]], "DIM", true); dl.text(x, y, s, h, "TEXT", "c", "m"); return w; }
 // grating fixing set (bolt / nut / washer + clip): qty = sets per panel x panels x units; used by the drawing MTO table and the Excel MTO
-function fixRows(pcs) { const cpp = num(S.spec.clips); if (!(cpp > 0) || !(pcs > 0)) return [];
+function fixRows(pcs) { if (S.fix?.length) { const nu = units(); return S.fix.map(x => ({...x, q: x.q * nu, mat: S.spec.fix_mat || x.mat || "SS304", afc: true})); }
+  const cpp = num(S.spec.clips); if (!(cpp > 0) || !(pcs > 0)) return [];
   const q = cpp * pcs, mat = S.spec.fix_mat || "SS304", bolt = String(S.spec.bolt || ""), sz = (bolt.match(/\d\/\d"?/) || ['1/4"'])[0].replace(/"?$/, '"');
   let lg = (bolt.match(/x\s*([\d\-\/" ]+?)\s*(?:MM\s*)?LG/i) || [, "-"])[1].trim(); if (/^\d+$/.test(lg)) lg += "mm";
   const out = [{code: grCode(bolt) || "GR203", desc: `${sz} BOLT`, q, len: lg, unit: "NO'S", mat}, {code: "", desc: `${sz} NUT`, q, len: "-", unit: "-", mat}, {code: "", desc: `${sz} WASHER`, q, len: "-", unit: "-", mat}];
