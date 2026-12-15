@@ -1008,7 +1008,7 @@ $("#bExtract").onclick = async () => {
   S.grat.sort((a, b) => natural(a.tag, b.tag));
   // bolt / nut / washer / clip from the AFC MTO (same description on several files / sheets = one item); code of the merged cell carried down
   { const fm = new Map(); for (const x of fixAll) if (!fm.has(x.desc)) fm.set(x.desc, x);
-    S.fix = [...fm.values()]; if (S.fix.length) log("INFO", `Bolt / nut / washer / clip từ MTO AFC (SL / unit): ${S.fix.map(x => `${x.code ? x.code + " " : ""}${x.desc} = ${x.q}`).join("; ")}`); }
+    S.fix = [...fm.values()]; if (!S.fix.length) log("WARN", "Không thấy dòng bolt / nut / washer / clip trong MTO AFC (có thể chữ AFC là nét SHX) - nhập Số bộ clip / 1 tấm ở bước D"); else log("INFO", `Bolt / nut / washer / clip từ MTO AFC (SL / unit): ${S.fix.map(x => `${x.code ? x.code + " " : ""}${x.desc} = ${x.q}`).join("; ")}`); }
   // AFC project info as suggestions (only fill empty fields)
   projDefaults(); if (proj.project && !S.proj.project) S.proj.project = proj.project.v;
   if (proj.afc_dwg) S.proj.afc_ref = proj.afc_dwg.v + (proj.afc_rev ? " REV " + proj.afc_rev.v : "");
@@ -1406,11 +1406,11 @@ function composeSheets(L) {
     const t = table(dl, schX, ytop - 0.5, schCols(), scheduleRows(list), rowH, 1.6, hh);
     const tq = list.reduce((a, g) => a + num(g.qty), 0), ta = list.reduce((a, g) => a + num(g.W) * num(g.L) * num(g.qty), 0) / 1e6, nu = units();
     dl.text(schX, t.bottom - 3, nu > 1 ? `SHEET TOTAL: ${tq} NOS/UNIT x ${nu} UNITS = ${tq * nu} NOS, ${(ta * nu).toFixed(3)} m² (GROSS W x L)` : `SHEET TOTAL: ${tq} NOS, ${ta.toFixed(3)} m² (GROSS W x L)`, 1.6, "TEXT", "l", "m");
-    let yb = t.bottom - 8; const fx = S.fix?.length ? (si === 0 ? fixRows(0) : []) : fixRows(tq * nu);
+    let yb = t.bottom - 8; let fx = fixRows(tq * nu); if (fx === null) fx = si === 0 ? fixRows(0, true) : [];
     if (fx.length) { const fy = t.bottom - 9, sw = t.w, fc = [["ITEM\nNO.", 14, "c"], ["DESCRIPTION", 30, "l"], ["QTY", 11, "c"], ["LENGTH", 15, "c"], ["UNIT", 12, "c"], ["MATERIAL", 18, "c"]].map(([a, w, al]) => [a, w * sw / 100, al]);
       dl.text(schX, fy + 1.2, "GRATING FIXING MTO", 2.4, "LABEL", "l", "b", 0, true);
       const ft = table(dl, schX, fy - 0.5, fc, fx.map((x, i) => [i && x.code === fx[i - 1].code ? "" : x.code, x.desc, String(x.q), x.len, x.unit, x.mat]), rowH, 1.6, hh);
-      dl.text(schX, ft.bottom - 3, fx[0].afc ? (nu > 1 ? `QTY AS AFC MTO x ${nu} UNITS (ALL SHEETS)` : "QTY AS AFC MTO (ALL SHEETS)") : `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS`, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; }
+      dl.text(schX, ft.bottom - 3, fx[0].afc ? (fx[0].per ? `AFC MTO: ${fx[0].per} SETS/PANEL x ${tq * nu} PANELS (THIS SHEET${nu > 1 ? `, ${nu} UNITS` : ""})` : nu > 1 ? `QTY AS AFC MTO x ${nu} UNITS (ALL SHEETS)` : "QTY AS AFC MTO (ALL SHEETS)") : `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS`, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; }
     if (det && (pos === "all" || (pos === "first" && si === 0))) placeDetail(dl, det, {x0: schX, x1: fr.area.x1, y0: fr.area.y0 + 1, y1: yb}, L.issues, `Tờ ${si + 1}`, 1.3);
     out.push({dl, vals, panels, list, k, idx: si});
   });
@@ -1598,7 +1598,7 @@ function mtoSheet() { // same structure, headers and formulas as the AL5740 MTO 
   const sr = list.length + 2; rows.push([{v: "SUM AREA", s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {f: `SUM(H2:H${sr - 1})`, s: 6}, {s: 5}, {s: 5}]);
   // grating clips / bolts from the option (only when the number of clip sets per panel is given)
   const cpp = num(S.spec.clips), pcs = list.reduce((a, g) => a + (num(g.qty) || 0), 0) * nu, merges = [`A${sr}:G${sr}`];
-  const fr = fixRows(pcs); if (fr.length) { rows.push([]); rows.push([{v: "PHỤ KIỆN KẸP GRATING (BOLT / NUT / WASHER / CLIP)", s: 9}]); const f0 = rows.length + 1;
+  const fr = fixRows(pcs, true); if (fr.length) { rows.push([]); rows.push([{v: "PHỤ KIỆN KẸP GRATING (BOLT / NUT / WASHER / CLIP)", s: 9}]); const f0 = rows.length + 1;
     fr.forEach((x, i) => rows.push([{v: i && x.code === fr[i - 1].code ? "" : x.code, s: 2}, {v: x.desc, s: 3}, {v: x.q, s: 2}, {v: x.len, s: 2}, {v: x.unit, s: 2}, {v: x.mat, s: 2}]));
     if (!fr[0].afc) merges.push(`A${f0}:A${f0 + 2}`); rows.push([{v: fr[0].afc ? `= SL theo MTO AFC x ${nu} unit (${[...new Set(S.fix.map(x => x.src))].join(", ")})` : `= ${cpp} bộ / tấm x ${pcs} tấm (${nu} unit). Kiểm tra vật liệu với AFC.`, s: 7}]); }
   return {name: "Grating Summary", cols: [12, 30, 18, 16, 12, 24, 22, 20, 12, 10], rows, merges, freeze: 1, heights: {0: 30}};
@@ -1734,7 +1734,9 @@ function leader(dl, lines, tx, ty, px, py, h, align = "l") { // label (lines top
 function titleBlk(dl, x, y, t, sub, h = 2.6) { dl.text(x, y, t, h, "LABEL", "c", "b"); const w = tw(t, h); dl.line(x - w / 2, y - 0.9, x + w / 2, y - 0.9, "LABEL"); if (sub) dl.text(x, y - 0.9 - h * 1.1, sub, h * 0.6, "TEXT", "c", "t"); }
 function bubble(dl, x, y, s, h) { const w = Math.max(tw(s, h) + 2.4, h * 2.6); dl.poly([[x - w / 2 + 1.2, y - h * 0.95], [x + w / 2 - 1.2, y - h * 0.95], [x + w / 2, y], [x + w / 2 - 1.2, y + h * 0.95], [x - w / 2 + 1.2, y + h * 0.95], [x - w / 2, y]], "DIM", true); dl.text(x, y, s, h, "TEXT", "c", "m"); return w; }
 // grating fixing set (bolt / nut / washer + clip): qty = sets per panel x panels x units; used by the drawing MTO table and the Excel MTO
-function fixRows(pcs) { if (S.fix?.length) { const nu = units(); return S.fix.map(x => ({...x, q: x.q * nu, mat: S.spec.fix_mat || x.mat || "SS304", afc: true})); }
+function fixRows(pcs, all) { if (S.fix?.length) { const nu = units(), P = S.grat.reduce((a, g) => a + (num(g.qty) || 0), 0), even = P > 0 && S.fix.every(x => x.q % P === 0);
+    // AFC quantity per unit: split per sheet by panel count when it divides evenly (x sets / panel), otherwise the whole total (first sheet)
+    if (!all && !even) return null; return S.fix.map(x => ({...x, q: all ? x.q * nu : x.q / P * pcs, per: even ? x.q / P : 0, mat: S.spec.fix_mat || x.mat || "SS304", afc: true})); }
   const cpp = num(S.spec.clips); if (!(cpp > 0) || !(pcs > 0)) return [];
   const q = cpp * pcs, mat = S.spec.fix_mat || "SS304", bolt = String(S.spec.bolt || ""), sz = (bolt.match(/\d\/\d"?/) || ['1/4"'])[0].replace(/"?$/, '"');
   let lg = (bolt.match(/x\s*([\d\-\/" ]+?)\s*(?:MM\s*)?LG/i) || [, "-"])[1].trim(); if (/^\d+$/.test(lg)) lg += "mm";
