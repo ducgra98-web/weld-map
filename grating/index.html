@@ -559,7 +559,7 @@ const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs
 const PDFJS_W = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs";
 const PDFLIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const VERSION = "2.1.1";
+const VERSION = "2.1.2";
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? (n/1024).toFixed(0)+" KB" : n+" B";
@@ -1420,11 +1420,16 @@ function composeSheets(L) {
     const t = table(dl, schX, ytop - 0.5, schCols(), scheduleRows(list), rowH, 1.6, hh);
     const tq = list.reduce((a, g) => a + num(g.qty), 0), ta = list.reduce((a, g) => a + num(g.W) * num(g.L) * num(g.qty), 0) / 1e6, nu = units();
     dl.text(schX, t.bottom - 3, nu > 1 ? `SHEET TOTAL: ${tq} NOS/UNIT x ${nu} UNITS = ${tq * nu} NOS, ${(ta * nu).toFixed(3)} m² (GROSS W x L)` : `SHEET TOTAL: ${tq} NOS, ${ta.toFixed(3)} m² (GROSS W x L)`, 1.6, "TEXT", "l", "m");
-    let yb = t.bottom - 8; let fx = fixRows(tq * nu); if (fx === null) fx = si === 0 ? fixRows(0, true) : [];
-    if (fx.length) { const fy = t.bottom - 9, sw = t.w, fc = [["ITEM\nNO.", 14, "c"], ["DESCRIPTION", 30, "l"], ["QTY", 11, "c"], ["LENGTH", 15, "c"], ["UNIT", 12, "c"], ["MATERIAL", 18, "c"]].map(([a, w, al]) => [a, w * sw / 100, al]);
-      dl.text(schX, fy + 1.2, "GRATING FIXING MTO", 2.4, "LABEL", "l", "b", 0, true);
-      const ft = table(dl, schX, fy - 0.5, fc, fx.map((x, i) => [i && x.code === fx[i - 1].code ? "" : x.code, x.desc, String(x.q), x.len, x.unit, x.mat]), rowH, 1.6, hh);
-      dl.text(schX, ft.bottom - 3, fx[0].afc ? (fx[0].per ? `AFC MTO: ${fx[0].per} SETS/PANEL x ${tq * nu} PANELS (THIS SHEET${nu > 1 ? `, ${nu} UNITS` : ""})` : nu > 1 ? `QTY AS AFC MTO x ${nu} UNITS (ALL SHEETS)` : "QTY AS AFC MTO (ALL SHEETS)") : `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS`, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; }
+    // fixing MTO: this sheet's share (AFC qty split by panels when it divides evenly); the LAST sheet also carries the total of all sheets
+    let yb = t.bottom - 8; const fc = [["ITEM\nNO.", 14, "c"], ["DESCRIPTION", 30, "l"], ["QTY", 11, "c"], ["LENGTH", 15, "c"], ["UNIT", 12, "c"], ["MATERIAL", 18, "c"]].map(([a, w, al]) => [a, w * t.w / 100, al]);
+    const fixTable = (rows, title, note) => { const fy = yb - 1; dl.text(schX, fy + 1.2, title, 2.4, "LABEL", "l", "b", 0, true);
+      const ft = table(dl, schX, fy - 0.5, fc, rows.map((x, i) => [i && x.code === rows[i - 1].code ? "" : x.code, x.desc, String(x.q), x.len, x.unit, x.mat]), rowH, 1.6, hh);
+      dl.text(schX, ft.bottom - 3, note, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; };
+    const fx = fixRows(tq * nu) || [], last = si === sheets.length - 1;
+    if (fx.length && !(last && sheets.length === 1)) fixTable(fx, "GRATING FIXING MTO", fx[0].afc ? `AFC MTO: ${fx[0].per} SETS/PANEL x ${tq * nu} PANELS (THIS SHEET${nu > 1 ? `, ${nu} UNITS` : ""})` : `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS (THIS SHEET)`);
+    if (last) { const pAll = S.grat.reduce((a, g) => a + (num(g.qty) || 0), 0) * nu, tot = fixRows(pAll, true) || [];
+      if (tot.length) fixTable(tot, sheets.length > 1 ? "GRATING FIXING MTO - TOTAL (ALL SHEETS)" : "GRATING FIXING MTO",
+        (tot[0].afc ? (tot[0].per ? `AFC MTO: ${tot[0].per} SETS/PANEL x ${pAll} PANELS${nu > 1 ? ` (${nu} UNITS)` : ""}` : `QTY AS AFC MTO${nu > 1 ? ` x ${nu} UNITS` : ""}`) : `${S.spec.clips} SETS/PANEL x ${pAll} PANELS = ${tot[0].q} SETS`) + (sheets.length > 1 ? ` - TOTAL OF ${sheets.length} SHEETS` : "")); }
     if (det && (pos === "all" || (pos === "first" && si === 0))) placeDetail(dl, det, {x0: schX, x1: fr.area.x1, y0: fr.area.y0 + 1, y1: yb}, L.issues, `Tờ ${si + 1}`, 1.3);
     out.push({dl, vals, panels, list, k, idx: si});
   });
