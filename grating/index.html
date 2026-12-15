@@ -246,8 +246,8 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
   <div class="bd" style="flex:1;display:flex;gap:12px;min-height:0">
     <div style="flex:1;display:flex;flex-direction:column;min-height:0">
       <div class="bar"><button class="pri" id="moPick">Chọn file PDF / DXF / DWG</button><input type="file" id="moIn" accept=".pdf,.dxf,.dwg" hidden><span id="moFile" class="small muted">Chưa chọn file (có thể kéo thả vào khung)</span><span class="grow"></span>
-        <label class="chk" title="Tắt nếu chữ bị in đôi (bản vẽ AutoCAD dùng font SHX đã vẽ chữ thành nét)"><input type="checkbox" id="moTxt" checked> lấy chữ của PDF</label><button id="moPP">◀</button><span id="moPg" class="small"></span><button id="moPN">▶</button><button id="moAll">Lấy cả bản vẽ</button></div>
-      <div class="hint" style="margin-bottom:6px">Kéo chuột trái để khoanh vùng chi tiết typical (khung xanh lá). Lăn chuột để phóng to, kéo chuột phải / giữa để di chuyển.</div>
+        <label class="chk" title="Tắt nếu chữ bị in đôi (bản vẽ AutoCAD dùng font SHX đã vẽ chữ thành nét)"><input type="checkbox" id="moTxt" checked> lấy chữ của PDF</label><button id="moPP">◀</button><span id="moPg" class="small"></span><button id="moPN">▶</button><button id="moUndo" title="Bỏ vùng vừa khoanh">↶ Bỏ vùng cuối</button><button id="moClr">Xóa hết vùng</button><button id="moAll">Lấy cả bản vẽ</button></div>
+      <div class="hint" style="margin-bottom:6px">Kéo chuột trái để khoanh vùng chi tiết typical (khung xanh lá) - kéo nhiều lần để chọn nhiều vùng, các vùng được gộp giữ nguyên vị trí. Lăn chuột để phóng to, kéo chuột phải / giữa để di chuyển.</div>
       <div id="moWrap" style="flex:1;min-height:0;position:relative;border:1px solid var(--line);background:#fff"><canvas id="moCv"></canvas></div>
     </div>
     <div style="flex:0 0 340px;overflow:auto;display:flex;flex-direction:column;gap:8px">
@@ -1908,21 +1908,22 @@ function hitItem(i, p, tol) {
   const P = i.closed || i.k === "S" ? [...i.p, i.p[0]] : i.p; for (let j = 1; j < P.length; j++) if (segDist(p, P[j - 1], P[j]) < tol) return true; return false; }
 
 // ---------------------------------------------------------------- import option from PDF / DXF / DWG
-const IMP = {src: null, rect: null, drag: null, pdf: null, page: 1, pages: 0, name: ""};
+const IMP = {src: null, rect: null, rects: [], drag: null, pdf: null, page: 1, pages: 0, name: ""};
 let impView = null;
 function impInit() { if (impView) return; impView = new DLView($("#moCv"), {
   down: (p) => { IMP.drag = p; IMP.rect = null; },
   move: (p) => { if (!IMP.drag) return; IMP.rect = {x0: Math.min(IMP.drag[0], p[0]), y0: Math.min(IMP.drag[1], p[1]), x1: Math.max(IMP.drag[0], p[0]), y1: Math.max(IMP.drag[1], p[1])}; impView.draw(); },
-  up: () => { IMP.drag = null; if (IMP.rect && IMP.rect.x1 - IMP.rect.x0 > 1e-6) impCrop(); }});
-  impView.overlay = (g, V) => { const r = IMP.rect; if (!r) return; const a = V.px(r.x0, r.y1), b = V.px(r.x1, r.y0); g.strokeStyle = "#0a8f3c"; g.lineWidth = 2; g.setLineDash([6, 4]); g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.setLineDash([]); };
+  up: () => { IMP.drag = null; const r = IMP.rect; IMP.rect = null; if (r && r.x1 - r.x0 > 1e-6 && r.y1 - r.y0 > 1e-6) { IMP.rects.push(r); impCrop(); } else impView.draw(); }});
+  impView.overlay = (g, V) => { const L = IMP.rect ? [...IMP.rects, IMP.rect] : IMP.rects; g.lineWidth = 2; g.setLineDash([6, 4]); g.font = "bold 13px sans-serif";
+    L.forEach((r, k) => { const a = V.px(r.x0, r.y1), b = V.px(r.x1, r.y0); g.strokeStyle = g.fillStyle = "#0a8f3c"; g.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); g.fillText(String(k + 1), a[0] + 4, a[1] + 15); }); g.setLineDash([]); };
 }
-function openImport() { impInit(); IMP.rect = null; IMP.crop = null; $("#mOpt").hidden = false; $("#moName").value = ""; impSpecForm({}); $("#moMsg").textContent = ""; drawCropPreview(); if (IMP.src) setTimeout(() => impView.fit(IMP.src.ext), 30); }
+function openImport() { impInit(); IMP.rect = null; IMP.rects = []; IMP.crop = null; $("#mOpt").hidden = false; $("#moName").value = ""; impSpecForm({}); $("#moMsg").textContent = ""; drawCropPreview(); if (IMP.src) setTimeout(() => impView.fit(IMP.src.ext), 30); }
 $("#bOptAdd").onclick = openImport; $("#moX").onclick = $("#moNo").onclick = () => $("#mOpt").hidden = true;
 $("#moPick").onclick = () => $("#moIn").click();
 $("#moIn").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; await impLoad(f); };
 $("#moWrap").ondragover = e => e.preventDefault(); $("#moWrap").ondrop = async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) await impLoad(f); };
 async function impLoad(f) {
-  const ext = (f.name.split(".").pop() || "").toLowerCase(); IMP.name = f.name.replace(/\.[^.]+$/, ""); IMP.pdf = null; IMP.rect = null; IMP.crop = null; $("#moFile").textContent = f.name; $("#moMsg").textContent = "Đang đọc…";
+  const ext = (f.name.split(".").pop() || "").toLowerCase(); IMP.name = f.name.replace(/\.[^.]+$/, ""); IMP.pdf = null; IMP.rect = null; IMP.rects = []; IMP.crop = null; $("#moFile").textContent = f.name; $("#moMsg").textContent = "Đang đọc…";
   try {
     if (ext === "pdf") { const lib = await loadPdfjs(); IMP.pdf = await lib.getDocument({data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false}).promise; IMP.pages = IMP.pdf.numPages; IMP.page = 1; await impPdfPage(); }
     else if (ext === "dxf" || ext === "dwg") { let txt = ext === "dwg" ? await dwgToDxf(await f.arrayBuffer()) : await f.text(); if (txt.startsWith("AutoCAD Binary DXF")) throw new Error("DXF nhị phân - lưu lại dạng ASCII DXF");
@@ -1981,10 +1982,12 @@ async function impPdfPage() {
   $("#moPg").textContent = `trang ${IMP.page}/${IMP.pages}`; $("#moMsg").textContent = `${g.segs.length} nét, ${g.texts.length} chữ. Kéo chuột khoanh vùng chi tiết typical.`;
   impView.dl = dl; impView.fit(IMP.src.ext);
 }
-$("#moPP").onclick = async () => { if (IMP.pdf && IMP.page > 1) { IMP.page--; IMP.rect = null; await impPdfPage(); } };
-$("#moPN").onclick = async () => { if (IMP.pdf && IMP.page < IMP.pages) { IMP.page++; IMP.rect = null; await impPdfPage(); } };
+$("#moPP").onclick = async () => { if (IMP.pdf && IMP.page > 1) { IMP.page--; IMP.rect = null; IMP.rects = []; IMP.crop = null; drawCropPreview(); await impPdfPage(); } };
+$("#moPN").onclick = async () => { if (IMP.pdf && IMP.page < IMP.pages) { IMP.page++; IMP.rect = null; IMP.rects = []; IMP.crop = null; drawCropPreview(); await impPdfPage(); } };
 $("#moTxt").onchange = async () => { if (IMP.pdf) await impPdfPage(); };
-$("#moAll").onclick = () => { if (!IMP.src) return; IMP.rect = {...IMP.src.dl.bbox()}; impView.draw(); impCrop(); };
+$("#moUndo").onclick = () => { if (!IMP.rects.length) return; IMP.rects.pop(); impView.draw(); impCrop(); };
+$("#moClr").onclick = () => { IMP.rects = []; impView.draw(); impCrop(); };
+$("#moAll").onclick = () => { if (!IMP.src) return; IMP.rects = [{...IMP.src.dl.bbox()}]; impView.draw(); impCrop(); };
 function clipSeg(a, b, r) { let t0 = 0, t1 = 1; const dx = b[0] - a[0], dy = b[1] - a[1];
   for (const [p, q] of [[-dx, a[0] - r.x0], [dx, r.x1 - a[0]], [-dy, a[1] - r.y0], [dy, r.y1 - a[1]]]) { if (p === 0) { if (q < 0) return null; } else { const t = q / p; if (p < 0) { if (t > t1) return null; if (t > t0) t0 = t; } else { if (t < t0) return null; if (t < t1) t1 = t; } } }
   return [[a[0] + t0 * dx, a[1] + t0 * dy], [a[0] + t1 * dx, a[1] + t1 * dy]]; }
@@ -1997,12 +2000,16 @@ function cropItems(items, r) { const out = [], inR = ([x, y]) => x >= r.x0 && x 
       let cur = null; for (let j = 1; j < P.length; j++) { const c = clipSeg(P[j - 1], P[j], r); if (!c) { cur = null; continue; }
         if (cur && Math.hypot(cur.p[cur.p.length - 1][0] - c[0][0], cur.p[cur.p.length - 1][1] - c[0][1]) < 1e-9) cur.p.push(c[1]); else { cur = {k: "P", L: i.L, p: [c[0], c[1]], closed: false}; out.push(cur); } } } }
   return out; }
-function impCrop() { const r = IMP.rect; if (!IMP.src || !r) return; const it = cropItems(IMP.src.dl.it, r);
+function cropMulti(items, rs) { if (rs.length === 1) return cropItems(items, rs[0]); const out = [];
+  for (const i of items) { const pts = i.p || [[i.x, i.y]], inside = rs.some(r => pts.every(([x, y]) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1));
+    if (inside) out.push(...cropItems([i], {x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity})); else if (i.p && i.k !== "S") for (const r of rs) out.push(...cropItems([i], r)); }
+  return out; }
+function impCrop() { const rs = IMP.rects; if (!IMP.src) return; if (!rs.length) { IMP.crop = null; drawCropPreview(); $("#moMsg").textContent = "Chưa khoanh vùng nào."; return; } const it = cropMulti(IMP.src.dl.it, rs);
   if (!it.length) { $("#moMsg").textContent = "Vùng chọn không có nét nào."; IMP.crop = null; drawCropPreview(); return; }
   if (it.length > 60000) { $("#moMsg").textContent = `Vùng chọn có ${it.length} đối tượng - quá nhiều, khoanh nhỏ lại.`; IMP.crop = null; drawCropPreview(); return; }
   const tmp = new DL(); tmp.it = it; const b = tmp.bbox(), R = v => Math.round(v * 1000) / 1000, norm = it.map(i => { const o = {...i}; if (o.p) o.p = o.p.map(([x, y]) => [R(x - b.x0), R(y - b.y0)]); if ("x" in o) { o.x = R(o.x - b.x0); o.y = R(o.y - b.y0); } if (o.L !== "DETTXT") o.L = o.k === "T" ? "DETTXT" : "DET"; return o; });
   IMP.crop = {it: norm, w: b.w, h: b.h}; const txt = it.filter(i => i.k === "T").map(i => i.s).join(" "); const sp = specGuess(txt); impSpecForm(sp);
-  $("#moMsg").textContent = `Đã chọn ${it.length} đối tượng (${it.filter(i => i.k === "T").length} chữ). Kiểm tra tên + thông số rồi bấm Lưu option.`; drawCropPreview(); }
+  $("#moMsg").textContent = `Đã chọn ${rs.length} vùng, ${it.length} đối tượng (${it.filter(i => i.k === "T").length} chữ). Kiểm tra tên + thông số rồi bấm Lưu option.`; drawCropPreview(); }
 function specGuess(t) { const out = {}, so = {}; specFromText(t, "", so); for (const k in so) out[k] = so[k].v; const T = t.replace(/\s+/g, " ");
   let m; if ((m = T.match(/(\d{2})\s*(?:MM\s*)?THK/i)) || (m = T.match(/THICKNESS\s*=?\s*(\d{2})/i))) out.thk = m[1];
   if ((m = T.match(/LOADING\s*BARS?\s*(\d{2,3})\s*[xX×]\s*(\d{1,2}(?:\.\d)?)/i))) out.bb_size = m[1] + "x" + m[2];
