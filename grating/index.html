@@ -185,7 +185,7 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
         <div class="scroll">
           <div class="card"><h4>Chọn option grating</h4><div id="optList"></div></div>
           <div class="card"><h4>Thông số grating (ghi vào MTO và chi tiết typical, có thể sửa)</h4><div class="fgrid" id="specF"></div>
-            <p class="small muted">Nhập <b>Số bộ clip / 1 tấm</b> thì MTO tự thêm bu lông, đai ốc, long đen và clip (= số bộ x tổng số tấm x số unit). Để trống thì không tính.</p></div>
+            <p class="small muted">Nhập <b>Số bộ clip / 1 tấm</b> thì bảng <b>GRATING FIXING MTO</b> trên bản vẽ và file MTO Excel tự thêm bu lông, đai ốc, long đen và clip (= số bộ x số tấm x số unit). Để trống thì không tính.</p></div>
         </div>
         <aside class="det"><div class="prev" style="border:0"><div class="pb"><b>Chi tiết typical sẽ chèn vào khung</b></div><canvas id="optCv" height="60"></canvas></div></aside>
       </div>
@@ -1040,7 +1040,7 @@ $("#bAuto").onclick = () => autoDetect(false);
 
 // ======================================================================= C. data table UI
 const PROJ_F = [["project","Project title"],["units","Units (N)"],["client","Client"],["job_no","Job no."],["dwg_no","Drawing no."],["title","Drawing title"],["rev","Revision"],["company","Company"],["afc_ref","AFC reference"]];
-const SPEC_F = [["gtype","Loại grating"],["thk","Chiều dày (mm)"],["bb_size","Bearing bar / loading bar (VD 32x5)"],["bb_pitch","Bước bearing bar / mesh (mm)"],["cb","Cross bar / spacer"],["cb_pitch","Bước cross bar (mm)"],["edge","Thanh viền (edge bar)"],["serr","Răng cưa (serration)"],["finish","Bề mặt / mạ"],["std","Tiêu chuẩn"],["fixing","Clip kẹp (VD GR204 1.6 THK GRATING CLIP)"],["bolt","Bu lông kẹp (VD GR203 1/4\" x 30 LG HEX BOLT...)"],["clips","Số bộ clip / 1 tấm"]];
+const SPEC_F = [["gtype","Loại grating"],["thk","Chiều dày (mm)"],["bb_size","Bearing bar / loading bar (VD 32x5)"],["bb_pitch","Bước bearing bar / mesh (mm)"],["cb","Cross bar / spacer"],["cb_pitch","Bước cross bar (mm)"],["edge","Thanh viền (edge bar)"],["serr","Răng cưa (serration)"],["finish","Bề mặt / mạ"],["std","Tiêu chuẩn"],["fixing","Clip kẹp (VD GR204 1.6 THK GRATING CLIP)"],["bolt","Bu lông kẹp (VD GR203 1/4\" x 30 LG HEX BOLT...)"],["clips","Số bộ clip / 1 tấm"],["fix_mat","Vật liệu bu lông / clip (mặc định SS304)"]];
 function renderProj() { projDefaults(); renderFrameForm(); renderOpts(); }
 function recStatus(g) {
   const iss = recIssues(g); return {s: iss.length ? worst(iss.map(x => x.s)) : "PASS", iss};
@@ -1385,7 +1385,12 @@ function composeSheets(L) {
     const t = table(dl, schX, ytop - 0.5, schCols(), scheduleRows(list), rowH, 1.6, hh);
     const tq = list.reduce((a, g) => a + num(g.qty), 0), ta = list.reduce((a, g) => a + num(g.W) * num(g.L) * num(g.qty), 0) / 1e6, nu = units();
     dl.text(schX, t.bottom - 3, nu > 1 ? `SHEET TOTAL: ${tq} NOS/UNIT x ${nu} UNITS = ${tq * nu} NOS, ${(ta * nu).toFixed(3)} m² (GROSS W x L)` : `SHEET TOTAL: ${tq} NOS, ${ta.toFixed(3)} m² (GROSS W x L)`, 1.6, "TEXT", "l", "m");
-    if (det && (pos === "all" || (pos === "first" && si === 0))) placeDetail(dl, det, {x0: schX, x1: fr.area.x1, y0: fr.area.y0 + 1, y1: t.bottom - 8}, L.issues, `Tờ ${si + 1}`, 1.3);
+    let yb = t.bottom - 8; const fx = fixRows(tq * nu);
+    if (fx.length) { const fy = t.bottom - 9, sw = t.w, fc = [["ITEM\nNO.", 14, "c"], ["DESCRIPTION", 30, "l"], ["QTY", 11, "c"], ["LENGTH", 15, "c"], ["UNIT", 12, "c"], ["MATERIAL", 18, "c"]].map(([a, w, al]) => [a, w * sw / 100, al]);
+      dl.text(schX, fy + 1.2, "GRATING FIXING MTO", 2.4, "LABEL", "l", "b", 0, true);
+      const ft = table(dl, schX, fy - 0.5, fc, fx.map(x => [x.code, x.desc, String(x.q), x.len, x.unit, x.mat]), rowH, 1.6, hh);
+      dl.text(schX, ft.bottom - 3, `${S.spec.clips} SETS/PANEL x ${tq * nu} PANELS = ${fx[0].q} SETS`, 1.6, "TEXT", "l", "m"); yb = ft.bottom - 8; }
+    if (det && (pos === "all" || (pos === "first" && si === 0))) placeDetail(dl, det, {x0: schX, x1: fr.area.x1, y0: fr.area.y0 + 1, y1: yb}, L.issues, `Tờ ${si + 1}`, 1.3);
     out.push({dl, vals, panels, list, k, idx: si});
   });
   if (det && pos === "sheet") { const dl = new DL(), si = sheets.length, vals = phValues(si, n, "1:" + k); if (fr.tpl) dl.add(tplFrameDL(vals)); else builtinFrame(dl, fr, vals);
@@ -1403,6 +1408,7 @@ function runQC(L, sheets) {
   (S.extractWarn || []).forEach(m => add("WARNING", "AFC", m));
   S.grat.forEach(g => recIssues(g).forEach(x => add(x.s, g.tag || "(no tag)", x.m)));
   if (!getOpt(S.opt)) add(allOpts().length ? "NEED CONFIRMATION" : "WARNING", "Option grating", allOpts().length ? "Chưa chọn option grating (bước D)" : "Chưa có option grating - bản vẽ không có chi tiết typical (thêm ở bước D)");
+  if (!(num(S.spec.clips) > 0)) add("NEED CONFIRMATION", "Bolt / nut / washer", "Chưa nhập Số bộ clip / 1 tấm (bước D) - MTO chưa có bu lông, đai ốc, long đen, clip");
   [["gtype", "Loại grating"], ["bb_size", "Bearing bar"], ["bb_pitch", "Bước bearing bar"]].forEach(([k, l]) => { if (!S.spec[k]) add("NEED CONFIRMATION", "Thông số grating", `${l} chưa có (bước D)`); });
   [["project", "Tên dự án"], ["title", "Tên bản vẽ"], ["dwg_no", "Số bản vẽ"], ["rev", "Rev"]].forEach(([k, l]) => { if (!S.proj[k]) add("WARNING", "Khung tên", `${l} đang trống (bước B)`); });
   if (S.tpl) { const need = ["{{PROJECT}}","{{DWG_NO}}","{{TITLE}}","{{REV}}","{{DATE}}","{{SHEET}}"]; const miss = need.filter(p => !S.tpl.placeholders.includes(p));
@@ -1571,11 +1577,9 @@ function mtoSheet() { // same structure, headers and formulas as the AL5740 MTO 
   const sr = list.length + 2; rows.push([{v: "SUM AREA", s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {s: 5}, {f: `SUM(H2:H${sr - 1})`, s: 6}, {s: 5}, {s: 5}]);
   // grating clips / bolts from the option (only when the number of clip sets per panel is given)
   const cpp = num(S.spec.clips), pcs = list.reduce((a, g) => a + (num(g.qty) || 0), 0) * nu, merges = [`A${sr}:G${sr}`];
-  if (cpp > 0 && (S.spec.bolt || S.spec.fixing)) { const q = cpp * pcs, bolt = String(S.spec.bolt || ""), bc = grCode(bolt), sz = (bolt.match(/\d\/\d"?/) || ["1/4\""])[0], lg = (bolt.match(/x\s*([\d\-\/"]+)\s*LG/i) || [, "-"])[1];
-    rows.push([]); rows.push([{v: "PHỤ KIỆN KẸP GRATING", s: 9}]);
-    if (bolt) { rows.push([{v: bc, s: 2}, {v: `${sz} BOLT`, s: 3}, {v: q, s: 2}, {v: lg, s: 2}, {v: "mm", s: 2}, {v: "SS304", s: 2}]); rows.push([{v: "", s: 2}, {v: `${sz} NUT`, s: 3}, {v: q, s: 2}, {v: "-", s: 2}, {v: "-", s: 2}, {v: "SS304", s: 2}]); rows.push([{v: "", s: 2}, {v: `${sz} WASHER`, s: 3}, {v: q, s: 2}, {v: "-", s: 2}, {v: "-", s: 2}, {v: "SS304", s: 2}]); }
-    if (S.spec.fixing) rows.push([{v: grCode(S.spec.fixing), s: 2}, {v: noCode(S.spec.fixing), s: 3}, {v: q, s: 2}, {v: "-", s: 2}, {v: "NOS", s: 2}, {v: "SS304", s: 2}]);
-    rows.push([{v: `= ${cpp} bộ / tấm x ${pcs} tấm (${nu} unit). Vật liệu SS304 theo MTO mẫu - kiểm tra với AFC.`, s: 7}]); }
+  const fr = fixRows(pcs); if (fr.length) { rows.push([]); rows.push([{v: "PHỤ KIỆN KẸP GRATING (BOLT / NUT / WASHER / CLIP)", s: 9}]); const f0 = rows.length + 1;
+    fr.forEach(x => rows.push([{v: x.code, s: 2}, {v: x.desc, s: 3}, {v: x.q, s: 2}, {v: x.len, s: 2}, {v: x.unit, s: 2}, {v: x.mat, s: 2}]));
+    merges.push(`A${f0}:A${f0 + 2}`); rows.push([{v: `= ${cpp} bộ / tấm x ${pcs} tấm (${nu} unit). Kiểm tra vật liệu với AFC.`, s: 7}]); }
   return {name: "Grating Summary", cols: [12, 30, 18, 16, 12, 24, 22, 20, 12, 10], rows, merges, freeze: 1, heights: {0: 30}};
 }
 function indexSheet() { const rows = [["SHEET NO.","DRAWING NO.","DRAWING TITLE","REV","DATE","SCALE","GRATING TAGS ON SHEET","NO. OF TAGS","QTY (NOS)","PDF FILE","DXF FILE"].map(v => ({v, s: 1}))];
@@ -1708,6 +1712,13 @@ function leader(dl, lines, tx, ty, px, py, h, align = "l") { // label (lines top
 }
 function titleBlk(dl, x, y, t, sub, h = 2.6) { dl.text(x, y, t, h, "LABEL", "c", "b"); const w = tw(t, h); dl.line(x - w / 2, y - 0.9, x + w / 2, y - 0.9, "LABEL"); if (sub) dl.text(x, y - 0.9 - h * 1.1, sub, h * 0.6, "TEXT", "c", "t"); }
 function bubble(dl, x, y, s, h) { const w = Math.max(tw(s, h) + 2.4, h * 2.6); dl.poly([[x - w / 2 + 1.2, y - h * 0.95], [x + w / 2 - 1.2, y - h * 0.95], [x + w / 2, y], [x + w / 2 - 1.2, y + h * 0.95], [x - w / 2 + 1.2, y + h * 0.95], [x - w / 2, y]], "DIM", true); dl.text(x, y, s, h, "TEXT", "c", "m"); return w; }
+// grating fixing set (bolt / nut / washer + clip): qty = sets per panel x panels x units; used by the drawing MTO table and the Excel MTO
+function fixRows(pcs) { const cpp = num(S.spec.clips); if (!(cpp > 0) || !(pcs > 0)) return [];
+  const q = cpp * pcs, mat = S.spec.fix_mat || "SS304", bolt = String(S.spec.bolt || ""), sz = (bolt.match(/\d\/\d"?/) || ['1/4"'])[0].replace(/"?$/, '"');
+  let lg = (bolt.match(/x\s*([\d\-\/" ]+?)\s*(?:MM\s*)?LG/i) || [, "-"])[1].trim(); if (/^\d+$/.test(lg)) lg += "mm";
+  const out = [{code: grCode(bolt) || "GR203", desc: `${sz} BOLT`, q, len: lg, unit: "NO'S", mat}, {code: "", desc: `${sz} NUT`, q, len: "-", unit: "-", mat}, {code: "", desc: `${sz} WASHER`, q, len: "-", unit: "-", mat}];
+  const fx = S.spec.fixing || "1.6 THK GRATING CLIP"; out.push({code: grCode(fx) || "GR204", desc: noCode(fx), q, len: "-", unit: "NO'S", mat});
+  return out; }
 const grCode = s => (String(s || "").match(/\bGR\d{2,4}\b/i) || [""])[0].toUpperCase();
 const noCode = s => String(s || "").replace(/\bGR\d{2,4}\b\s*/i, "").trim();
 function genDetail(o, sp) {
