@@ -918,7 +918,7 @@ function parseGratingRows(rows, src) {
   return out;
 }
 // bolt / nut / washer / grating clip rows of the AFC MTO (quantities per unit): "GR203 | 1/4" BOLT | 48 | 1- 1/4" | NO'S | SS304"
-const FIX_DESC = /(\d\/\d\s*["”“'’]*\s*(?:HEX\s*)?(?:BOLTS?|NUTS?|WASHERS?)|\d+(?:\.\d+)?\s*THK\.?\s*(?:GRATING\s*)?CLIPS?)\s*$/i;
+const FIX_DESC = /(\d\s*\/\s*\d\s*["”“'’]*\s*(?:HEX\s*)?(?:BOLTS?|NUTS?|WASHERS?)|\d+(?:\.\d+)?\s*THK\.?\s*(?:GRATING\s*)?CLIPS?)\s*$/i;
 function parseFixRows(rows, src) { const out = [], all = rows.flatMap(r => r.it), wOf = u => u.w || u.s.length * u.h * 0.55;
   for (const r of rows) for (let a = 0; a < r.it.length; a++) for (let b = a; b < Math.min(a + 3, r.it.length); b++) {
     const seg = r.it.slice(a, b + 1), txt = seg.map(u => u.s.trim()).join(" ").replace(/\s+/g, " ").trim(), m = txt.match(FIX_DESC);
@@ -928,10 +928,12 @@ function parseFixRows(rows, src) { const out = [], all = rows.flatMap(r => r.it)
     if (!qi) continue; const q = [, qi.s.trim()], right = near.filter(u => u.x > qi.x && Math.abs(u.y - qi.y) <= 1.0 * h).sort((p, q2) => p.x - q2.x).map(u => u.s.trim());
     const rest = right.slice(0, 7).join(" ") + " ", mm = rest.match(/^(.*?)\s*(NO'?S|NOS|PCS|EA|SETS?)\s+(.*)$/i) || rest.match(/^(.*?)\s*(-)\s+(.*)$/);
     const mat = ((mm ? mm[3] : rest).split(" ").find(t => MAT_LIKE.test(t)) || "");
-    const desc = txt.replace(/\s*["”“'’]+\s*/g, '" ').replace(/\s+/g, " ").trim().toUpperCase();
-    out.push({_it: seg[0], y, h, x: seg[0].x, desc, q: +q[1], len: mm ? (mm[1].replace(/[”“]/g, '"').trim() || "-") : "-", unit: mm ? mm[2].toUpperCase().replace("NOS", "NO'S") : "", mat, src: `${src.file} p.${src.page}`}); break; }
+    const desc = txt.replace(/(\d)\s*\/\s*(\d)/g, "$1/$2").replace(/\s*["”“'’]+\s*/g, '" ').replace(/\s+/g, " ").trim().toUpperCase();
+    out.push({_it: seg[0], y, h, x: seg[0].x, desc, q: +q[1], len: mm ? (mm[1].replace(/[”“]/g, '"').replace(/(\d)\s*\/\s*(\d)/g, "$1/$2").replace(/\s+"/g, '"').trim() || "-") : "-", unit: mm ? mm[2].toUpperCase().replace("NOS", "NO'S") : "", mat, src: `${src.file} p.${src.page}`}); break; }
   // item code (GR203...) sits in a merged cell left of the descriptions: bolt + nut + washer share one code (nearest to the set's centre), a clip has its own
-  const codes = all.filter(u => /^GR\d{2,4}$/i.test(u.s.trim())), pick = (y, x, h) => codes.filter(u => u.x < x && Math.abs(u.y - y) < 6 * h).sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0];
+  // rows of other item codes (e.g. WK202 socket head bolt / spring washer of the walkway) are left out: only GR... codes are grating fixings
+  const codes = all.filter(u => /^[A-Z]{1,4}\d{2,4}$/i.test(u.s.trim())), pick = (y, x, h) => codes.filter(u => u.x < x && x - u.x < 40 * h && Math.abs(u.y - y) < 6 * h).sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0];
+  if (codes.some(u => /^GR/i.test(u.s.trim()))) for (let i = out.length - 1; i >= 0; i--) { const c = pick(out[i].y, out[i].x, out[i].h); if (c && !/^GR/i.test(c.s.trim())) out.splice(i, 1); }
   const set = out.filter(o => !/CLIP/i.test(o.desc)); if (set.length) { const c = pick(set.reduce((a, o) => a + o.y, 0) / set.length, Math.min(...set.map(o => o.x)), set[0].h); set.forEach(o => o.code = c ? c.s.trim().toUpperCase() : ""); }
   out.filter(o => /CLIP/i.test(o.desc)).forEach(o => { const c = pick(o.y, o.x, o.h); o.code = c ? c.s.trim().toUpperCase() : ""; });
   return out.map(({_it, y, h, x, ...o}) => o); }
