@@ -3634,8 +3634,8 @@ footer{background:#20252e}
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF', 'pdf': 'PDF' };
-  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT', 'sign-stamp': 'KÝ', 'pdf': 'PDF' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF', 'piping-wm': 'Piping WM', 'pdf': 'PDF' };
+  var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT', 'sign-stamp': 'KÝ', 'piping-wm': 'PWM', 'pdf': 'PDF' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
   /* ---------- IndexedDB ---------- */
@@ -4084,6 +4084,7 @@ footer{background:#20252e}
   function detect(text, name) {
     var h = text.slice(0, 4000);
     if (/"format"\s*:\s*"FABTOOLS-JOBS"/.test(h)) return 'backup';
+    if (/"format"\s*:\s*"piping-wm-session"/.test(h) || /_WM_project\.json$/.test(name)) return 'piping-wm';
     if (/"format"\s*:\s*"JEN-AEC-TP-WELDMAP"/.test(text.slice(0, 200000)) || /_PROJECT\.json$/.test(name)) return 'weld-map';
     if (/"app"\s*:\s*"PIPING ISO SPOOL CUTTING TOOL"/.test(h) || /_cutting_project\.json$/i.test(name)) return 'pipe-cutting';
     if (/"format"\s*:\s*"BTMS-project"/.test(h)) return 'bolt-tightening';
