@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIPING WELD MAP TOOL 1.4.0-beta</title>
+<title>PIPING WM AM 1.4.0-beta</title>
 <meta name="claude:search" content="Công cụ tạo Weld Map (WM) cho spool đường ống từ bản vẽ ISO / AFC dạng PDF và file MTO Excel. Người dùng nạp bản vẽ, tool tự đặt số mối hàn, piecemark, tên spool, tính cut length, rồi xuất WM PDF, DXF và Excel. Giao diện nhiều bước với khung xem bản vẽ và chỉnh sửa kiểu CAD.">
 <style>/* theme taken from the user's Weld Map Generator (JEN-AEC-TP v2.47): light + dark */
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--head:#0f1d33;--auto:#e8590c}
@@ -157,7 +157,7 @@ body.dark footer .log{color:#5fd38a}
 </head>
 <body class="dark">
 <header>
-  <div class="brand">PIPING WELD MAP TOOL <small>v1.4.0-beta · HTML · AL-5627 · CAD</small></div>
+  <div class="brand">PIPING WM AM <small>v1.4.0-beta · HTML · AL-5627 · CAD</small></div>
   <span class="mode" id="hdrInfo">Chưa có dữ liệu</span>
   <div class="act">
     <button id="hUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="hRedo" title="Làm lại (Ctrl+Y)">↷</button>
@@ -5274,7 +5274,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   };
 
   /* ================= help ================= */
-  const HELP = `PIPING WELD MAP TOOL – xuất 2 file: WM PDF (1 tờ A3 / spool hoặc support, khung Grating) và Excel.
+  const HELP = `PIPING WM AM – xuất 2 file: WM PDF (1 tờ A3 / spool hoặc support, khung Grating) và Excel.
 
 A. NHẬP DỮ LIỆU: chọn file MTO (sheet JEN2070_... tự chọn) → AM + Location → nạp bản vẽ (PDF / ZIP / cả thư mục, tên file MLI-PF1-PF2_...). Bấm ▶ Tính toán.
 B. SPEC, WPS & KHUNG: spec mặc định nhúng sẵn (sửa được), bảng take-out, số WM tự động theo mẫu, WPS / VT / ghi chú NDT, khung bản vẽ (tiêu đề, JOB NO., REV, SCALE, bảng revision...). Tuỳ chọn BEND → ELBOW tiêu chuẩn gần nhất.
@@ -5358,7 +5358,7 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
 })();
 
 </script>
-<script>window.__JOB_TOOL={id:'piping-wm',name:'Piping WM',save:function(){var b=document.getElementById('btnSave');if(b.disabled)throw new Error('chưa có dự án để lưu. Nạp MTO + bản vẽ rồi bấm ▶ Tính toán trước');b.click()},open:function(){document.getElementById('inJson').click()},ready:function(){return !!(document.getElementById('btnSave')&&document.getElementById('inJson'))}};</script>
+<script>window.__JOB_TOOL={id:'piping-wm',name:'PIPING WM AM',save:function(){var b=document.getElementById('btnSave');if(b.disabled)throw new Error('chưa có dự án để lưu. Nạp MTO + bản vẽ rồi bấm ▶ Tính toán trước');b.click()},open:function(){document.getElementById('inJson').click()},ready:function(){return !!(document.getElementById('btnSave')&&document.getElementById('inJson'))}};</script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.
@@ -5368,7 +5368,7 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
   'use strict';
   var T = window.__JOB_TOOL || null;            // null = trang chính
   var DBN = 'fabtools-jobs', CUR = 'fabtools-curjob';
-  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF', 'piping-wm': 'Piping WM', 'pdf': 'PDF' };
+  var TOOLS = { 'weld-map': 'Weld Map', 'pipe-cutting': 'Pipe Cutting', 'steel-cutting': 'Steel Plate Cutting', 'bolt-tightening': 'Bolt Tightening', 'grating': 'Grating', 'sign-stamp': 'Ký duyệt PDF', 'piping-wm': 'PIPING WM AM', 'pdf': 'PDF' };
   var TSHORT = { 'weld-map': 'WM', 'pipe-cutting': 'PIPE', 'steel-cutting': 'PLATE', 'bolt-tightening': 'BOLT', 'grating': 'GRAT', 'sign-stamp': 'KÝ', 'piping-wm': 'PWM', 'pdf': 'PDF' };
   var BASE = (function () { var p = location.pathname.replace(/[^/]*$/, ''); return T ? p.replace(/[^/]+\/$/, '') : p; })();
 
