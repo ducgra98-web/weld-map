@@ -9,7 +9,7 @@ function epvInit(){if($('ePrev'))return;const tw=document.querySelector('#sE .tw
 #ePrev{flex:1 1 0;min-width:300px;position:sticky;top:0;align-self:flex-start;height:100%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel)}
 #ePrev .bar{display:flex;gap:4px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 #ePrev .bar button{padding:0 7px;min-height:0;line-height:22px}
-#ePrevBody{flex:1 1 0;overflow:auto;padding:6px;text-align:center;background:#5b6270}
+#ePrevBody{flex:1 1 0;overflow:auto;padding:6px;text-align:center;background:#5b6270;cursor:grab;overscroll-behavior:contain}
 #ePrevBody canvas{background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4);display:block;margin:0 auto}
 #ePrevMsg{color:#eef;font-size:12px;padding:20px 8px}
 body.epvoff #ePrev{display:none}#ePrevShow{display:none}body.epvoff #ePrevShow{display:inline-block}`;document.head.appendChild(st);
@@ -26,8 +26,20 @@ body.epvoff #ePrev{display:none}#ePrevShow{display:none}body.epvoff #ePrevShow{d
   show.onclick=()=>{document.body.classList.remove('epvoff');epvPref('off','0');epvKey='';epvSoon(0)};
   $('epvHide').onclick=()=>{document.body.classList.add('epvoff');epvPref('off','1')};
   $('epvPrev').onclick=()=>epvStep(-1);$('epvNext').onclick=()=>epvStep(1);
-  $('epvIn').onclick=()=>{epvZoom=Math.min(4,+(epvZoom*1.25).toFixed(3));epvDraw()};$('epvOut').onclick=()=>{epvZoom=Math.max(0.4,+(epvZoom/1.25).toFixed(3));epvDraw()};
+  $('epvIn').onclick=()=>{epvZoom=Math.min(6,+(epvZoom*1.25).toFixed(3));epvDraw()};$('epvOut').onclick=()=>{epvZoom=Math.max(0.4,+(epvZoom/1.25).toFixed(3));epvDraw()};
   $('epvOpen').onclick=()=>{if(!epvBytes)return toast('PDF chưa tạo xong','warn');if(epvUrl)URL.revokeObjectURL(epvUrl);epvUrl=URL.createObjectURL(new Blob([epvBytes],{type:'application/pdf'}));window.open(epvUrl,'_blank')};
+  /* v2.50.2: lăn chuột trên PDF để phóng to / thu nhỏ quanh con trỏ; kéo chuột để di chuyển */
+  const body=$('ePrevBody');let zt=null;
+  body.addEventListener('wheel',e=>{const cv=$('ePrevCv');if(!cv)return;e.preventDefault();
+    const f=Math.pow(1.0015,-(e.deltaMode===1?e.deltaY*30:e.deltaY)),nz=Math.min(6,Math.max(0.4,epvZoom*f));if(nz===epvZoom)return;
+    const r=cv.getBoundingClientRect(),px=r.width?(e.clientX-r.left)/r.width:.5,py=r.height?(e.clientY-r.top)/r.height:.5,k=nz/epvZoom;epvZoom=nz;
+    cv.style.width=(parseFloat(cv.style.width)*k)+'px';cv.style.height=(parseFloat(cv.style.height)*k)+'px';
+    const r2=cv.getBoundingClientRect();body.scrollLeft+=r2.left+px*r2.width-e.clientX;body.scrollTop+=r2.top+py*r2.height-e.clientY;
+    $('epvZ').textContent=Math.round(epvZoom*100)+'%';clearTimeout(zt);zt=setTimeout(()=>epvDraw(),220)},{passive:false});
+  let drag=null;
+  body.addEventListener('pointerdown',e=>{if(e.button!==0||!$('ePrevCv'))return;drag={x:e.clientX,y:e.clientY,l:body.scrollLeft,t:body.scrollTop};body.style.cursor='grabbing';try{body.setPointerCapture(e.pointerId)}catch(_){}});
+  body.addEventListener('pointermove',e=>{if(!drag)return;body.scrollLeft=drag.l-(e.clientX-drag.x);body.scrollTop=drag.t-(e.clientY-drag.y)});
+  const up=()=>{drag=null;body.style.cursor=''};body.addEventListener('pointerup',up);body.addEventListener('pointercancel',up);
   if(window.ResizeObserver)new ResizeObserver(()=>{if(curSec==='sE')epvDrawSoon()}).observe(p)}
 function epvSheets(){return typeof liveSheets==='function'?liveSheets():Array.from({length:nPages()},(_,i)=>i+1)}
 function epvCurSheet(){const L=epvSheets();if(!L.length)return null;
@@ -60,6 +72,6 @@ async function epvDraw(){const b=$('ePrevBody');if(!b||!epvBytes)return;const to
     const vp=pg.getViewport({scale:sc}),cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
     cv.style.width=Math.floor(v0.width*fit*epvZoom)+'px';cv.style.height=Math.floor(v0.height*fit*epvZoom)+'px';
     const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);await pg.render({canvasContext:ctx,viewport:vp}).promise;
-    if(tok!==epvTok)return;cv.id='ePrevCv';cv.title='PDF Weld Map tờ '+epvCurSheet()+' (như khi xuất ở bước F)';b.innerHTML='';b.appendChild(cv)}
+    if(tok!==epvTok)return;cv.id='ePrevCv';cv.title='Lăn chuột để phóng to / thu nhỏ, kéo để di chuyển';const sl=b.scrollLeft,stp=b.scrollTop;b.innerHTML='';b.appendChild(cv);b.scrollLeft=sl;b.scrollTop=stp}
   catch(e){console.error(e)}finally{try{doc.destroy()}catch(e){}}}
 renderE=(o=>function(){const r=o.apply(this,arguments);try{epvInit();epvSoon()}catch(e){console.error(e)}return r})(renderE);
