@@ -37,7 +37,9 @@ function imkPanel(){const host=$('cDet'),w=getW(selUid);if(!host||!w||cTab==='ca
   host.querySelectorAll('select[data-k^="bomItem"]').forEach(sel=>{const m=sel.dataset.k.match(/^bomItem(\d*)$/);if(!m)return;const s=m[1]?+m[1]:1,it=imkSlotItem(w,s);
     if(!it||!col.has(it)||sel.previousElementSibling&&sel.previousElementSibling.classList.contains('imkSw'))return;
     const sw=document.createElement('span');sw.className='imkSw';sw.dataset.imk=it;sw.textContent=it;sw.style.cssText=`display:inline-block;min-width:18px;padding:0 4px;margin-right:4px;border-radius:9px;background:${col.get(it)};color:#fff;font-weight:700;font-size:11px;line-height:18px;text-align:center;flex:none;cursor:help`;
-    sel.parentNode.insertBefore(sw,sel)});
+    const par=sel.parentNode;
+    if(par&&par.classList&&par.classList.contains('frm')){const wr=document.createElement('div');wr.className='row2';wr.style.cssText='gap:4px;min-width:0';par.insertBefore(wr,sel);wr.appendChild(sw);wr.appendChild(sel);sel.style.minWidth='0';sel.style.flex='1'}
+    else par.insertBefore(sw,sel)});
   if(!host.querySelector('#imkStyle')){const st=document.createElement('style');st.id='imkStyle';st.textContent='#cDet .imkSw.hot{box-shadow:0 0 0 2px #fff,0 0 0 4px currentColor;outline:2px solid #ffd43b}';host.appendChild(st)}
   if(imkHot&&!col.has(imkHot))imkHot=null;imkCount(0);if(imkHot)imkDraw()}
 /* khung của item nào đang được rê chuột / gõ */
@@ -125,8 +127,8 @@ function imbPanel(){const host=$('cDet'),w=getW(selUid);if(!host||!w||cTab==='ca
     let row=el.closest('.row2')||el.parentNode;if(!row||row.nextElementSibling&&row.nextElementSibling.dataset&&row.nextElementSibling.dataset.imb)return;
     const n=imbDots(w,x.item).length,on=imbSlot===x.slot;
     const lb=document.createElement('label');lb.dataset.imb='l';lb.textContent='Chấm của item';
-    const dv=document.createElement('div');dv.className='row2';dv.dataset.imb=String(x.slot);dv.style.cssText='flex-wrap:wrap;gap:4px;align-items:center';
-    dv.innerHTML=`<button class="sm${on?' on':''}" data-imbbtn="${x.slot}" title="Bôi (kéo khung / bấm) các chấm trên bản vẽ thuộc Item ${esc(x.item)}. Số chấm đã bôi = Tổng point của item.">🖌 Bôi chấm</button><span style="display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid ${x.col}"></span><b style="color:${x.col}">${n}</b><span class="small">chấm${n?' → Tổng point '+n:''}</span>${n?`<button class="sm" data-imbclr="${x.slot}" title="Bỏ gán mọi chấm của Item ${esc(x.item)} (chấm vẫn còn)">Bỏ gán</button>`:''}${k===0&&tot?`<span class="small muted" style="margin-left:auto">${free} / ${tot} chấm chưa gán</span>`:''}`;
+    const dv=document.createElement('div');dv.className='row2';dv.dataset.imb=String(x.slot);dv.style.cssText='flex-wrap:wrap;gap:4px 6px;align-items:center;min-width:0';
+    dv.innerHTML=`<button class="sm${on?' on':''}" data-imbbtn="${x.slot}" style="white-space:nowrap" title="Bôi (kéo khung / bấm) các chấm trên bản vẽ thuộc Item ${esc(x.item)}. Số chấm đã bôi = Tổng point của item.">🖌 Bôi chấm</button><span style="white-space:nowrap;display:inline-flex;align-items:center;gap:3px" title="${n?n+' chấm đã bôi cho Item '+esc(x.item)+' → Tổng point '+n:'Chưa bôi chấm nào cho Item '+esc(x.item)}"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid ${x.col}"></span><b style="color:${x.col}">${n}</b><span class="small">chấm</span></span>${n?`<button class="sm" data-imbclr="${x.slot}" style="padding:0 5px" title="Bỏ gán mọi chấm của Item ${esc(x.item)} (chấm vẫn còn)">✖</button>`:''}${k===0&&tot?`<span class="small muted" style="margin-left:auto;white-space:nowrap" title="Số chấm của mối hàn chưa gán cho item nào">còn ${free}/${tot} chưa gán</span>`:''}`;
     row.after(lb);lb.after(dv)});
   if(imbSlot&&!L.some(x=>x.slot===imbSlot))imbToggle(null)}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imbbtn],[data-imbclr]');if(!t)return;e.preventDefault();
