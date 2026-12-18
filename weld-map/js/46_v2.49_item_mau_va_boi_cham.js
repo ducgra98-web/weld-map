@@ -8,7 +8,9 @@ let imkHot=null,imkWait=null;
 function imkKey(it){return String(it==null?'':it).trim().replace(/@\d+$/,'').toUpperCase()}
 /* item đang đối chiếu của mối hàn: [{item, slot, col}] (mỗi item 1 màu, theo thứ tự khối) */
 function imkItems(w){const out=[],seen=new Set();if(!w)return out;
-  try{bomSlots(w).forEach(s=>{if(!bomSlotOn(w,s))return;const it=imkKey(bomSlotItemRaw(w,s));if(!it||it==='-'||seen.has(it))return;seen.add(it);out.push({item:it,slot:s,col:IMK_COL[out.length%IMK_COL.length]})})}catch(e){console.error(e)}
+  let sides=[];try{sides=typeof itemSides==='function'?itemSides(w):[]}catch(e){}
+  const gOf=it=>{const i=sides.findIndex(sd=>(sd.items||[]).some(x=>imkKey(x)===it));return i<0?0:i};
+  try{bomSlots(w).forEach(s=>{if(!bomSlotOn(w,s))return;const it=imkKey(bomSlotItemRaw(w,s));if(!it||it==='-'||seen.has(it))return;seen.add(it);out.push({item:it,slot:s,g:gOf(it),col:IMK_COL[out.length%IMK_COL.length]})})}catch(e){console.error(e)}
   return out}
 function imkSlotItem(w,s){try{if(!bomSlotOn(w,s))return null;const it=imkKey(bomSlotItemRaw(w,s));return it&&it!=='-'?it:null}catch(e){return null}}
 function imkDraw(){const sv=$('overlay');if(!sv)return;const old=sv.querySelector('#imkG');if(old)old.remove();
@@ -17,7 +19,7 @@ function imkDraw(){const sv=$('overlay');if(!sv)return;const old=sv.querySelecto
   const c=awEntsCache[curSheet];
   if(!c){if(!pdfDoc||imkWait===curSheet)return;const s=curSheet;imkWait=s;awEnts(s).then(()=>{imkWait=null;if(curSheet===s)imkDraw()}).catch(()=>{imkWait=null});return}
   let B;try{B=awBalloonsOf(curSheet,c.v)}catch(e){return}
-  const col=new Map(L.map(x=>[x.item,x.col])),g=svgEl('g',{id:'imkG',style:'pointer-events:none'});
+  const ag=imkActG(w),col=new Map(L.filter(x=>ag==null||x.g===ag).map(x=>[x.item,x.col])),g=svgEl('g',{id:'imkG',style:'pointer-events:none'});
   const hot=[];
   B.forEach(b=>{const k=imkKey(b.item);if(!col.has(k))return;if(k===imkHot){hot.push(b);return}const v=toView(b.x,b.y);
     g.appendChild(svgEl('circle',{cx:v.x,cy:v.y,r:b.r+1.6,fill:col.get(k),'fill-opacity':0.14,stroke:col.get(k),'stroke-width':1.4}))});
@@ -30,7 +32,7 @@ function imkDraw(){const sv=$('overlay');if(!sv)return;const old=sv.querySelecto
   imkCount(hot.length)}
 /* số bóng tìm thấy cho item đang rê: hiện cạnh ô màu */
 function imkCount(n){document.querySelectorAll('#cDet .imkSw').forEach(el=>{const on=imkHot&&el.dataset.imk===imkHot;el.classList.toggle('hot',!!on);el.title=on?`Item ${imkHot}: ${n} bóng số trên tờ ${curSheet}`+(n?'':' (không thấy bóng số tròn có số này)'):'Rê chuột vào khung này để tô đậm bóng số trên bản vẽ'})}
-function imkSet(it){it=it||null;if(typeof imbSlot!=='undefined'&&imbSlot)it=imbItem()||it;if(it===imkHot)return;imkHot=it;imkDraw()}
+function imkSet(it){it=it||null;if(typeof imbSlot!=='undefined'&&imbSlot)it=imbItem()||it;if(it===imkHot)return;imkHot=it;imkDraw();if(typeof imbDraw==='function')try{imbDraw()}catch(e){console.error(e)}}
 /* ô màu cạnh danh sách Item của từng khung Đối chiếu BOM */
 function imkPanel(){const host=$('cDet'),w=getW(selUid);if(!host||!w||cTab==='cad'||cTab==='list'||cTab==='set')return;
   const col=new Map(imkItems(w).map(x=>[x.item,x.col]));
@@ -63,21 +65,30 @@ document.addEventListener('DOMContentLoaded',()=>{const o=renderC;renderC=functi
 /* ===== v2.49: bôi chấm point cho từng item trong khung Đối chiếu BOM =====
    Mỗi khung item có nút "🖌 Bôi chấm": kéo khung chữ nhật trên bản vẽ = gán mọi chấm (của mối hàn đang chọn) trong khung cho item đó;
    bấm vào 1 chấm = gán / bỏ gán; bấm chỗ trống = thêm chấm mới cho item; bấm phải vào chấm = bỏ gán.
-   Chấm đã gán cho item khác thì bỏ qua (không gán trùng). Chấm đã gán có vòng màu của item; chấm chưa gán vẫn như cũ.
-   Số chấm đã bôi tự điền vào Tổng point của item (vẫn sửa tay được). Lưu trên chấm: d.it = item. */
+   Mỗi phần hàn (nhóm item tách bằng - hoặc trong ngoặc) gán riêng: chấm đã gán cho item khác cùng phần hàn thì bỏ qua; phần hàn khác dùng lại được chính các chấm đó. Rê chuột / bôi item của phần hàn nào thì chỉ hiện màu của phần hàn đó. Chấm đã gán có vòng màu của item; chấm chưa gán vẫn như cũ.
+   Số chấm đã bôi tự điền vào Tổng point của item (vẫn sửa tay được). Lưu trên chấm: d.its = [item, ...]. */
 let imbSlot=null,imbBox=null;
+/* item của chấm: d.its = [item...] (mỗi phần hàn tối đa 1 item); bản cũ d.it */
+function dIts(d){return Array.isArray(d.its)?d.its:(d.it?[d.it]:[])}
+function dSet(d,a){delete d.it;if(a.length)d.its=a;else delete d.its}
+function imkG(w,it){const x=imkItems(w).find(y=>y.item===it);return x?x.g:0}
+/* phần hàn đang làm: của item đang bôi / đang rê chuột (null = không chọn → hiện hết) */
+function imkActG(w){const it=(typeof imbSlot!=='undefined'&&imbSlot&&imbItem())||imkHot;if(!it||!w)return null;const x=imkItems(w).find(y=>y.item===it);return x?x.g:null}
+function imkNG(w){return new Set(imkItems(w).map(x=>x.g)).size}
 function imbItem(){const w=getW(selUid);return w&&imbSlot?imkSlotItem(w,imbSlot):null}
-function imbDots(w,it){return wDots(w).filter(d=>d.it&&d.it===it)}
-function imbFree(w){return wDots(w).filter(d=>!d.it||!imkItems(w).some(x=>x.item===d.it))}
+function imbDots(w,it){return wDots(w).filter(d=>dIts(d).includes(it))}
+/* item khác cùng phần hàn đã giữ chấm d */
+function imbOther(w,d,it){const L=imkItems(w),g=imkG(w,it);return dIts(d).find(x=>x!==it&&L.some(y=>y.item===x&&y.g===g))}
+function imbFree(w,g){const L=imkItems(w).filter(y=>y.g===(g||0)).map(y=>y.item);return wDots(w).filter(d=>!dIts(d).some(x=>L.includes(x)))}
 function imbSync(w,it){const L=imkItems(w).find(x=>x.item===it);if(!L)return;const n=imbDots(w,it).length;if(!n)return;
   w[bomK('ptsPer',L.slot)]=n;w[bomK('ptsTot',L.slot)]='1'}
 /* bỏ hết chấm của item: trả ô point về 1 / 1 chi tiết nếu ô đang là số do bôi chấm điền */
 function imbReset(w,it,n0){const L=imkItems(w).find(x=>x.item===it);if(!L)return;const kp=bomK('ptsPer',L.slot),kt=bomK('ptsTot',L.slot);if(String(w[kt])==='1'&&+w[kp]===n0){w[kp]=1;w[kt]=''}}
-function imbHint(){const w=getW(selUid),it=imbItem();if(!w||!it)return;const n=imbDots(w,it).length,f=imbFree(w).length;
+function imbHint(){const w=getW(selUid),it=imbItem();if(!w||!it)return;const n=imbDots(w,it).length,f=imbFree(w,imkG(w,it)).length;
   $('modeLbl').textContent=`BÔI CHẤM – ${w.id} · Item ${it}: ${n} chấm (còn ${f} chấm chưa gán)`;
-  $('modeHint').textContent=`Kéo khung quanh các chấm = gán cho Item ${it}. Bấm vào chấm = gán / bỏ gán. Bấm chỗ trống = thêm chấm mới cho Item ${it}. Bấm phải vào chấm = bỏ gán. Chấm đã thuộc item khác thì bỏ qua. Shift + kéo = di chuyển bản vẽ. Esc hoặc bấm lại nút 🖌 = xong.`}
+  $('modeHint').textContent=`Kéo khung quanh các chấm = gán cho Item ${it}. Bấm vào chấm = gán / bỏ gán. Bấm chỗ trống = thêm chấm mới cho Item ${it}. Bấm phải vào chấm = bỏ gán. Chấm đã thuộc item khác cùng phần hàn thì bỏ qua (phần hàn khác dùng lại được). Shift + kéo = di chuyển bản vẽ. Esc hoặc bấm lại nút 🖌 = xong.`}
 async function imbToggle(slot){const w=getW(selUid);
-  if(slot==null||slot===imbSlot){imbSlot=null;imbBoxClear();$('viewer').classList.remove('add');setMode(mode||'select');renderC();drawOverlay();return}
+  if(slot==null||slot===imbSlot){imbSlot=null;imkHot=null;imbBoxClear();$('viewer').classList.remove('add');setMode(mode||'select');renderC();drawOverlay();return}
   if(!w)return toast('Chọn một mối hàn trước','warn');const it=imkSlotItem(w,slot);if(!it)return toast('Khung này chưa có item','warn');
   if(typeof dotPick!=='undefined'&&dotPick)await dotPickToggle(false);if(typeof itemPick!=='undefined'&&itemPick)await itemPickToggle(false);if(cadMode)await cadToggle(false);
   if(w.sheet!==curSheet)await gotoSheet(w.sheet);setMode('select');imbSlot=slot;imkHot=it;$('viewer').classList.add('add');imbHint();renderC();drawOverlay()}
@@ -85,16 +96,16 @@ function imbBoxClear(){imbBox=null;const r=$('overlay')&&$('overlay').querySelec
 function imbNear(w,p){const r=Math.max(4.5,7/Math.max(zoom,0.3));let best=-1,bk=1e9;wDots(w).forEach((d,i)=>{if(d.s!==curSheet)return;const k=Math.hypot(d.x-p.x,d.y-p.y);if(k<=r&&k<bk){bk=k;best=i}});return best}
 function imbApply(w,it,fn){pushUndo();const r=fn();imbSync(w,it);refreshAll();imbHint();return r}
 function imbClick(w,it,p,right){const i=imbNear(w,p);
-  if(i<0){if(right)return;if(!onPage(p))return;imbApply(w,it,()=>{if(!Array.isArray(w.dots))w.dots=[];w.dots.push({x:+p.x.toFixed(2),y:+p.y.toFixed(2),s:curSheet,t:typeof dotCurType==='function'?dotCurType().id:undefined,it})});return toast(`Thêm chấm ${w.dots.length} cho Item ${it}`,'ok',1200)}
-  const d=w.dots[i],own=imkItems(w).some(x=>x.item===d.it);
-  if(d.it===it){imbApply(w,it,()=>{const n0=imbDots(w,it).length;delete d.it;if(n0===1)imbReset(w,it,1)});return toast(`Bỏ chấm ${i+1} khỏi Item ${it}`,'ok',1200)}
+  if(i<0){if(right)return;if(!onPage(p))return;imbApply(w,it,()=>{if(!Array.isArray(w.dots))w.dots=[];w.dots.push({x:+p.x.toFixed(2),y:+p.y.toFixed(2),s:curSheet,t:typeof dotCurType==='function'?dotCurType().id:undefined,its:[it]})});return toast(`Thêm chấm ${w.dots.length} cho Item ${it}`,'ok',1200)}
+  const d=w.dots[i],oth=imbOther(w,d,it);
+  if(dIts(d).includes(it)){imbApply(w,it,()=>{const n0=imbDots(w,it).length;dSet(d,dIts(d).filter(x=>x!==it));if(n0===1)imbReset(w,it,1)});return toast(`Bỏ chấm ${i+1} khỏi Item ${it}`,'ok',1200)}
   if(right)return toast(`Chấm ${i+1} chưa thuộc Item ${it}`,'warn',1500);
-  if(d.it&&own)return toast(`Chấm ${i+1} đã thuộc Item ${d.it}, bỏ qua (bấm 🖌 của Item ${d.it} rồi bấm vào chấm để bỏ gán)`,'warn',3000);
-  imbApply(w,it,()=>{d.it=it});toast(`Chấm ${i+1} → Item ${it}`,'ok',1000)}
+  if(oth)return toast(`Chấm ${i+1} đã thuộc Item ${oth} (cùng phần hàn), bỏ qua (bấm 🖌 của Item ${oth} rồi bấm vào chấm để bỏ gán)`,'warn',3000);
+  imbApply(w,it,()=>{dSet(d,[...dIts(d),it])});toast(`Chấm ${i+1} → Item ${it}`,'ok',1000)}
 function imbRect(w,it,a,b){const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
-  const own=new Set(imkItems(w).map(x=>x.item));let add=0,skip=0,had=0;const sk=new Set();
+  let add=0,skip=0,had=0;const sk=new Set();
   const D=wDots(w).filter(d=>d.s===curSheet&&d.x>=x0&&d.x<=x1&&d.y>=y0&&d.y<=y1);if(!D.length)return toast('Không có chấm nào trong khung kéo','warn',1800);
-  imbApply(w,it,()=>D.forEach(d=>{if(d.it===it){had++;return}if(d.it&&own.has(d.it)){skip++;sk.add(d.it);return}d.it=it;add++}));
+  imbApply(w,it,()=>D.forEach(d=>{if(dIts(d).includes(it)){had++;return}const o=imbOther(w,d,it);if(o){skip++;sk.add(o);return}dSet(d,[...dIts(d),it]);add++}));
   toast(`Item ${it}: +${add} chấm`+(had?`, ${had} chấm đã có sẵn`:'')+(skip?`, bỏ qua ${skip} chấm của Item ${[...sk].join(', ')}`:''),skip?'warn':'ok',skip?3500:1800)}
 document.addEventListener('pointerdown',e=>{if(!imbSlot)return;const v=$('viewer');if(!v||!v.contains(e.target))return;
   if(e.button===1||(e.button===0&&e.shiftKey))return;
@@ -113,28 +124,28 @@ document.addEventListener('contextmenu',e=>{if(imbSlot&&$('viewer').contains(e.t
 document.addEventListener('keydown',e=>{if(!imbSlot)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();imbToggle(null)}},true);
 /* vòng màu item quanh chấm đã gán (vẽ sau lớp chấm) */
 function imbDraw(){const sv=$('overlay');if(!sv)return;const old=sv.querySelector('#imbG');if(old)old.remove();if(!vp1||(typeof cadModel!=='undefined'&&cadModel&&cadMode))return;
-  const w=getW(selUid);if(!w)return;const col=new Map(imkItems(w).map(x=>[x.item,x.col]));if(!col.size)return;
+  const w=getW(selUid);if(!w)return;const L=imkItems(w),ag=imkActG(w),col=new Map(L.filter(x=>ag==null||x.g===ag).map(x=>[x.item,x.col]));if(!col.size)return;
   const R=typeof dotRadius==='function'?dotRadius():4,g=svgEl('g',{id:'imbG',style:'pointer-events:none'});
-  wDots(w).forEach(d=>{if(d.s!==curSheet||!d.it||!col.has(d.it))return;const c=toView(d.x,d.y),cl=col.get(d.it),hot=d.it===imkHot;
-    g.appendChild(svgEl('circle',{cx:c.x,cy:c.y,r:R*(hot?1.9:1.55),fill:'none',stroke:cl,'stroke-width':R*(hot?0.7:0.45)}))});
-  if(imbSlot){const it=imbItem();wDots(w).forEach(d=>{if(d.s!==curSheet||d.it&&col.has(d.it))return;const c=toView(d.x,d.y);
+  wDots(w).forEach(d=>{if(d.s!==curSheet)return;const c=toView(d.x,d.y);dIts(d).filter(x=>col.has(x)).forEach((x,k)=>{const hot=x===imkHot;
+    g.appendChild(svgEl('circle',{cx:c.x,cy:c.y,r:R*((hot?1.9:1.55)+k*0.75),fill:'none',stroke:col.get(x),'stroke-width':R*(hot?0.7:0.45)}))})});
+  if(imbSlot){wDots(w).forEach(d=>{if(d.s!==curSheet||dIts(d).some(x=>col.has(x)))return;const c=toView(d.x,d.y);
     g.appendChild(svgEl('circle',{cx:c.x,cy:c.y,r:R*1.55,fill:'none',stroke:'#868e96','stroke-width':R*0.3,'stroke-dasharray':`${R*0.5} ${R*0.35}`}))})}
   if(g.firstChild)sv.appendChild(g)}
 /* dòng "Chấm của item" trong từng khung Đối chiếu BOM */
 function imbPanel(){const host=$('cDet'),w=getW(selUid);if(!host||!w||cTab==='cad'||cTab==='list'||cTab==='set')return;
-  const L=imkItems(w);if(!L.length)return;const free=imbFree(w).length,tot=wDots(w).length;
+  const L=imkItems(w);if(!L.length)return;const tot=wDots(w).length,ng=imkNG(w),firstG=new Map();L.forEach(x=>{if(!firstG.has(x.g))firstG.set(x.g,x.slot)});
   L.forEach((x,k)=>{const el=host.querySelector(`[data-k="${bomK('qtyUse',x.slot)}"]`)||host.querySelector(`[data-k="${bomK('ptsPer',x.slot)}"]`);if(!el)return;
     let row=el.closest('.row2')||el.parentNode;if(!row||row.nextElementSibling&&row.nextElementSibling.dataset&&row.nextElementSibling.dataset.imb)return;
     const n=imbDots(w,x.item).length,on=imbSlot===x.slot;
     const lb=document.createElement('label');lb.dataset.imb='l';lb.textContent='Chấm của item';
     const dv=document.createElement('div');dv.className='row2';dv.dataset.imb=String(x.slot);dv.style.cssText='flex-wrap:wrap;gap:4px 6px;align-items:center;min-width:0';
-    dv.innerHTML=`<button class="sm${on?' on':''}" data-imbbtn="${x.slot}" style="white-space:nowrap" title="Bôi (kéo khung / bấm) các chấm trên bản vẽ thuộc Item ${esc(x.item)}. Số chấm đã bôi = Tổng point của item.">🖌 Bôi chấm</button><span style="white-space:nowrap;display:inline-flex;align-items:center;gap:3px" title="${n?n+' chấm đã bôi cho Item '+esc(x.item)+' → Tổng point '+n:'Chưa bôi chấm nào cho Item '+esc(x.item)}"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid ${x.col}"></span><b style="color:${x.col}">${n}</b><span class="small">chấm</span></span>${n?`<button class="sm" data-imbclr="${x.slot}" style="padding:0 5px" title="Bỏ gán mọi chấm của Item ${esc(x.item)} (chấm vẫn còn)">✖</button>`:''}${k===0&&tot?`<span class="small muted" style="margin-left:auto;white-space:nowrap" title="Số chấm của mối hàn chưa gán cho item nào">còn ${free}/${tot} chưa gán</span>`:''}`;
+    dv.innerHTML=`<button class="sm${on?' on':''}" data-imbbtn="${x.slot}" style="white-space:nowrap" title="Bôi (kéo khung / bấm) các chấm trên bản vẽ thuộc Item ${esc(x.item)}. Số chấm đã bôi = Tổng point của item.">🖌 Bôi chấm</button><span style="white-space:nowrap;display:inline-flex;align-items:center;gap:3px" title="${n?n+' chấm đã bôi cho Item '+esc(x.item)+' → Tổng point '+n:'Chưa bôi chấm nào cho Item '+esc(x.item)}"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:2px solid ${x.col}"></span><b style="color:${x.col}">${n}</b><span class="small">chấm</span></span>${n?`<button class="sm" data-imbclr="${x.slot}" style="padding:0 5px" title="Bỏ gán mọi chấm của Item ${esc(x.item)} (chấm vẫn còn)">✖</button>`:''}${firstG.get(x.g)===x.slot&&tot?`<span class="small muted" style="margin-left:auto;white-space:nowrap" title="Số chấm của mối hàn chưa gán cho item nào${ng>1?' của phần hàn '+(x.g+1)+' (mỗi phần hàn gán riêng, dùng lại được cùng chấm)':''}">${ng>1?'phần '+(x.g+1)+': ':''}còn ${imbFree(w,x.g).length}/${tot} chưa gán</span>`:''}`;
     row.after(lb);lb.after(dv)});
   if(imbSlot&&!L.some(x=>x.slot===imbSlot))imbToggle(null)}
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-imbbtn],[data-imbclr]');if(!t)return;e.preventDefault();
   if(t.dataset.imbbtn)return imbToggle(+t.dataset.imbbtn);
   const w=getW(selUid),s=+t.dataset.imbclr,it=w&&imkSlotItem(w,s);if(!it)return;
-  pushUndo();const D=imbDots(w,it);D.forEach(d=>delete d.it);imbReset(w,it,D.length);refreshAll();if(imbSlot)imbHint();toast(`Đã bỏ gán chấm của Item ${it}`,'ok',1500)});
+  pushUndo();const D=imbDots(w,it);D.forEach(d=>dSet(d,dIts(d).filter(x=>x!==it)));imbReset(w,it,D.length);refreshAll();if(imbSlot)imbHint();toast(`Đã bỏ gán chấm của Item ${it}`,'ok',1500)});
 drawOverlay1=(o=>function(){const r=o.apply(this,arguments);try{imbDraw()}catch(e){console.error(e)}return r})(drawOverlay1);
 renderC=(o=>function(){const r=o.apply(this,arguments);try{imbPanel()}catch(e){console.error(e)}return r})(renderC);
 document.addEventListener('DOMContentLoaded',()=>{const o=renderC;renderC=function(){const r=o.apply(this,arguments);try{imbPanel()}catch(e){console.error(e)}return r}});
