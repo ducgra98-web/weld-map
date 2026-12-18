@@ -41,10 +41,31 @@ function colHeadUi(){const t=$('eTbl');if(!t)return;const r1=t.querySelectorAll(
   if(jt&&!jt.dataset.colh){mark(jt,'Bấm để chọn Weld Type cho tất cả mối hàn trong bảng');
     jt.addEventListener('click',e=>{e.stopPropagation();colAllMenu(jt,'jt','Weld Type',WME_JT,(w,v)=>{if(w.jointType===v)return false;w.jointType=v;if(typeof sizeFill==='function')try{sizeFill(w)}catch(_){}return true})})}
   if(wp&&!wp.dataset.colh){mark(wp,'Bấm để chọn WPS cho tất cả mối hàn trong bảng');
-    wp.addEventListener('click',e=>{e.stopPropagation();
-      const items=[['__auto','⚡ Tự chọn WPS (theo loại hàn, vật liệu, chiều dày)']].concat((S.wpsDb||[]).map(d=>[d.no,d.no])).concat([['','TBC (bỏ WPS)']]);
-      colAllMenu(wp,'wps','WPS',items,(w,v)=>{if(v==='__auto'){if(typeof wpsAutoEval!=='function')return false;const b=JSON.stringify([w.wps,w.wps2,w.wps3,w.wps4,w.wps5]);
-          const pk=wpsAutoEval(w).pick;if(!pk||!pk.length)return false;wpsAutoSet(w,pk);w.wpsAuto=true;w.wpsOverride=false;return JSON.stringify([w.wps,w.wps2,w.wps3,w.wps4,w.wps5])!==b}
-        if((w.wps||'')===v&&!w.wps2&&!w.wpsAuto)return false;(typeof WPS_KEYS!=='undefined'?WPS_KEYS:['wps','wps2']).forEach(x=>w[x]='');w.wps=v;w.wpsAuto=false;w.wpsOverride=false;w.wpsOverrideReason='';return true})})}}
+    wp.addEventListener('click',e=>{e.stopPropagation();wpsAllMenu(wp)})}}
+/* v2.50.5: menu WPS ở tên cột cho tick nhiều WPS 1 lúc (tối đa 5, theo thứ tự tick) rồi bấm Áp dụng */
+function wpsApplyAll(fn,label){const ws=wmRows(eSheet?'sheet':'all',eSheet).map(r=>r.w);if(!ws.length)return;pushUndo();let n=0;ws.forEach(w=>{if(fn(w))n++});
+  if(!n){undoStack.pop();return toast(label==='__auto'?'Không tìm được WPS phù hợp cho mối hàn nào, WPS giữ nguyên':'WPS không đổi ở mối hàn nào','warn',2500)}
+  refreshAll();toast(`Đã đổi WPS cho ${n} mối hàn`+(label==='__auto'&&n<ws.length?`, ${ws.length-n} mối hàn không tìm được WPS nên giữ nguyên`:'')+' (Ctrl+Z để hoàn tác)','ok',3500)}
+function wpsAllMenu(th){const old=$('ndtAllMenu');if(old){const same=old.dataset.k==='wps';old.remove();if(same)return}
+  const KS=(typeof WPS_KEYS!=='undefined'?WPS_KEYS:['wps','wps2']),MAX=KS.length,db=(S.wpsDb||[]).map(d=>d.no).filter(Boolean);let pick=[];
+  const m=document.createElement('div');m.id='ndtAllMenu';m.dataset.k='wps';
+  m.style.cssText='position:fixed;z-index:9999;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:220px;max-height:70vh;overflow:auto';
+  m.innerHTML=`<div class="small muted" style="padding:2px 6px">WPS cho mọi mối hàn (${esc(eSheet?'tờ '+eSheet:'tất cả các tờ')})</div>`
+    +`<button class="sm" data-wpa="auto" style="text-align:left">⚡ Tự chọn WPS (theo loại hàn, vật liệu, chiều dày)</button>`
+    +`<div class="small muted" style="padding:4px 6px 0">Tick 1 hoặc nhiều WPS (tối đa ${MAX}):</div>`
+    +db.map((no,i)=>`<label data-wpi="${i}" style="display:flex;align-items:center;gap:6px;padding:3px 6px;border:1px solid var(--line,#999);border-radius:4px;cursor:pointer;user-select:none"><input type="checkbox" data-wpc="${i}" style="margin:0"><span style="flex:1">${esc(no)}</span><b class="wpaN small" style="min-width:14px;text-align:right"></b></label>`).join('')
+    +`<div style="display:flex;gap:4px;align-items:center;padding-top:2px"><button class="sm primary" data-wpa="ok" disabled style="flex:1">Áp dụng</button><span class="small muted" data-wpa-cnt></span></div>`
+    +`<button class="sm" data-wpa="tbc" style="text-align:left">TBC (bỏ WPS)</button>`;
+  document.body.appendChild(m);const r=th.getBoundingClientRect();m.style.left=Math.max(4,Math.min(r.left,window.innerWidth-m.offsetWidth-6))+'px';m.style.top=(r.bottom+2)+'px';
+  const ui=()=>{m.querySelectorAll('[data-wpc]').forEach(c=>{const i=+c.dataset.wpc,k=pick.indexOf(i);c.checked=k>=0;c.disabled=k<0&&pick.length>=MAX;c.closest('label').querySelector('.wpaN').textContent=k>=0&&pick.length>1?String(k+1):''});
+    const ok=m.querySelector('[data-wpa="ok"]');ok.disabled=!pick.length;ok.textContent=pick.length?`Áp dụng ${pick.length} WPS`:'Áp dụng';m.querySelector('[data-wpa-cnt]').textContent=pick.length?pick.length+'/'+MAX:''};
+  m.addEventListener('change',e=>{const c=e.target.closest('[data-wpc]');if(!c)return;const i=+c.dataset.wpc,k=pick.indexOf(i);if(c.checked&&k<0&&pick.length<MAX)pick.push(i);else if(!c.checked&&k>=0)pick.splice(k,1);ui()});
+  m.addEventListener('click',e=>{const b=e.target.closest('[data-wpa]');if(!b)return;const a=b.dataset.wpa;
+    if(a==='ok'){if(!pick.length)return;const L=pick.map(i=>db[i]);m.remove();
+      wpsApplyAll(w=>{const b0=JSON.stringify(KS.map(x=>w[x]||''));KS.forEach((x,j)=>w[x]=L[j]||'');w.wpsAuto=false;w.wpsOverride=false;w.wpsOverrideReason='';return JSON.stringify(KS.map(x=>w[x]||''))!==b0},'list');return}
+    m.remove();
+    if(a==='auto')wpsApplyAll(w=>{if(typeof wpsAutoEval!=='function')return false;const b0=JSON.stringify(KS.map(x=>w[x]||''));const pk=wpsAutoEval(w).pick;if(!pk||!pk.length)return false;wpsAutoSet(w,pk);w.wpsAuto=true;w.wpsOverride=false;return JSON.stringify(KS.map(x=>w[x]||''))!==b0},'__auto');
+    else if(a==='tbc')wpsApplyAll(w=>{if(KS.every(x=>!w[x]))return false;KS.forEach(x=>w[x]='');w.wpsAuto=false;w.wpsOverride=false;w.wpsOverrideReason='';return true},'tbc')});
+  ui()}
 renderE=(o=>function(){const r=o.apply(this,arguments);try{colHeadUi()}catch(e){console.error(e)}return r})(renderE);
 document.addEventListener('click',e=>{const m=$('ndtAllMenu');if(m&&!m.contains(e.target)&&!e.target.closest('th[data-colh],th[data-ndth]'))m.remove()},true);
