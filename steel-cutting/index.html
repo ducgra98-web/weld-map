@@ -2,6 +2,255 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!--fabui--><script data-fab="cfg">window.__FAB_UI_PAGE={"id": "steel-cutting", "mode": "style"};</script><script data-fab="ui">
+/* ===== Tùy chọn giao diện dùng chung (sáng/tối, phông chữ, trang chủ) – fabtools-ui =====
+   Lưu trong localStorage (cùng trang web nên mọi công cụ dùng chung). Không đổi chức năng công cụ. */
+(function () {
+  'use strict';
+  if (window.__fabUi) return;
+  var P = window.__FAB_UI_PAGE || {};
+  var KEY = 'fabtools-ui', ver = 1;
+  var D = { theme: '', font: '', fpos: 'right', hub: 1, hubW: 340, cards: 'full', hide: [] };
+  var FONTS = [['', 'Mặc định của công cụ'], ['"Segoe UI",Arial,sans-serif', 'Segoe UI'], ['Arial,Helvetica,sans-serif', 'Arial'], ['Tahoma,Verdana,sans-serif', 'Tahoma'], ['Calibri,"Segoe UI",sans-serif', 'Calibri'], ['Verdana,Tahoma,sans-serif', 'Verdana'], ['Roboto,"Segoe UI",Arial,sans-serif', 'Roboto']];
+  function load() { var o = {}; try { o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { o = {}; } var r = {}; for (var k in D) r[k] = o[k] !== undefined ? o[k] : D[k]; if (!Array.isArray(r.hide)) r.hide = []; return r; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  var S = load();
+  if (S.theme !== 'dark' && S.theme !== 'light' && S.theme !== 'system') {
+    /* lần đầu: giữ theo lựa chọn cũ của công cụ này nếu có, còn lại là nền tối */
+    var t0 = 'dark';
+    try { if (P.mode === 'body' && P.key) { var v0 = localStorage.getItem(P.key); if (v0 !== null && v0 === P.lv) t0 = 'light'; } } catch (e) { }
+    S.theme = t0; save();
+  }
+  var mq = null; try { mq = window.matchMedia('(prefers-color-scheme: dark)'); } catch (e) { }
+  function eff() { return S.theme === 'system' ? (mq && !mq.matches ? 'light' : 'dark') : (S.theme === 'light' ? 'light' : 'dark'); }
+
+  /* ---------- đổi màu tự động cho trang chỉ có 1 kiểu nền ---------- */
+  function rgb(h) { h = h.replace('#', ''); if (h.length === 3) h = h.replace(/(.)/g, '$1$1'); var n = parseInt(h, 16); return 'rgb(' + (n >> 16 & 255) + ', ' + (n >> 8 & 255) + ', ' + (n & 255) + ')'; }
+  var TO_LIGHT = 'any:#171b22>#eef1f5,#20252e>#ffffff,#353d4a>#d6dce5,#d6dce5>#17202e,#8d98aa>#667085,#3f7fd1>#2f6db8,#13917e>#0e7a6a,#0d1117>#e9eef5,' +
+    '#2a313c>#f3f5f8,#404a59>#c5ccd6,#181d25>#ffffff,#3c4553>#c5ccd6,#1d2735>#e8f0fb,#2e4260>#b9cde8,#b5c6de>#24436b,#a9b4c6>#4a5866,#262c37>#eef1f6,#2d3440>#e1e5ea,' +
+    '#7fb0ff>#1f5fb0,#a9cbff>#163f73,#cfe0ff>#17406f,#232b38>#e3edfb,#262d39>#eef3fa,#9fb0c6>#5b6b80,#e3c27a>#8a6100,#ff7b72>#c62828,#3a2f17>#fff4e0,#6b5420>#e8c98a,#f1dcaa>#7a4d00,' +
+    '#3b1f1d>#fde7e5,#6e3430>#efb3ad,#f3c4bf>#8c1d18,#1d3326>#e1f3e6,#2f5a3e>#a6d7b4,#cfe9d6>#1b5e30,#2d4466>#dbe7f8,#5b8fd6>#2f6db8,#22344d>#dbe7f8,#ff9b8f>#c0392b,' +
+    '#1b2029>#f7f8fb,#1d222a>#f2f4f7,#22262d>#e9edf2,#1d2128>#eef1f5,#cfd6e0>#2b3645,#c9cfd8>#3a4554,#0f1318>#5d6673,#1a1d22>#e9edf2,#5a6372>#a9b2bf,#7a8496>#8a94a3,' +
+    '#9fb6d6>#3d5f8f,#3a4250>#c9d1dc,#1b2333>#eef4fc,#6fd08c>#1b7f3b,#e3c26b>#8a6100,#ff8f87>#c62828,#b3443c>#c0504a,#7fd0a0>#1b7f3b,#2f8bff>#1f6fe0,#47505e>#c5ccd6,#28303c>#eef3fa,#2a3a55>#dbe7f8';
+  var TO_DARK = 'bg:#ffffff>#20252e,#fff>#20252e,#f3f5f8>#262c37,#f6f9fe>#1b293c,#fff3b0>#47371a,#c9d3de>#3a4352;' +
+    'fg:#1d2733>#d6dce5,#4a5866>#a9b4c6,#6b7785>#8d98aa;' +
+    'any:#f4f6f9>#171b22,#d6dbe1>#353d4a,#e1e5ea>#2d3440,#e8f0fb>#2a3a55,#0b63c5>#3f7fd1,#1a7f37>#4cc26e,#b26a00>#e0a23a,#c62828>#ff7b72';
+  function mkMap(spec) {
+    var m = {}; spec.split(';').forEach(function (part) {
+      var i = part.indexOf(':'); if (i < 0) return; var cat = part.slice(0, i);
+      part.slice(i + 1).split(',').forEach(function (p) { var a = p.split('>'); if (a.length < 2) return; var k = rgb(a[0].trim()); (m[k] = m[k] || {})[cat] = a[1].trim(); });
+    }); return m;
+  }
+  var MAP = null, TARGET = null;
+  if (P.mode === 'remap' && P.base === 'light') { MAP = mkMap(TO_DARK); TARGET = 'dark'; } else { MAP = mkMap(TO_LIGHT); TARGET = 'light'; }
+  function norm(c) { if (c.charAt(0) === '#') return rgb(c); var m = c.match(/rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/); return m ? 'rgb(' + m[1] + ', ' + m[2] + ', ' + m[3] + ')' : c; }
+  function mapVal(v, prop) {
+    var cat = /^background/.test(prop) ? 'bg' : (prop === 'color' || prop === 'fill' || prop === 'caret-color') ? 'fg' : 'other';
+    return v.replace(/#[0-9a-fA-F]{6}(?![0-9a-fA-F])|#[0-9a-fA-F]{3}(?![0-9a-fA-F])|rgba?\([^)]*\)/g, function (c) {
+      var e = MAP[norm(c)]; if (!e) return c; var to = e[cat] || e.any; if (!to) return c;
+      var a = c.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/); if (a) { var t = rgb(to).replace('rgb(', 'rgba(').replace(')', ', ' + a[1] + ')'); return t; }
+      return to;
+    });
+  }
+  function conv(rules) {
+    var out = '';
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      try {
+        if (r.type === 1) {
+          var s = r.style, d = '';
+          for (var j = 0; j < s.length; j++) { var p = s[j], v = s.getPropertyValue(p); if (!v) continue; var nv = mapVal(v, p); if (nv !== v) d += p + ':' + nv + (s.getPropertyPriority(p) ? ' !important' : '') + ';'; }
+          if (d) out += r.selectorText + '{' + d + '}\n';
+        } else if (r.type === 4) { var inner = conv(r.cssRules); if (inner) out += '@media ' + r.media.mediaText + '{' + inner + '}\n'; }
+        else if (r.type === 12) { var in2 = conv(r.cssRules); if (in2) out += '@supports ' + r.conditionText + '{' + in2 + '}\n'; }
+      } catch (e) { }
+    }
+    return out;
+  }
+  var done = typeof WeakSet === 'function' ? new WeakSet() : null, outs = [];
+  function wanted(el) {
+    if (el.getAttribute('data-fab') || el.id === 'darkTheme') return false;
+    if (P.mode === 'remap') return true;
+    return (el.textContent || '').indexOf('#fjxBtn') >= 0;   /* Kho Job dùng chung luôn là nền tối: đổi sang sáng */
+  }
+  function remapOne(el) {
+    if (!done || done.has(el) || !wanted(el) || !el.sheet) return;
+    done.add(el);
+    var txt = ''; try { txt = conv(el.sheet.cssRules); } catch (e) { return; }
+    if (!txt) return;
+    var o = document.createElement('style'); o.setAttribute('data-fab', 'map'); o.textContent = txt; outs.push(o);
+    o.media = eff() === TARGET ? 'all' : 'not all';
+    (document.body || document.head).appendChild(o);
+  }
+  function remapAll() { var a = document.querySelectorAll('style'); for (var i = 0; i < a.length; i++) remapOne(a[i]); }
+
+  /* ---------- CSS của phần tùy chọn ---------- */
+  var BASE_CSS =
+    'html[data-fab-theme=light]{color-scheme:light}html[data-fab-theme=dark]{color-scheme:dark}' +
+    'html[data-fab-fpos=left] #fjxBtn{right:auto!important;left:14px!important}html[data-fab-fpos=left] #fjxPdfQ{left:auto!important;right:14px!important}' +
+    '#fabUiBtn{cursor:pointer;white-space:nowrap}#fabUiBtn.fab-h{margin-left:auto;background:transparent;color:inherit;border:1px solid rgba(140,152,170,.55);border-radius:5px;padding:3px 11px;font:600 12.5px "Segoe UI",Arial,sans-serif}#fabUiBtn.fab-h:hover{border-color:#5b8fd6}' +
+    '#fabUiBtn.fab-f{position:fixed;right:14px;bottom:92px;z-index:2147483000;background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:16px;padding:5px 12px;font:600 12.5px "Segoe UI",Arial,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.35)}html[data-fab-fpos=left] #fabUiBtn.fab-f{right:auto;left:14px}' +
+    '#fabUiBg{position:fixed;inset:0;z-index:2147483005;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center}' +
+    '#fabUiP{--b:#20252e;--h:#0d1117;--t:#d6dce5;--m:#8d98aa;--l:#353d4a;--i:#181d25;--k:#2a313c;--kb:#404a59;--on:#2d4466;--onb:#5b8fd6;background:var(--b);color:var(--t);border:1px solid var(--l);border-radius:10px;width:min(560px,94vw);max-height:90vh;display:flex;flex-direction:column;font:13.5px/1.45 "Segoe UI",Arial,sans-serif;box-shadow:0 16px 48px rgba(0,0,0,.55);text-align:left}' +
+    'html[data-fab-theme=light] #fabUiP{--b:#fff;--h:#e9eef5;--t:#17202e;--m:#667085;--l:#d6dce5;--i:#fff;--k:#f3f5f8;--kb:#c5ccd6;--on:#dbe7f8;--onb:#2f6db8}' +
+    '#fabUiP .hd{display:flex;align-items:center;gap:8px;padding:11px 16px;background:var(--h);border-bottom:1px solid var(--l);border-radius:10px 10px 0 0}#fabUiP .hd b{flex:1;font-size:15px}' +
+    '#fabUiP .bd{padding:6px 16px 12px;overflow:auto}#fabUiP .ft{display:flex;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--l)}#fabUiP .ft span{flex:1}' +
+    '#fabUiP h4{margin:14px 0 6px;font-size:12px;color:var(--m);text-transform:uppercase;letter-spacing:.5px;font-weight:600}' +
+    '#fabUiP button,#fabUiP select{font:inherit;font-size:13px;background:var(--k);color:var(--t);border:1px solid var(--kb);border-radius:5px;padding:5px 11px;cursor:pointer;min-height:0;width:auto;margin:0}#fabUiP button:hover{border-color:var(--onb)}' +
+    '#fabUiP button.on{background:var(--on);border-color:var(--onb);font-weight:600}#fabUiP button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#fabUiP .x{background:none;border:none;font-size:18px;line-height:1;padding:0 4px;color:var(--m)}' +
+    '#fabUiP .seg{display:flex;gap:6px;flex-wrap:wrap}#fabUiP .mu{color:var(--m);font-size:12px;margin-top:5px}#fabUiP kbd{border:1px solid var(--kb);border-radius:3px;padding:0 4px;font:11.5px Consolas,monospace;background:var(--k)}' +
+    '#fabUiP label{display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0;cursor:pointer;color:var(--t)}#fabUiP input[type=checkbox]{margin:0;width:auto;height:auto;accent-color:#2f6db8}#fabUiP input[type=range]{flex:1;max-width:240px;accent-color:#2f6db8;padding:0;background:none;border:none}' +
+    '#fabUiP .tl{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}';
+  var st, stDyn;
+  function dynCss() {
+    var c = '';
+    if (S.font) { var sel = ['body', 'body *:not(.mono):not(code):not(kbd):not(pre)']; c += sel.join(',') + '{font-family:' + S.font + '!important}'; }
+    if (P.id === 'home') {
+      if (!S.hub) c += '#jobsHub{display:none!important}';
+      else { var w = Math.max(240, Math.min(560, +S.hubW || 340)); c += '#jobsHub{flex:0 0 ' + w + 'px!important}'; }
+      if (S.cards === 'compact') c += 'a.tool p{display:none}a.tool{padding:10px 12px!important}a.tool .top{margin-bottom:4px}a.tool .ico{width:48px;height:32px}.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))!important;gap:8px!important}';
+      S.hide.forEach(function (h) { if (/^[a-z0-9-]+$/.test(h)) c += 'a.tool[href^="' + h + '/"]{display:none!important}'; });
+    }
+    if (P.extraLight) c += P.extraLight;
+    if (P.extraDark) c += P.extraDark;
+    return c;
+  }
+  function ensureCss() {
+    if (!st) { st = document.createElement('style'); st.setAttribute('data-fab', 'ui'); st.textContent = BASE_CSS; }
+    if (!stDyn) { stDyn = document.createElement('style'); stDyn.setAttribute('data-fab', 'dyn'); }
+    var host = document.body || document.head;
+    if (st.parentNode !== host) host.appendChild(st);
+    if (stDyn.parentNode !== host) host.appendChild(stDyn);
+    stDyn.textContent = dynCss();
+  }
+
+  /* ---------- áp dụng ---------- */
+  var syncing = false;
+  function applyBody() {
+    if (P.mode !== 'body' || !document.body) return;
+    var dk = eff() === 'dark';
+    syncing = true;
+    try {
+      if (typeof window.uiTheme === 'function' && P.uiTheme) window.uiTheme(dk);
+      document.body.classList.toggle('dark', dk);
+    } catch (e) { }
+    syncing = false;
+  }
+  function apply() {
+    var th = eff(), html = document.documentElement;
+    html.setAttribute('data-fab-theme', th); html.setAttribute('data-fab-fpos', S.fpos === 'left' ? 'left' : 'right');
+    if (P.mode === 'body' && P.key) { try { localStorage.setItem(P.key, th === 'dark' ? P.dv : P.lv); } catch (e) { } }
+    applyBody();
+    var dt = document.getElementById('darkTheme'); if (dt) dt.media = th === 'dark' ? 'all' : 'not all';
+    for (var i = 0; i < outs.length; i++) outs[i].media = th === TARGET ? 'all' : 'not all';
+    if (document.body) ensureCss();
+  }
+  apply();
+  /* trước khi trang vẽ xong: đặt nền ngay khi <body> và #darkTheme xuất hiện */
+  try {
+    var early = new MutationObserver(function (ms) {
+      for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) {
+        var n = ms[i].addedNodes[j]; if (n.nodeType !== 1) continue;
+        if (n.tagName === 'BODY') { applyBody(); early.observe(n, { childList: true }); }
+        else if (n.id === 'darkTheme') n.media = eff() === 'dark' ? 'all' : 'not all';
+      }
+    });
+    early.observe(document.documentElement, { childList: true });
+    document.addEventListener('DOMContentLoaded', function () { early.disconnect(); });
+  } catch (e) { }
+
+  /* ---------- bảng tùy chọn ---------- */
+  var bg = null;
+  function h(tag, attrs, kids) { var e = document.createElement(tag); for (var k in attrs || {}) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'on') e.onclick = attrs[k]; else e.setAttribute(k, attrs[k]); } (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; }
+  function seg(opts, cur, fn) { return h('div', { 'class': 'seg' }, opts.map(function (o) { return h('button', { 'class': o[0] === cur ? 'on' : '', text: o[1], on: function () { fn(o[0]); } }); })); }
+  function set(k, v) { S[k] = v; save(); apply(); render(); }
+  function render() {
+    if (!bg) return;
+    var p = bg.firstChild, bd = p.querySelector('.bd'); bd.innerHTML = '';
+    bd.appendChild(h('h4', { text: 'Chế độ màu' }));
+    bd.appendChild(seg([['dark', '☾ Tối'], ['light', '☀ Sáng'], ['system', '◐ Theo Windows']], S.theme, function (v) { set('theme', v); }));
+    bd.appendChild(h('div', { 'class': 'mu', text: 'Áp dụng cho trang chủ và mọi công cụ.' + (S.theme === 'system' ? ' Hiện đang: ' + (eff() === 'dark' ? 'tối' : 'sáng') + '.' : '') }));
+    bd.appendChild(h('h4', { text: 'Phông chữ' }));
+    var sel = h('select'); FONTS.forEach(function (f) { var o = h('option', { value: f[0], text: f[1] }); if (f[0] === S.font) o.selected = true; sel.appendChild(o); });
+    sel.onchange = function () { set('font', sel.value); }; bd.appendChild(sel);
+    bd.appendChild(h('h4', { text: 'Cỡ chữ' }));
+    var mu = h('div', { 'class': 'mu' }); mu.innerHTML = 'Bấm <kbd>Ctrl</kbd> + <kbd>+</kbd> để phóng to, <kbd>Ctrl</kbd> + <kbd>−</kbd> để thu nhỏ, <kbd>Ctrl</kbd> + <kbd>0</kbd> để về 100%. Trình duyệt tự nhớ mức này cho cả bộ công cụ.'; bd.appendChild(mu);
+    bd.appendChild(h('h4', { text: 'Vị trí nút 📁 Job' + (P.id === 'home' ? ' (trong công cụ)' : '') }));
+    bd.appendChild(seg([['right', 'Góc phải dưới'], ['left', 'Góc trái dưới']], S.fpos === 'left' ? 'left' : 'right', function (v) { set('fpos', v); }));
+    if (P.id === 'home') {
+      bd.appendChild(h('h4', { text: 'Trang chủ' }));
+      var cb = h('input', { type: 'checkbox' }); cb.checked = !!S.hub; cb.onchange = function () { set('hub', cb.checked ? 1 : 0); };
+      bd.appendChild(h('label', {}, [cb, 'Hiện Kho Job bên trái']));
+      if (S.hub) {
+        var rg = h('input', { type: 'range', min: '240', max: '560', step: '10', value: String(+S.hubW || 340) }), rv = h('span', { 'class': 'mu', text: (+S.hubW || 340) + ' px' });
+        rg.oninput = function () { S.hubW = +rg.value; rv.textContent = rg.value + ' px'; ensureCss(); }; rg.onchange = function () { save(); };
+        bd.appendChild(h('label', {}, ['Độ rộng Kho Job', rg, rv]));
+      }
+      bd.appendChild(h('div', { 'class': 'mu', text: 'Thẻ công cụ' }));
+      bd.appendChild(seg([['full', 'Đầy đủ'], ['compact', 'Gọn (ẩn mô tả)']], S.cards === 'compact' ? 'compact' : 'full', function (v) { set('cards', v); }));
+      bd.appendChild(h('div', { 'class': 'mu', text: 'Công cụ hiện trên trang chủ' }));
+      var tl = h('div', { 'class': 'tl' });
+      Array.prototype.forEach.call(document.querySelectorAll('a.tool'), function (a) {
+        var m = (a.getAttribute('href') || '').match(/^([a-z0-9-]+)\//); if (!m) return; var id = m[1];
+        var c = h('input', { type: 'checkbox' }); c.checked = S.hide.indexOf(id) < 0;
+        c.onchange = function () { var x = S.hide.filter(function (z) { return z !== id; }); if (!c.checked) x.push(id); set('hide', x); };
+        var t = a.querySelector('h3'); tl.appendChild(h('label', {}, [c, t ? t.textContent : id]));
+      });
+      bd.appendChild(tl);
+    }
+  }
+  function close() { if (bg) { bg.remove(); bg = null; document.removeEventListener('keydown', esc, true); } }
+  function esc(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+  function open() {
+    if (bg) return close();
+    ensureCss();
+    bg = h('div', { id: 'fabUiBg' }, [h('div', { id: 'fabUiP' }, [
+      h('div', { 'class': 'hd' }, [h('b', { text: '⚙ Tùy chọn giao diện' }), h('button', { 'class': 'x', title: 'Đóng', text: '×', on: close })]),
+      h('div', { 'class': 'bd' }),
+      h('div', { 'class': 'ft' }, [h('button', { text: 'Khôi phục mặc định', on: function () { S = JSON.parse(JSON.stringify(D)); S.theme = 'dark'; save(); apply(); render(); } }), h('span'), h('button', { 'class': 'p', text: 'Xong', on: close })])
+    ])]);
+    bg.addEventListener('mousedown', function (e) { if (e.target === bg) close(); });
+    document.body.appendChild(bg); document.addEventListener('keydown', esc, true); render();
+  }
+  function addButton() {
+    if (document.getElementById('fabUiBtn')) return;
+    var b = document.createElement('button'); b.id = 'fabUiBtn'; b.type = 'button';
+    b.title = 'Tùy chọn giao diện: nền sáng / tối, phông chữ' + (P.id === 'home' ? ', trang chủ' : '');
+    b.textContent = P.id === 'home' ? '⚙ Tùy chọn' : '⚙ Giao diện';
+    b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); open(); };
+    var act = document.querySelector('body > header .act') || document.querySelector('header .act');
+    var hd = document.querySelector('body > header') || document.querySelector('header');
+    if (P.id !== 'home' && act) act.appendChild(b);
+    else if (hd) { b.className = 'fab-h'; hd.appendChild(b); }
+    else { b.className = 'fab-f'; document.body.appendChild(b); }
+  }
+
+  function init() {
+    ensureCss(); apply(); remapAll(); addButton();
+    try {
+      var mo = new MutationObserver(function (ms) {
+        for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeType === 1 && n.tagName === 'STYLE') remapOne(n); }
+      });
+      mo.observe(document.head, { childList: true }); mo.observe(document.body, { childList: true });
+    } catch (e) { }
+    if (P.mode === 'body') {
+      /* nút nền sáng/tối riêng của công cụ vẫn dùng được, và đổi luôn cho mọi công cụ */
+      try {
+        new MutationObserver(function () {
+          if (syncing) return; var dk = document.body.classList.contains('dark');
+          if (dk !== (eff() === 'dark')) { S.theme = dk ? 'dark' : 'light'; save(); apply(); render(); }
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      } catch (e) { }
+    }
+    setTimeout(function () { remapAll(); apply(); }, 800);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  window.addEventListener('storage', function (e) { if (e.key === KEY) { S = load(); apply(); render(); } });
+  if (mq) { var onMq = function () { if (S.theme === 'system') { apply(); render(); } }; if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq); }
+  window.__fabUi = { open: open, get: function () { return JSON.parse(JSON.stringify(S)); }, theme: eff, v: ver };
+})();
+
+</script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>STEEL PLATE CUTTING &amp; MTO TOOL</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
