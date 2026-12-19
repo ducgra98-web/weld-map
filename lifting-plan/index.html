@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.4.1</title>
+<title>JEN LIFTING PLAN GENERATOR v1.5.0</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -429,6 +429,8 @@ body.dark .badge.ok{background:#1d3326;color:#7fd99a}body.dark .badge.bad{backgr
 body.dark .pager{color:var(--ink)}body.dark a{color:#7fb0ff}body.dark nav#nav a{color:var(--ink)}
 body.dark .mask{background:#000a}
 
+/* v1.5: điểm kéo trên hình KH */
+#sheet .ohh{cursor:move}#vDraw.pick,#vDraw.pick #sheet svg{cursor:crosshair}
 /* v1.4: job cards show the client's AFC lifting view */
 .card .jthumb{position:relative;height:190px;background:#fff;border:1px solid #e3e9f1;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .card .jthumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
@@ -440,7 +442,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.4.1 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.5.0 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -504,8 +506,8 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.4.1';
-LP.BUILD = '2026-12-17';
+LP.VERSION = '1.5.0';
+LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
 LP.SRC_CHARTS = [{"id":"XGC100A","name":"Cẩu bánh xích XGC100A 100T","type":"crawler","capacity":100,"cw":"Rear counterweight 34 t","note":"Không gồm single top và hook block. * / ** theo bảng gốc.","source":"LIFTING PLAN TEST 3.dwg – OLE table (Table 1-1)","unit":"t","booms":[13.0,16.0,19.0,22.0,25.0,28.0,31.0,34.0,37.0],"rows":[[4.0,100.0,null,null,null,null,null,null,null,null],[5.0,84.9,81.5,77.1,null,null,null,null,null,null],[6.0,67.3,64.5,61.6,62.6,60.0,null,null,null,null],[7.0,52.4,52.3,54.4,52.4,50.4,48.6,47.0,null,null],[8.0,42.7,45.3,45.3,44.9,43.4,42.1,41.0,39.4,38.2],[9.0,38.3,38.2,38.1,38.1,38.0,37.0,35.9,34.9,33.9],[10.0,33.0,32.9,32.9,32.8,32.7,32.6,32.0,31.1,30.3],[12.0,25.8,25.7,25.6,25.5,25.4,25.4,25.3,25.1,25.0],[14.0,null,20.9,20.9,20.8,20.7,20.6,20.5,20.4,20.3],[16.0,null,null,17.5,17.4,17.3,17.2,17.1,17.0,16.9],[18.0,null,null,null,14.9,14.8,14.7,14.6,14.5,14.4],[20.0,null,null,null,13.0,12.9,12.8,12.7,12.5,12.4],[22.0,null,null,null,null,11.3,11.2,11.1,11.0,10.9],[24.0,null,null,null,null,null,10.0,9.9,9.7,9.6],[26.0,null,null,null,null,null,null,8.8,8.7,8.6],[28.0,null,null,null,null,null,null,7.9,7.8,7.7],[30.0,null,null,null,null,null,null,null,7.0,6.9],[32.0,null,null,null,null,null,null,null,null,6.3]]},{"id":"CC260","name":"Cẩu bánh xích 260T","type":"crawler","capacity":260,"cw":"115 (theo bảng tính gốc)","note":"Lifting Capacities Table 23–53 m","source":"LIFTING PLAN TEST 3.dwg – OLE table","unit":"t","booms":[23.0,26.0,29.0,32.0,35.0,38.0,41.0,44.0,47.0,50.0,53.0],"rows":[[5.5,260.0,null,null,null,null,null,null,null,null,null,null],[6.0,230.9,230.9,215.9,null,null,null,null,null,null,null,null],[7.0,191.1,191.1,191.0,191.0,183.9,172.9,null,null,null,null,null],[8.0,162.7,162.7,162.6,162.6,162.4,162.3,161.7,150.4,null,null,null],[9.0,141.5,141.5,141.3,141.4,141.2,141.0,140.8,139.1,135.5,127.2,127.2],[10.0,125.0,125.0,124.8,124.8,124.6,124.5,124.3,124.2,121.2,118.3,115.6],[11.0,111.8,111.8,111.6,111.6,111.4,111.3,111.0,111.0,109.4,107.0,104.7],[12.0,101.0,101.0,100.8,100.8,100.6,100.5,100.2,100.1,99.7,97.6,95.5],[13.0,91.9,92.0,91.8,91.8,91.6,91.5,91.2,91.1,90.9,89.6,87.8],[14.0,84.3,84.3,84.2,84.2,84.0,83.8,83.6,83.5,83.3,82.7,81.1],[15.0,77.9,77.9,77.7,77.7,77.5,77.3,77.1,76.9,71.6,71.4,71.1],[16.0,72.4,72.4,72.2,72.2,72.0,71.9,71.6,71.5,71.2,71.0,70.1],[17.0,67.0,67.1,67.1,67.1,67.0,66.9,66.8,66.7,66.4,66.2,65.6],[18.0,61.9,62.0,62.0,62.0,61.9,61.8,61.7,61.6,61.4,61.3,61.1],[19.0,57.4,57.6,57.5,57.6,57.5,57.4,57.2,57.1,57.0,56.8,56.6],[20.0,53.5,53.6,53.6,53.7,53.6,53.5,53.3,53.2,53.0,52.9,52.7],[22.0,null,47.1,47.0,47.1,47.0,46.9,46.7,46.6,46.4,46.3,46.1],[24.0,null,41.7,41.7,41.8,41.7,41.6,41.4,41.3,41.1,41.0,40.7],[26.0,null,null,37.3,37.4,37.3,37.2,37.0,37.0,36.8,36.6,36.4],[28.0,null,null,null,33.8,33.6,33.6,33.4,33.3,33.1,32.9,32.7],[30.0,null,null,null,null,30.5,30.4,30.2,30.2,30.0,29.8,29.6],[32.0,null,null,null,null,27.8,27.7,27.5,27.5,27.3,27.1,26.9],[34.0,null,null,null,null,null,25.4,25.2,25.2,24.9,24.8,24.5],[36.0,null,null,null,null,null,null,23.1,23.1,22.9,22.7,22.5],[38.0,null,null,null,null,null,null,null,21.3,21.1,20.9,20.7],[40.0,null,null,null,null,null,null,null,19.6,19.4,19.3,19.0],[42.0,null,null,null,null,null,null,null,null,18.0,17.8,17.6],[44.0,null,null,null,null,null,null,null,null,null,16.5,16.2],[46.0,null,null,null,null,null,null,null,null,null,null,15.0]]},{"id":"TC80","name":"Cẩu lốp 80T","type":"truck","capacity":80,"cw":"11.5 t","note":"Main boom 11.85–55 m; outrigger 8.075 × 7.9 m; 360°","source":"LIFTING PLAN TEST 3/4.dwg – OLE table","unit":"t","booms":[12.4,16.79,21.17,25.56,29.95,34.34,38.72,43.11,47.5],"rows":[[3.0,80.0,65.0,null,null,null,null,null,null,null],[3.5,75.0,63.0,45.0,null,null,null,null,null,null],[4.0,68.0,61.0,45.0,null,null,null,null,null,null],[5.0,58.0,54.0,43.0,38.0,32.0,null,null,null,null],[6.0,51.0,47.0,38.0,35.0,30.0,24.5,null,null,null],[7.0,43.5,42.0,34.5,32.0,28.0,22.5,null,null,null],[8.0,37.0,36.8,31.6,28.0,25.5,20.0,17.9,null,null],[9.0,30.5,29.9,28.2,26.5,23.8,18.9,16.9,null,null],[10.0,null,24.3,24.0,23.7,21.8,17.7,15.7,13.4,12.5],[12.0,null,17.1,16.9,17.9,18.6,16.6,14.9,13.0,11.0],[14.0,null,null,12.4,13.3,14.0,14.5,12.7,11.0,10.0],[16.0,null,null,9.3,10.3,10.9,11.4,11.0,9.5,9.0],[18.0,null,null,null,8.0,8.7,9.1,9.5,8.4,8.0],[20.0,null,null,null,null,7.0,7.4,7.7,7.3,7.2],[22.0,null,null,null,null,5.6,6.0,6.2,6.4,6.4],[24.0,null,null,null,null,null,5.0,5.2,5.3,5.4],[26.0,null,null,null,null,null,4.1,4.3,4.5,4.7],[28.0,null,null,null,null,null,3.2,3.4,3.7,3.9],[30.0,null,null,null,null,null,null,2.9,3.1,3.3],[32.0,null,null,null,null,null,null,null,2.6,2.8],[34.0,null,null,null,null,null,null,null,2.1,2.3],[36.0,null,null,null,null,null,null,null,null,1.8]]},{"id":"TC50","name":"Cẩu lốp 50T","type":"truck","capacity":50,"cw":"6.5 t","note":"Outrigger 6.1 × 7.1 m; 360°. Chỉ có tới R = 9 m (theo ảnh bạn gửi) – cần bổ sung.","source":"Ảnh bảng tải bạn gửi ngày 17/12/2026 (đơn vị kg, đã đổi sang t)","unit":"t","booms":[11.4,15.41,19.42,25.44,31.46,37.48,43.5],"rows":[[3,50.0,45.0,null,null,null,null,null],[3.5,50.0,45.0,null,null,null,null,null],[4,48.0,45.0,35.0,25.0,null,null,null],[4.5,45.0,43.0,33.0,25.0,null,null,null],[5,41.0,40.0,32.0,25.0,18.5,null,null],[5.5,36.5,36.0,29.0,25.0,18.5,null,null],[6,33.0,32.5,27.0,23.3,18.5,null,null],[7,27.0,26.6,24.5,21.0,18.5,14.0,null],[8,22.2,22.6,22.5,19.0,17.7,13.2,9.5],[9,17.5,18.0,17.6,17.0,16.3,12.5,9.5]]}];
@@ -779,6 +781,17 @@ LP.TEMPLATES = [
     procedure: P_COMBINED, trailer: true
   },
   {
+    id: 'LP-AM2', cat: 'overhead', name: 'Job AM – 2 cầu trục AL-GTC-040 / 041 (20T)', en: 'LIFTING SKID USING 2 OVERHEAD CRANES 20T',
+    src: [{ file: 'Lifting plan AL5627-07 (mẫu Giàu gửi 19.12.2026)', dwg: 'NÂNG HẠ SKID 24T SỬ DỤNG 2 CẦU TRỤC 20T – AM20 / AM10' }],
+    desc: 'Mẫu cho job AM: 2 cầu trục AL-GTC-040 và AL-GTC-041 (20T) vẽ lên hình bản vẽ AFC, mỗi móc 2 sling vào 2 tai nâng cùng đầu; có hình Setup Plan (module xếp chồng). Hình skid lấy theo bản vẽ AFC nạp vào.',
+    calc: ['Chia tải 2 cầu trục theo COG', 'Tải móc & % SWL từng cầu trục', 'Góc & tải sling, shackle', 'Chiều cao làm việc (Setup Plan)'],
+    hooks: [
+      H({ id: 'A', label: 'CẦU TRỤC AL-GTC-040 (20TON)', kind: 'overhead', oh: 'GTC040', fixed: true, labelAuto: false, scheme: 'direct2', points: ['P1', 'P3'], hookBlock: 0, gear: 0.5, hookHeightMax: null, sling: { wll: 25, len: 6, name: 'Round sling 25T x 6m' }, shackle: 13.5 }),
+      H({ id: 'B', label: 'CẦU TRỤC AL-GTC-041 (20TON)', kind: 'overhead', oh: 'GTC041', fixed: true, labelAuto: false, scheme: 'direct2', points: ['P2', 'P4'], hookBlock: 0, gear: 0.5, hookHeightMax: null, sling: { wll: 25, len: 6, name: 'Round sling 25T x 6m' }, shackle: 13.5 })],
+    load: { desc: 'AM20 MODULE', W: 25.94, L: 12485, B: 3973, H: 3351, cogX: 6322, cogY: 1785, pts: [[234, 337], [12252, 337], [234, 3637], [12252, 3637]] },
+    procedure: P_OH_TANDEM, trailer: true, ohDraw: true, setup: true, setupMaxH: 17000
+  },
+  {
     id: 'LP-09', cat: 'forklift', optional: true, name: 'Xe nâng (bổ sung)', en: 'FORKLIFT LIFTING (OPTIONAL)',
     src: [{ file: '— không có trong DWG —', dwg: 'Mẫu bổ sung. Trong DWG xe nâng chỉ dùng để chuyển gối kê.' }],
     desc: 'Mẫu bổ sung, không lấy từ bản vẽ gốc. Kiểm tra sức nâng tại tâm tải thực tế (cần bảng tải của hãng).',
@@ -817,7 +830,8 @@ LP.newProject = function (tplId, templates) {
     hooks: clone(T.hooks),
     factors: { CF: 1.0, dafAuto: true, DAF: 1.1, sklAuto: true, SKL: 1.1 },
     layout: { trailer: !!T.trailer, trailerBed: 1400, craneGap: null },
-    procedure: T.procedure.slice(), notes: GEN_NOTES.slice(), attachments: [], revisions: []
+    procedure: T.procedure.slice(), notes: GEN_NOTES.slice(), attachments: [], revisions: [],
+    ohDraw: { on: !!T.ohDraw, pts: {}, hk: {} }, setup: T.setupMaxH ? { on: !!T.setup, maxH: T.setupMaxH } : { on: !!T.setup }
   };
 };
 
@@ -1054,6 +1068,11 @@ LP.check = function (prj, R) {
     const rigH = LP.rigHeight(h, hk);
     const reqHook = (prj.layout.trailer ? prj.layout.trailerBed : prj.load.liftH) + prj.load.H + rigH + 300;
     R.heights.push({ hook: h.id, rigH, reqHook });
+    if (i === prj.hooks.length - 1 && prj.setup && prj.setup.on) {
+      const su = LP.setupVals(prj, R), need = su.botH + su.topH + su.slingH;
+      if (su.maxH > 0) add('Khoảng hở', 'Setup Plan – chiều cao làm việc', `cần ${r2(need / 1000)} m (module dưới + module nâng + cáp)`, `≤ ${r2(su.maxH / 1000)} m`, need <= su.maxH ? 'PASS' : 'FAIL', 'Theo hình Setup Plan', 'setup.maxH');
+      else add('Khoảng hở', 'Setup Plan – chiều cao làm việc', `cần ${r2(need / 1000)} m`, '—', 'NOT VERIFIED', 'Nhập chiều cao làm việc lớn nhất', 'setup.maxH');
+    }
     if (h.kind === 'mobile') {
       const g = LP.boomGeom(h); if (!g.ok) return;
       const clear = g.tipH * 1000 - reqHook - 1500; // 1.5 m hook block + sheave allowance
@@ -1443,15 +1462,22 @@ LP.buildSheet = function (prj, R) {
   LP.frameTitle(dw, prj, 1, 1);
   const st = R.stages;
   // ---- elevation area(s)
-  const elevBox = { x: 12, y: 112, w: 270, h: 172 };
-  let elevInfo;
+  let elevBox = { x: 12, y: 112, w: 270, h: 172 };
+  let elevInfo, ohd = null;
+  if (prj.setup && prj.setup.on) { // v1.5: Setup Plan column on the left
+    setupPlan(dw, prj, R, { x: 12, y: 112, w: 74, h: 172 });
+    dw.L(86.5, 112, 86.5, 285, 'FRAME', 0.25);
+    elevBox = { x: 87, y: 112, w: 195, h: 172 };
+  }
   const vw = LP.viewInfo(prj);
   if (vw.mode === 'client' && vw.pg && vw.pg.img) {
-    clientElevation(dw, prj, R, elevBox, vw);
+    const rect = clientElevation(dw, prj, R, elevBox, vw);
+    if (prj.ohDraw && prj.ohDraw.on && rect) ohd = ohOverlay(dw, prj, R, rect, elevBox);
   } else if (prj.templateSnapshot.stages && prj.hooks.length > 1) {
-    elevInfo = elevation(dw, prj, R, { x: 12, y: 112, w: 134, h: 172 }, 'S1');
-    dw.L(147, 112, 147, 285, 'FRAME', 0.25);
-    elevation(dw, prj, R, { x: 148, y: 112, w: 134, h: 172 }, 'S2');
+    const hw = elevBox.w / 2;
+    elevInfo = elevation(dw, prj, R, { x: elevBox.x, y: 112, w: hw - 1, h: 172 }, 'S1');
+    dw.L(elevBox.x + hw, 112, elevBox.x + hw, 285, 'FRAME', 0.25);
+    elevation(dw, prj, R, { x: elevBox.x + hw + 1, y: 112, w: hw - 1, h: 172 }, 'S2');
   } else elevInfo = elevation(dw, prj, R, elevBox, 'S0');
   dw.L(12, 110, 287, 110, 'FRAME', 0.25); dw.L(288, 70, 288, 285, 'FRAME', 0.25);
   // ---- plan view (right top)
@@ -1494,7 +1520,7 @@ LP.buildSheet = function (prj, R) {
   // overall status stamp (not printed on PDF unless failed)
   const ovr = R.overall;
   dw.T(286, 281, `CHECK: ${ovr}`, 2.2, 'r', 'STATUS', 0, true);
-  return { dw, scale: elevInfo ? elevInfo.sc : 1 };
+  return { dw, scale: elevInfo ? elevInfo.sc : 1, ohd };
 };
 
 
@@ -1582,7 +1608,165 @@ function clientElevation(dw, prj, R, box, vw) {
   const ix = ax + (aw - iw) / 2, iy = ay + (ah - ih) / 2;
   dw.I(ix, iy, iw, ih, cl ? cl.img : vw.pg.img, 'IMAGE', src); Object.assign(dw.p[dw.p.length - 1], { crop: cp, pw: +pw, ph: +ph });
   if (!cl) { dw.R(ix, iy, iw, ih, 'FRAME'); dw.p[dw.p.length - 1].w = 0.25; }
+  return { x: ix, y: iy, w: iw, h: ih };
 }
+/* =====================================================================
+   v1.5 – job AM: 2 cầu trục vẽ lên hình bản vẽ AFC + hình Setup Plan
+   ===================================================================== */
+/* kích thước module AM có sẵn (bảng job tham chiếu) */
+LP.amMods = function () {
+  return LP.JOB_REFS.filter(j => j.fam === 'AM' && j.H > 0).map(j => ({ key: j.jobNo, name: (/\bAM\d+\b/.exec(j.name) || [j.name])[0], H: j.H, L: j.L, src: `${j.jobNo} – ${j.name}` }));
+};
+LP.modName = function (prj) {
+  const s = [prj.job && prj.job.name, prj.load.desc, prj.load.tag].filter(Boolean).join(' ');
+  const m = /\bAM\d+\b/i.exec(s); return m ? m[0].toUpperCase() : (prj.load.tag || prj.load.desc || 'MODULE');
+};
+/* giá trị Setup Plan: ô bỏ trống lấy theo tải đang nâng / module AM có sẵn / chiều cao cáp tính được */
+LP.setupVals = function (prj, R) {
+  const s = prj.setup || {}, nm = LP.modName(prj), mods = LP.amMods();
+  const bot0 = mods.find(m => m.name === 'AM10' && m.name !== nm) || mods.find(m => m.name !== nm) || { name: 'MODULE', H: 3000, L: prj.load.L };
+  const pos = v => v != null && v !== '' && isFinite(v) && Number(v) > 0 ? Number(v) : null;
+  let rig = 0; (R && R.heights || []).forEach(x => { rig = Math.max(rig, x.rigH || 0); });
+  return {
+    topName: s.topName || nm, topH: pos(s.topH) || prj.load.H || 3000, topL: pos(s.topL) || prj.load.L || 12000,
+    botName: s.botName || bot0.name, botH: pos(s.botH) || bot0.H || 3000, botL: pos(s.botL) || bot0.L || prj.load.L || 12000,
+    slingH: pos(s.slingH) || (rig > 0 ? Math.round(rig / 100) * 100 : 5000), slingAuto: !pos(s.slingH),
+    maxH: pos(s.maxH)
+  };
+};
+function hatch(dw, x0, y0, w, h, sp, dir) {
+  for (let c = -h; c < w; c += sp) {
+    const t0 = Math.max(0, -c), t1 = Math.min(h, w - c); if (t1 <= t0) continue;
+    const xa = x0 + c + t0, xb = x0 + c + t1;
+    if (dir > 0) dw.L(xa, y0 + t0, xb, y0 + t1, 'HATCH', 0.08);
+    else dw.L(x0 + w - (xa - x0), y0 + t0, x0 + w - (xb - x0), y0 + t1, 'HATCH', 0.08);
+  }
+}
+function setupPlan(dw, prj, R, b) {
+  const su = LP.setupVals(prj, R);
+  // khung hình: hình ở trên, chữ ngay dưới hình (như mẫu), khung đỏ bao phần dùng
+  const ax = b.x + 4, aw = b.w - 17, ah = b.h - 26;
+  const Wl = Math.max(su.topL, su.botL), Hw = su.botH + su.topH + su.slingH;
+  const k = Math.min(aw / Wl, (ah - 9) / Hw); // paper mm / world mm (9 mm cho chữ HOOK)
+  const fw = Wl * k, x0 = ax + (aw - fw) / 2, yTop = b.y + b.h - 3, y0 = yTop - 9 - Hw * k;
+  const yF = Math.max(b.y + 1, y0 - 19);
+  dw.R(b.x + 1, yF, b.w - 2, b.y + b.h - 1 - yF, 'SETUP'); dw.p[dw.p.length - 1].w = 0.3;
+  dw.TF(b.x + b.w / 2, y0 - 7, su.maxH ? `MAXIMUM WORKING HEIGHT: ${su.maxH}mm` : 'MAXIMUM WORKING HEIGHT: ……… mm', 2, 'c', 'TEXT', b.w - 6);
+  dw.T(b.x + b.w / 2, y0 - 14.5, 'Setup Plan', 4.2, 'c', 'TEXT', 0, true);
+  const X = v => x0 + (Wl - su.topL) / 2 * k + v * k; // trục X theo module nâng
+  // module dưới
+  const bx = x0 + (Wl - su.botL) / 2 * k, bw = su.botL * k, bh = su.botH * k;
+  hatch(dw, bx, y0, bw, bh, 2.2, -1); dw.R(bx, y0, bw, bh, 'SETUP'); dw.p[dw.p.length - 1].w = 0.3;
+  // module nâng
+  const tx = X(0), tw = su.topL * k, th = su.topH * k, ty = y0 + bh;
+  hatch(dw, tx, ty, tw, th, 2.2, 1); dw.R(tx, ty, tw, th, 'SETUP'); dw.p[dw.p.length - 1].w = 0.3;
+  const tag = (cx, cy, s, hMax) => { const hh = Math.min(3.4, hMax * 0.5); const w = LP.textW(s, hh, true) + 2.4; dw.R(cx - w / 2, cy - hh * 0.85, w, hh * 1.7, 'SETUP', '#fff'); dw.T(cx, cy - hh * 0.45, s, hh, 'c', 'TEXT', 0, true); };
+  tag(bx + bw / 2, y0 + bh / 2, su.botName, bh); tag(tx + tw / 2, ty + th / 2, su.topName, th);
+  // móc + sling
+  const yTopMod = ty + th, yHook = yTopMod + su.slingH * k;
+  const hooks = prj.hooks.map((h, i) => ({ h, i, hk: R && R.hooks[i] })).filter(o => o.h.kind !== 'forklift' && o.hk);
+  const cxMod = tx + tw / 2;
+  hooks.forEach((o, n) => {
+    const px = o.hk.pos && isFinite(o.hk.pos.x) ? o.hk.pos.x : su.topL * (n + 1) / (hooks.length + 1);
+    const hx = Math.max(tx + 1, Math.min(tx + tw - 1, X(px)));
+    dw.L(hx, yTopMod, hx, yHook, 'SETUP', 0.25);
+    const rw = 3.6, rh = 1.9; dw.P([[hx - rw / 2 + 0.6, yHook], [hx + rw / 2 - 0.6, yHook], [hx + rw / 2, yHook + 0.6], [hx + rw / 2, yHook + rh - 0.6], [hx + rw / 2 - 0.6, yHook + rh], [hx - rw / 2 + 0.6, yHook + rh], [hx - rw / 2, yHook + rh - 0.6], [hx - rw / 2, yHook + 0.6]], true, 'SETUP', 0.25);
+    dw.T(hx, yHook + rh + 1.2, 'HOOK', 1.7, 'c', 'TEXT');
+    const names = o.hk.legs.filter(l => l.level !== 'top').map(l => l.name);
+    if (names.length) { // đường dẫn chữ SLING hướng vào giữa module
+      const dir = hx < cxMod ? 1 : -1, ym = (yTopMod + yHook) / 2, lw = Math.min(16, tw / 2 - 2);
+      const p1 = [hx + dir * 2.4, ym + 2.4], p2 = [p1[0] + dir * lw, p1[1]];
+      dw.P([[hx, ym], p1, p2], false, 'TEXT', 0.13);
+      const ta = dir > 0 ? 'l' : 'r', tx0 = dir > 0 ? p1[0] + 0.4 : p1[0] - 0.4;
+      dw.TF(tx0, p1[1] + 0.5, 'SLING ' + names.slice(0, Math.ceil(names.length / 2)).join(', '), 1.5, ta, 'TEXT', lw);
+      const rest = names.slice(Math.ceil(names.length / 2)); if (rest.length) dw.TF(tx0, p1[1] - 2.3, 'SLING ' + rest.join(', '), 1.5, ta, 'TEXT', lw);
+    }
+  });
+  // kích thước bên phải
+  const xd = b.x + b.w - 5.5, xr = Math.max(bx + bw, tx + tw);
+  const ext = (y) => dw.L(xr + 0.5, y, xd + 1, y, 'SETUP', 0.1);
+  [y0, ty, yTopMod, yHook].forEach(ext);
+  const dimS = (ya, yb, v) => dimV(dw, xd, ya, yb, String(Math.round(v)), 'SETUP');
+  if (hooks.length) dimS(yTopMod, yHook, su.slingH);
+  dimS(ty, yTopMod, su.topH); dimS(y0, ty, su.botH);
+}
+LP.setupPlan = setupPlan;
+
+/* vị trí điểm nâng / móc trên hình KH: tỉ lệ của khung hình (u từ trái, v từ trên) */
+LP.ohdDefault = function (prj) {
+  const L = prj.load, o = {};
+  (L.points || []).forEach(p => { const a = L.L > 0 ? p.x / L.L : 0.5, b = L.B > 0 ? p.y / L.B : 0.5; o[p.id] = [r3(0.14 + 0.5 * a + 0.22 * b), r3(0.42 + 0.2 * a - 0.14 * b)]; });
+  return o;
+};
+LP.ohdPos = function (prj) {
+  const D = prj.ohDraw || {}, def = LP.ohdDefault(prj), pts = {};
+  const ok = q => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1]);
+  (prj.load.points || []).forEach(p => { const q = D.pts && D.pts[p.id]; pts[p.id] = ok(q) ? q : def[p.id]; });
+  const hs = prj.hooks.filter(h => h.kind !== 'forklift');
+  const hooks = hs.map((h, i) => {
+    const ids = (h.points || []).filter(id => pts[id]), q = ids.map(id => pts[id]), o = D.hk && D.hk[h.id];
+    let u, v, auto = false;
+    if (ok(o)) { u = o[0]; v = o[1]; }
+    else if (q.length) { auto = true; u = q.reduce((a, b) => a + b[0], 0) / q.length; v = Math.max(0.02, Math.min(...q.map(x => x[1])) - 0.26); }
+    else { auto = true; u = (i + 1) / (hs.length + 1); v = 0.06; }
+    return { id: h.id, h, u, v, ids, auto };
+  });
+  return { pts, hooks };
+};
+/* 2 (hoặc n) dầm cầu trục + móc + sling vẽ đè lên hình bản vẽ KH */
+function ohOverlay(dw, prj, R, rc, box) {
+  const pos = LP.ohdPos(prj);
+  const P = (q) => [rc.x + q[0] * rc.w, rc.y + rc.h - q[1] * rc.h];
+  const legName = {}; (R.hooks || []).forEach(hk => hk.legs.forEach(l => { if (l.level !== 'top') legName[hk.id + '|' + l.pt] = l.name; }));
+  const yMax = box.y + box.h - 11, yMin = box.y + 2, xMin = box.x + 1.5, xMax = box.x + box.w - 1.5;
+  const t = 5, dep = 3.4, out = { rect: rc, pts: pos.pts, hooks: [] };
+  // dầm trước (móc ở xa người nhìn – v nhỏ) vẽ trước
+  pos.hooks.slice().sort((a, b) => a.v - b.v).forEach(hp => {
+    const hk = P([hp.u, hp.v]);
+    // hướng dầm: theo 2 điểm nâng xa nhau nhất của móc (bề rộng module), mặc định 22°
+    let d = [Math.cos(rad(22)), Math.sin(rad(22))];
+    const q = hp.ids.map(id => P(pos.pts[id]));
+    if (q.length >= 2) {
+      let best = null; for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) { const dx = q[j][0] - q[i][0], dy = q[j][1] - q[i][1], L = Math.hypot(dx, dy); if (!best || L > best.L) best = { dx, dy, L }; }
+      if (best.L > 3) { d = [best.dx / best.L, best.dy / best.L]; if (d[0] < 0) d = [-d[0], -d[1]]; if (Math.abs(d[0]) < 0.25) d = [Math.cos(rad(22)), Math.sin(rad(22))]; }
+    }
+    const e = [-d[1] * dep, d[0] * dep]; // mặt trên dầm
+    const blk = 6.5, T = [hk[0], Math.min(yMax - t / 2 - dep, hk[1] + blk + t / 2)]; // tâm mặt trước dầm trên móc
+    // kéo dài dầm tới mép khung bản vẽ
+    const lim = (sgn) => { let m = 1e9; const dx = d[0] * sgn, dy = d[1] * sgn;
+      if (dx > 1e-6) m = Math.min(m, (xMax - T[0]) / dx); if (dx < -1e-6) m = Math.min(m, (xMin - T[0]) / dx);
+      if (dy > 1e-6) m = Math.min(m, (yMax - dep - t / 2 - T[1]) / dy); if (dy < -1e-6) m = Math.min(m, (yMin + t / 2 - T[1]) / dy);
+      return Math.max(8, Math.min(m, box.w * 0.42)); };
+    const ta = lim(-1), tb = lim(1);
+    const A1 = [T[0] - d[0] * ta, T[1] - d[1] * ta + t / 2], A2 = [T[0] + d[0] * tb, T[1] + d[1] * tb + t / 2];
+    const A3 = [A2[0], A2[1] - t], A4 = [A1[0], A1[1] - t];
+    const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+    dw.P([A1, A2, add(A2, e), add(A1, e)], true, 'OHC', 0.25, '#d9826b');     // mặt trên
+    dw.P([A2, A3, add(A3, e), add(A2, e)], true, 'OHC', 0.25, '#9a3a28');     // đầu dầm
+    dw.P([A1, A2, A3, A4], true, 'OHC', 0.3, '#c0563f');                     // mặt trước
+    const ang = deg(Math.atan2(d[1], d[0])), lenF = ta + tb;
+    const s = hp.h.label || ('CRANE ' + hp.id), th = Math.min(2.6, t * 0.55, (lenF - 6) / Math.max(1, LP.textW(s, 1, true)));
+    const mid = [(A1[0] + A3[0]) / 2, (A1[1] + A3[1]) / 2], off = th * 0.45;
+    dw.T(mid[0] + d[1] * off, mid[1] - d[0] * off, s, th, 'c', 'OHCT', ang, true);
+    // cáp móc + block + móc
+    const yb = T[1] - t / 2, ring = [hk[0], hk[1] + 1.4];
+    dw.L(hk[0], yb, hk[0], hk[1] + 4.6, 'OHC', 0.25);
+    dw.R(hk[0] - 1.4, hk[1] + 2.9, 2.8, 1.9, 'OHC', '#c0563f');
+    dw.C(ring[0], ring[1], 1.3, 'OHC'); dw.p[dw.p.length - 1].w = 0.45;
+    // sling tới tai nâng
+    hp.ids.forEach(id => {
+      const pt = P(pos.pts[id]);
+      dw.L(hk[0], hk[1] + 0.2, pt[0], pt[1], 'SLING', 0.4);
+      dw.C(pt[0], pt[1], 0.6, 'SLING', '#0097a7');
+      const nm = legName[hp.id + '|' + id];
+      if (nm) { const m = [hk[0] + (pt[0] - hk[0]) * 0.5, hk[1] + (pt[1] - hk[1]) * 0.5]; dw.T(m[0] + (pt[0] < hk[0] ? -1 : 1), m[1], nm, 1.6, pt[0] < hk[0] ? 'r' : 'l', 'SLING'); }
+    });
+    out.hooks.push({ id: hp.id, u: hp.u, v: hp.v, auto: hp.auto });
+  });
+  return out;
+}
+LP.ohOverlay = ohOverlay;
+
 LP.cropOf = function (prj, pg) { // [left, right, top, bottom] fractions of the page
   if (pg === undefined) pg = LP.viewInfo(prj).pg;
   const c = LP.cropVals(prj, pg), v = k => Math.max(0, Math.min(90, Number(c[k]) || 0)) / 100;
@@ -1626,6 +1810,11 @@ LP.gearList = function (prj) {
       g.push({ d: `${h.label}: Shackle`, swl: (h.shackle || '—') + 'Ton', q: nPts });
     }
   });
+  if ((prj.ohDraw && prj.ohDraw.on) || (prj.setup && prj.setup.on)) prj.hooks.forEach(h => {
+    if (h.kind !== 'overhead') return;
+    const o = LP.OH_CRANES.find(x => x.id === h.oh);
+    g.push({ d: o ? o.name : h.label, swl: (o ? o.swl : '—') + 'Ton', q: 1 });
+  });
   return g;
 };
 
@@ -1638,14 +1827,14 @@ LP.fillVars = fillVars; LP.wrap = wrap;
 /* =====================================================================
    9. WRITERS: SVG and DXF (R12 ASCII, editable entities, layers)
    ===================================================================== */
-const LAYER_COLORS = { FRAME: 7, TITLE: 7, TEXT: 7, TABLE: 8, DIM: 4, CRANE: 3, BOOM: 3, RIGGING: 1, LOAD: 5, COG: 6, GROUND: 8, TRAILER: 30, STATUS: 2, IMAGE: 8, '0': 7 };
+const LAYER_COLORS = { OHC: 1, OHCT: 7, SLING: 4, SETUP: 1, HATCH: 8, FRAME: 7, TITLE: 7, TEXT: 7, TABLE: 8, DIM: 4, CRANE: 3, BOOM: 3, RIGGING: 1, LOAD: 5, COG: 6, GROUND: 8, TRAILER: 30, STATUS: 2, IMAGE: 8, '0': 7 };
 LP.toSVG = function (dw, opt) {
   opt = opt || {}; const W = 420, H = 297;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const fy = y => H - y; const o = [];
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${opt.w || '420mm'}" height="${opt.h || '297mm'}" font-family="Arial, Helvetica, sans-serif">`);
   o.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
-  const col = ly => ly === 'STATUS' ? '#b3261e' : ly === 'RIGGING' ? '#a01818' : ly === 'DIM' ? '#0b5394' : ly === 'COG' ? '#000' : '#000';
+  const col = ly => ly === 'OHC' ? '#7a2414' : ly === 'OHCT' ? '#ffffff' : ly === 'SLING' ? '#0097a7' : ly === 'SETUP' ? '#c00000' : ly === 'HATCH' ? '#8a8a8a' : ly === 'STATUS' ? '#b3261e' : ly === 'RIGGING' ? '#a01818' : ly === 'DIM' ? '#0b5394' : ly === 'COG' ? '#000' : '#000';
   for (const p of dw.p) {
     const c = col(p.ly), w = p.w || 0.18;
     if (p.t === 'L') o.push(`<line x1="${f(p.x1)}" y1="${f(fy(p.y1))}" x2="${f(p.x2)}" y2="${f(fy(p.y2))}" stroke="${c}" stroke-width="${w}"/>`);
@@ -1765,7 +1954,7 @@ LP.excelModel = function (prj, R) {
 LP.JOB_TYPES = [
   { id: 'A160', name: 'A160', client: 'Jord Energy', pattern: 'jord', tpl: ['LP-06', 'LP-05', 'LP-02'],
     vn: 'Skid A160 – 4 trunnion, 2 spreader ngang, 2 móc HP1/HP2', dwg: 'SKID LIFTING DRAWING (…-DES-0008)' },
-  { id: 'AM', name: 'AM (GE)', client: 'GE Vernova', pattern: 'ge', tpl: ['LP-02', 'LP-01', 'LP-06'],
+  { id: 'AM', name: 'AM (GE)', client: 'GE Vernova', pattern: 'ge', tpl: ['LP-AM2', 'LP-02', 'LP-01', 'LP-06'],
     vn: 'Module AM10–AM50 – 4 lifting lug, 1 lifting beam', dwg: 'MODULE LOGISTIC DETAILS / LIFTING DRAWING (309T…, 133T…)' },
   { id: 'AM60', name: 'AM60', client: 'Jord Energy', pattern: 'jord', tpl: ['LP-06', 'LP-05', 'LP-02'],
     vn: 'Skid AM60 – 4 trunnion, 2 spreader ngang, 2 móc HP1/HP2', dwg: 'SKID LIFTING DRAWING (…-DES-0008/0009)' },
@@ -2033,6 +2222,8 @@ LP.autoSelect = function (prj) {
       }
       if (found) log.push(`${h.label}: bảng tải ${h.chart}, cần ${h.boom} m, R ${h.radius} m`);
       else { Object.assign(h, keep); log.push(`${h.label}: không có cẩu trong thư viện đạt tại R ${h.radius} m – giữ cẩu của mẫu, chọn lại thủ công`); }
+    } else if (h.kind === 'overhead' && h.fixed) {
+      const o = LP.OH_CRANES.find(x => x.id === h.oh); log.push(`${h.label}: giữ cầu trục của mẫu${o ? ' – ' + o.name : ''}`);
     } else if (h.kind === 'overhead') {
       const keep = { oh: h.oh, label: h.label }; let found = false;
       for (const o of LP.OH_CRANES.slice().sort((a, b) => a.swl - b.swl)) {
@@ -2355,7 +2546,7 @@ function tplPickHtml(T) {
   const rec = T.tpl.map(id => act.find(t => t.id === id)).filter(Boolean), oth = act.filter(t => !T.tpl.includes(t.id));
   const row = (t, i) => `<div class="trow"><div class="id">${esc(t.id)}</div><div><b>${esc(t.name)}</b>${i === 0 ? '<span class="tag ok">Khuyên dùng cho ' + esc(T.name) + '</span>' : i > 0 ? '<span class="tag">Phù hợp</span>' : ''}<div class="ds">${esc(t.desc)}</div></div><div><button class="${i === 0 ? 'pri' : ''}" data-mk="${esc(t.id)}">Tạo Lifting Plan</button></div></div>`;
   let h = `<div class="tlist"><h2 class="stp" style="margin-top:0">Bước 2 – Chọn kiểu lifting</h2><label class="mini"><input type="checkbox" id="jAuto" ${S.autoSel !== false ? 'checked' : ''}> Tự chọn cẩu, sling, shackle, spreader theo bảng tải (đổi lại được trong plan)</label>`;
-  if (S.job && S.job.clientDwg) h += `<div class="hint" style="margin:8px 0 2px"><b>Cách thể hiện Lifting Arrangement:</b> <label><input type="radio" name="jView" value="client" checked> Theo bản vẽ khách hàng (không vẽ cẩu trục &amp; xe nâng)</label> <label style="margin-left:10px"><input type="radio" name="jView" value="draw"> Tự vẽ cẩu &amp; rigging</label></div>`;
+  if (S.job && S.job.clientDwg) h += `<div class="hint" style="margin:8px 0 2px"><b>Cách thể hiện Lifting Arrangement:</b> <label><input type="radio" name="jView" value="client" checked> Theo bản vẽ khách hàng (hình AFC; kiểu Job AM vẽ thêm 2 cầu trục lên hình)</label> <label style="margin-left:10px"><input type="radio" name="jView" value="draw"> Tự vẽ cẩu &amp; rigging</label></div>`;
   h += rec.map((t, i) => row(t, i)).join('');
   h += `<div class="mini" style="margin-top:6px"><a href="#" id="jOther">${S.showOther ? 'Ẩn' : 'Xem'} các kiểu lifting khác (${oth.length})</a></div>`;
   if (S.showOther) h += oth.map(t => row(t, -1)).join('');
@@ -2468,7 +2659,7 @@ function cdPanel() {
   const miss = cd.pages.some(p => !p.img), vw = LP.viewInfo(P);
   const vsel = `<div class="vmode"><b>Cách thể hiện Lifting Arrangement</b>
     <label><input type="radio" name="vMode" value="draw" ${vw.mode === 'draw' ? 'checked' : ''}> Tự vẽ cẩu &amp; rigging</label>
-    <label><input type="radio" name="vMode" value="client" ${vw.mode === 'client' ? 'checked' : ''}> Theo bản vẽ KH (không vẽ cẩu trục &amp; xe nâng)</label>
+    <label><input type="radio" name="vMode" value="client" ${vw.mode === 'client' ? 'checked' : ''}> Theo bản vẽ KH (hình AFC; vẽ thêm cầu trục ở mục 3b bên tab Tải &amp; thiết bị)</label>
     ${vw.mode === 'client' ? `<div class="fg" style="margin-top:4px"><label>Trang dùng làm hình</label><select id="vPage">${cd.pages.map(p => `<option value="${p.page}"${vw.pg && vw.pg.page === p.page ? ' selected' : ''}>Trang ${p.page}${p.img ? '' : ' (chưa có ảnh)'}</option>`).join('')}</select>
       </div>
       <label class="mini" style="display:block;margin-top:4px"><input type="checkbox" id="vClean" ${P.viewClean !== false ? 'checked' : ''}> <b>Bỏ khung AFC – chỉ lấy hình</b> (tự tìm hình chính, bỏ khung, ghi chú, khung tên)</label>
@@ -2707,6 +2898,7 @@ function renderRight() {
   P.hooks.forEach((x, i) => hk += hookBox(x, i));
   if (P.hooks.length < 2 && P.templateSnapshot.cat !== 'forklift') hk += `<button class="sm" id="bAddHook">+ Thêm cẩu thứ 2 (tandem)</button>`;
   h += pan('pHooks', '3. Cẩu & phụ kiện nâng', hk);
+  h += pan('pOhd', '3b. Vẽ cầu trục &amp; Setup Plan', ohdPanel(), !((P.ohDraw && P.ohDraw.on) || (P.setup && P.setup.on)));
   // factors
   h += pan('pFac', '4. Hệ số (Factors)', `<div class="fg">
     <label>CF</label><input value="1.00" disabled title="Theo yêu cầu: CF = 1">
@@ -2715,7 +2907,7 @@ function renderRight() {
     </div><div class="mini" id="facNote" style="margin-top:4px"></div><button class="sm" id="bRules" style="margin-top:4px">Quy tắc hệ số & giới hạn</button>`);
   h += pan('pVal', '5. Kiểm tra nhanh', `<div id="valid"></div>`);
   $('#right').innerHTML = h;
-  bindInputs($('#right'));
+  bindInputs($('#right')); bindOhd($('#right'));
   $$('#right .pan>h4').forEach(x => x.onclick = () => x.parentNode.classList.toggle('cl'));
   $('#bAddPt').onclick = () => { const n = L.points.length + 1; L.points.push({ id: 'P' + n, x: 0, y: 0, z: L.H, swl: null }); renderRight(); recalc(); };
   $$('#right [data-delpt]').forEach(b => b.onclick = () => { const p = L.points.splice(+b.dataset.delpt, 1)[0]; P.hooks.forEach(h => h.points = h.points.filter(id => id !== p.id)); renderRight(); recalc(); });
@@ -2837,11 +3029,72 @@ function renderDrawing() {
   const sh = LP.buildSheet(S.prj, S.R); S.sheet = sh;
   const pages = drawPages(); if (S.page >= pages.length) S.page = 0;
   const cur = pages[S.page], W = 420 * 3 + 'px', H = 297 * 3 + 'px';
-  $('#sheet').innerHTML = cur.k === 's1' ? LP.toSVG(sh.dw, { w: W, h: H, editable: true }) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, { w: W, h: H, editable: true }) : cdSheetSVG(cur.p, W, H);
+  $('#sheet').innerHTML = cur.k === 's1' ? (sh.ohd ? LP.toSVG(sh.dw, { w: W, h: H, editable: true }).replace(/<\/svg>\s*$/, ohdHandles(sh.ohd) + '</svg>') : LP.toSVG(sh.dw, { w: W, h: H, editable: true })) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, { w: W, h: H, editable: true }) : cdSheetSVG(cur.p, W, H);
   const lb = $('#pgLbl'); if (lb) lb.textContent = `${S.page + 1}/${pages.length} · ${cur.n}`;
   if ($('#pgPrev')) { $('#pgPrev').disabled = S.page === 0; $('#pgNext').disabled = S.page >= pages.length - 1; }
   bindEditable($('#sheet'));
   applyZoom();
+}
+/* ---------------- v1.5: vẽ cầu trục lên hình KH + Setup Plan ---------------- */
+function ohdPanel() {
+  const P = S.prj; P.ohDraw = P.ohDraw || { on: false, pts: {}, hk: {} }; P.setup = P.setup || { on: false };
+  const vw = LP.viewInfo(P), oh = P.hooks.filter(h => h.kind === 'overhead');
+  let h = `<label class="mini" style="display:block"><input type="checkbox" id="ohdOn" ${P.ohDraw.on ? 'checked' : ''}> <b>Vẽ cầu trục + dây cáp lên hình bản vẽ KH</b></label>`;
+  if (P.ohDraw.on) {
+    if (!(vw.mode === 'client' && vw.pg && vw.pg.img)) h += `<div class="note">Chỉ vẽ khi Lifting Arrangement lấy theo bản vẽ KH (tab Dự án &amp; bản vẽ KH → Theo bản vẽ KH). Hiện đang tự vẽ cẩu.</div>`;
+    if (!oh.length) h += `<div class="note">Plan chưa có cầu trục – đổi Loại thiết bị ở mục 3, hoặc chọn kiểu "Job AM – 2 cầu trục".</div>`;
+    h += `<div class="mini">Tên trên dầm = Tên hiển thị của từng móc (mục 3). Kéo chấm xanh (điểm nâng) và ô đỏ (móc) trên bản vẽ cho trùng tai nâng của skid; nháy đúp ô đỏ để móc tự về giữa 2 tai nâng.</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="sm" id="ohdPick">Bấm lần lượt ${esc(P.load.points.map(p => p.id).join(' → '))} trên hình</button><button class="sm" id="ohdReset">↺ Vị trí mặc định</button></div>`;
+  }
+  h += `<label class="mini" style="display:block;margin-top:8px;border-top:1px solid var(--line);padding-top:6px"><input type="checkbox" id="suOn" ${P.setup.on ? 'checked' : ''}> <b>Hình Setup Plan</b> (module nâng xếp lên module dưới)</label>`;
+  if (P.setup.on) {
+    const su = LP.setupVals(P, S.R), mods = LP.amMods();
+    const sel = k => `<select data-su="${k}"><option value="">${k === 'top' ? 'Theo tải đang nâng' : 'Tự nhập / mặc định'}</option>${mods.map((m, i) => `<option value="${i}">${esc(m.name)} – H ${m.H}${m.L ? ', L ' + m.L : ''} (${esc(m.key)})</option>`).join('')}</select>`;
+    h += `<div class="fg" style="margin-top:4px">
+      <label>Module nâng – lấy theo</label>${sel('top')}
+      ${fld('Tên module nâng', 'setup.topName', { ph: su.topName })}${fld('Cao module nâng', 'setup.topH', { n: 1, u: 'mm', ph: String(su.topH) })}${fld('Dài module nâng', 'setup.topL', { n: 1, u: 'mm', ph: String(su.topL) })}
+      <label>Module dưới – lấy theo</label>${sel('bot')}
+      ${fld('Tên module dưới', 'setup.botName', { ph: su.botName })}${fld('Cao module dưới', 'setup.botH', { n: 1, u: 'mm', ph: String(su.botH) })}${fld('Dài module dưới', 'setup.botL', { n: 1, u: 'mm', ph: String(su.botL) })}
+      ${fld('Cao cáp (móc → đỉnh)', 'setup.slingH', { n: 1, u: 'mm', ph: su.slingH + ' (tự tính)' })}${fld('Chiều cao làm việc max', 'setup.maxH', { n: 1, u: 'mm', ph: 'vd 17000' })}
+      </div><div class="mini" style="margin-top:3px">Ô để trống = tự lấy (chữ mờ). Module AM có sẵn lấy từ bảng job tham chiếu; sửa số để nhập tay.</div>`;
+  }
+  return h;
+}
+function bindOhd(root) {
+  const P = S.prj;
+  const on = $('#ohdOn', root); if (on) on.onchange = () => { P.ohDraw.on = on.checked; if (on.checked && P.clientDwg && P.viewMode !== 'client') { P.viewMode = 'client'; if (P.viewPage == null) { const pg = LP.viewInfo(P).pg; P.viewPage = pg ? pg.page : null; } renderLeft(); } renderRight(); recalc(true); };
+  const su = $('#suOn', root); if (su) su.onchange = () => { P.setup.on = su.checked; renderRight(); recalc(true); };
+  const pk = $('#ohdPick', root); if (pk) pk.onclick = () => ohdPickStart();
+  const rs = $('#ohdReset', root); if (rs) rs.onclick = () => { P.ohDraw.pts = {}; P.ohDraw.hk = {}; recalc(true); toast('Điểm nâng và móc về vị trí mặc định'); };
+  $$('[data-su]', root).forEach(s => s.onchange = () => {
+    const k = s.dataset.su, m = LP.amMods()[+s.value];
+    if (s.value === '' || !m) { delete P.setup[k + 'Name']; delete P.setup[k + 'H']; delete P.setup[k + 'L']; }
+    else { P.setup[k + 'Name'] = m.name; P.setup[k + 'H'] = m.H; if (m.L) P.setup[k + 'L'] = m.L; else delete P.setup[k + 'L']; }
+    renderRight(); recalc(true);
+  });
+}
+function ohdUV(e) {
+  const sv = $('#sheet svg'), o = S.sheet && S.sheet.ohd; if (!sv || !o) return null;
+  const r = sv.getBoundingClientRect(); if (!r.width) return null;
+  const X = (e.clientX - r.left) / r.width * 420, Y = 297 - (e.clientY - r.top) / r.height * 297, rc = o.rect;
+  const cl = v => Math.max(-0.2, Math.min(1.2, Math.round(v * 10000) / 10000));
+  return [cl((X - rc.x) / rc.w), cl(1 - (Y - rc.y) / rc.h)];
+}
+function ohdSet(k, uv) {
+  const D = S.prj.ohDraw; D.pts = D.pts || {}; D.hk = D.hk || {};
+  const [t, id] = k.split(':'); if (t === 'p') D.pts[id] = uv; else D.hk[id] = uv;
+}
+function ohdPickStart() {
+  if (!(S.sheet && S.sheet.ohd)) { toast('Bật "Vẽ cầu trục" và dùng hình bản vẽ KH trước'); return; }
+  S.ohPick = 0; setView('draw'); $('#vDraw').classList.add('pick');
+  toast(`Bấm vào tai nâng ${S.prj.load.points[0].id} trên hình (Esc để thôi)`, 5000);
+}
+function ohdPickEnd() { S.ohPick = null; const v = $('#vDraw'); if (v) v.classList.remove('pick'); }
+function ohdHandles(o) {
+  const rc = o.rect, P = q => [rc.x + q[0] * rc.w, 297 - (rc.y + rc.h - q[1] * rc.h)], g = [];
+  Object.keys(o.pts).forEach(id => { const [x, y] = P(o.pts[id]); g.push(`<g class="ohh" data-k="p:${esc(id)}"><circle cx="${x}" cy="${y}" r="2.2" fill="#00bcd4" fill-opacity=".3" stroke="#007c8a" stroke-width=".35"/><text x="${x + 2.6}" y="${y - 1.4}" font-size="2.8" font-weight="bold" fill="#007c8a">${esc(id)}</text></g>`); });
+  o.hooks.forEach(h => { const [x, y] = P([h.u, h.v]); g.push(`<g class="ohh" data-k="h:${esc(h.id)}"><rect x="${x - 2.2}" y="${y - 4.4}" width="4.4" height="4.4" fill="#ff5252" fill-opacity=".25" stroke="#c62828" stroke-width=".35"${h.auto ? ' stroke-dasharray="0.8 0.6"' : ''}/><text x="${x + 2.8}" y="${y - 3}" font-size="2.6" font-weight="bold" fill="#c62828">Móc ${esc(h.id)}</text></g>`); });
+  return `<g class="ohhd">${g.join('')}</g>`;
 }
 function goPage(d) { const n = drawPages().length; S.page = Math.max(0, Math.min(n - 1, S.page + d)); renderDrawing(); }
 /* text blocks on the sheet are contenteditable: typing updates the plan, leaving the block redraws */
@@ -2871,9 +3124,29 @@ function fitZoom() { const v = $('#vDraw'); if (!v.clientWidth) return; S.zoom =
 function initPanZoom() {
   const v = $('#vDraw'); let d = null;
   v.addEventListener('wheel', e => { e.preventDefault(); const r = v.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; const k = e.deltaY < 0 ? 1.15 : 1 / 1.15; const z = Math.max(0.1, Math.min(12, S.zoom * k)); S.panX = mx - (mx - S.panX) * z / S.zoom; S.panY = my - (my - S.panY) * z / S.zoom; S.zoom = z; applyZoom(); }, { passive: false });
-  v.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.edb')) return; d = { x: e.clientX - S.panX, y: e.clientY - S.panY }; v.classList.add('drag'); });
-  window.addEventListener('mousemove', e => { if (d) { S.panX = e.clientX - d.x; S.panY = e.clientY - d.y; applyZoom(); } });
-  window.addEventListener('mouseup', () => { d = null; v.classList.remove('drag'); });
+  let hd = null;
+  v.addEventListener('mousedown', e => {
+    if (e.target.closest && e.target.closest('.edb')) return;
+    const hh = e.target.closest && e.target.closest('.ohh');
+    if (hh && e.button === 0) { e.preventDefault(); hd = { k: hh.dataset.k, el: hh, x: e.clientX, y: e.clientY, mv: false }; return; }
+    if (S.ohPick != null && e.button === 0 && e.target.closest && e.target.closest('#sheet svg')) {
+      e.preventDefault(); const uv = ohdUV(e), pts = S.prj.load.points; if (!uv) return;
+      ohdSet('p:' + pts[S.ohPick].id, uv); S.ohPick++;
+      if (S.ohPick >= pts.length) { ohdPickEnd(); toast('Đã đặt xong điểm nâng – kéo để chỉnh thêm'); } else toast(`Bấm vào tai nâng ${pts[S.ohPick].id}`, 4000);
+      recalc(true); return;
+    }
+    d = { x: e.clientX - S.panX, y: e.clientY - S.panY }; v.classList.add('drag');
+  });
+  v.addEventListener('dblclick', e => { const hh = e.target.closest && e.target.closest('.ohh'); if (hh && /^h:/.test(hh.dataset.k)) { delete S.prj.ohDraw.hk[hh.dataset.k.slice(2)]; recalc(true); } });
+  window.addEventListener('mousemove', e => {
+    if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; hd.el.setAttribute('transform', `translate(${(e.clientX - hd.x) / r.width * 420} ${(e.clientY - hd.y) / r.height * 297})`); } return; }
+    if (d) { S.panX = e.clientX - d.x; S.panY = e.clientY - d.y; applyZoom(); }
+  });
+  window.addEventListener('mouseup', e => {
+    if (hd) { const h0 = hd; hd = null; if (h0.mv) { const uv = ohdUV(e); if (uv) { ohdSet(h0.k, uv); recalc(true); } } return; }
+    d = null; v.classList.remove('drag');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ohPick != null) { ohdPickEnd(); toast('Đã thôi đặt điểm nâng'); } });
 }
 
 /* ---------------- centre views ---------------- */
