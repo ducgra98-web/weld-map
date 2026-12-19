@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hướng dẫn – Phần mềm phí T3 Alaric v3.0</title>
+<title>Hướng dẫn – Phần mềm phí T3 Alaric v3.1</title>
 <style>
 body{font:15px/1.6 "Segoe UI",Roboto,Arial,sans-serif;color:#1d2733;max-width:900px;margin:0 auto;padding:18px 18px 60px;background:#fff}
 h1{font-size:22px;color:#0f3d66;margin-bottom:4px}h2{font-size:18px;color:#0f3d66;border-bottom:2px solid #e3e9f0;padding-bottom:4px;margin-top:34px}h3{font-size:16px;margin:20px 0 6px}
@@ -10,7 +10,7 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #d
 .toc a{display:block}a{color:#0f5fa8}
 @media print{body{max-width:none}}
 </style></head><body>
-<h1>Hướng dẫn cài đặt và quản trị – Phần mềm phí T3 Alaric v3.0</h1>
+<h1>Hướng dẫn cài đặt và quản trị – Phần mềm phí T3 Alaric v3.1</h1>
 <p>Phần mềm mở tại: <a href="./">https://ducgra98-web.github.io/weld-map/phi-t3-alaric/</a>. Giao diện nằm ở link này; dữ liệu nằm trong một file Google Sheets của đơn vị. Mỗi người đăng nhập bằng tài khoản Google của mình, quản trị viên cấp quyền cho từng người.</p>
 <div class="toc"><b>Nội dung</b><a href="#a">A. Cài đặt máy chủ (quản trị viên, làm một lần)</a><a href="#b">B. Dùng hằng ngày</a><a href="#c">C. Bàn giao quản trị viên</a><a href="#d">D. Khi gặp sự cố</a></div>
 
@@ -59,10 +59,19 @@ table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #d
 <li><b>XUẤT EXCEL:</b> tab XUẤT EXCEL có các nút: toàn bộ căn, đã nhận chìa khóa, chưa nhận chìa khóa, có ngày bàn giao nhưng chưa nhận chìa khóa, theo tòa/tầng, theo khoảng ngày, lịch sử thêm/sửa/xóa, lịch sử xóa căn, báo cáo theo người cập nhật, và file phí đủ các sheet có công thức. Ngày trong file Excel là ô ngày thật, hiển thị dd/mm/yyyy.</li>
 </ul>
 <table><tr><th>Quyền</th><th>Được làm</th></tr>
-<tr><td>Quản trị</td><td>Mọi việc: nạp file phí, đổi đơn giá/kỳ/ngưỡng cảnh báo, xóa căn, quản lý người dùng, sao lưu và phục hồi.</td></tr>
-<tr><td>Nhập liệu</td><td>Sửa căn, sửa ngày, cập nhật từ file, thêm căn, xuất Excel.</td></tr>
-<tr><td>Chỉ xem</td><td>Xem, lọc, xuất Excel.</td></tr></table>
+<tr><td>Quản trị</td><td>Mọi việc: nạp file phí, đổi đơn giá/kỳ/ngưỡng cảnh báo, xóa căn, quản lý người dùng, sao lưu và phục hồi, tải và thay mẫu Word.</td></tr>
+<tr><td>Nhập liệu</td><td>Sửa căn, sửa ngày, cập nhật từ file, thêm căn, xuất Excel, nạp chỉ số điện nước, tạo thông báo Word.</td></tr>
+<tr><td>Chỉ xem</td><td>Xem, lọc, xuất Excel, xem trước và tải lại thông báo Word đã tạo.</td></tr></table>
 
+<h2 id="w">B2. Thông báo phí bằng mẫu Word (tab THÔNG BÁO WORD)</h2>
+<ol>
+<li><b>Mẫu Word:</b> mở mẫu .docx của bạn trong Word, gõ tên trường trong ngoặc nhọn kép vào đúng ô cần điền, ví dụ <code>{{MA_CAN}}</code>, <code>{{TEN_KHACH_HANG}}</code>, <code>{{NUOC_CSC_1}}</code>, <code>{{TONG_INTERNET_BANG_CHU}}</code>. Danh sách đủ ở mục "Danh sách trường" trong phần mềm. Lưu file, rồi quản trị viên bấm "Mẫu Word → Chọn file .docx và tải lên". Thay mẫu mới bằng nút "Thay mẫu mới": bản cũ vẫn giữ để tải lại.</li>
+<li><b>Chỉ số điện nước:</b> mục "Chỉ số điện nước → Nạp file chỉ số", chọn file Excel chỉ số (dạng file của chị Yến: CSC, CSM, tiêu thụ, tiền nước, 5%, thoát nước, 8%, thành tiền; SỐ CŨ, SỐ MỚI, tiêu thụ, tiền điện, 8%, thành tiền). Phần mềm so thành tiền trong file với số đang tính; căn nào lệch thì thông báo của căn đó bị chặn.</li>
+<li><b>Thông tin chung:</b> hạn thanh toán, ngân hàng, số tài khoản, nội dung chuyển khoản, số kỳ điền vào các trường _1, _2, _3 (mặc định 3 kỳ kết thúc ở kỳ đang chọn).</li>
+<li><b>Tạo thông báo:</b> chọn mẫu, kỳ, một căn, một tầng, danh sách mã căn hoặc nhóm, bấm "Kiểm tra và xem trước". Căn thiếu dữ liệu (ví dụ chưa có tên chủ hộ, chưa có chỉ số) hoặc lệch số bị đánh dấu đỏ và không tạo file. Bấm "Xem trước" để xem từng ô và bản dựng của trang; "Xác nhận, tạo file Word" tải 1 file .docx, nhiều căn thì tải 1 file ZIP. "In / Lưu PDF" mở hộp in của Chrome, chọn "Lưu dưới dạng PDF".</li>
+<li><b>File đã tạo:</b> ghi ai tạo, lúc nào, căn, kỳ, mẫu và phiên bản mẫu. "Tải lại" dựng lại đúng file đã tạo lúc đó. Khi số liệu đổi, tạo lại sẽ thêm bản mới, bản cũ vẫn giữ; cột "So với số hiện tại" báo bản nào đã khác số mới.</li>
+</ol>
+<p>Dùng máy chủ chung: mẫu Word lưu trong thư mục Google Drive "Mẫu Word phí T3 Alaric" của tài khoản cài máy chủ; lịch sử ở sheet THONG_BAO, chỉ số ở sheet CHI_SO, danh sách mẫu ở sheet MAU_WORD. Nếu đã cài máy chủ bản 3.0: dán lại toàn bộ mã Code.gs mới, chạy lại hàm caiDat, rồi Deploy → Manage deployments → sửa (bút chì) → Version: New version → Deploy (link /exec giữ nguyên).</p>
 <h2 id="c">C. Bàn giao quản trị viên</h2>
 <h3>Lịch sử thay đổi và lịch sử xóa</h3>
 <ul>

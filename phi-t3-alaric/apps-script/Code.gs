@@ -1,5 +1,5 @@
 /**
- * PHẦN MỀM PHÍ T3 ALARIC – MÁY CHỦ GOOGLE APPS SCRIPT (v3.0)
+ * PHẦN MỀM PHÍ T3 ALARIC – MÁY CHỦ GOOGLE APPS SCRIPT (v3.1)
  * Dữ liệu nằm trong chính file Google Sheets chứa đoạn mã này.
  * Cài đặt: xem "Hướng dẫn cài đặt" trong phần mềm.
  *   1. Dán Client ID (OAuth, loại Web application) vào dòng CLIENT_ID bên dưới.
@@ -7,18 +7,22 @@
  *   3. Deploy → New deployment → Web app; Execute as: Me; Who has access: Anyone.
  */
 const CLIENT_ID = 'DAN_CLIENT_ID_VAO_DAY.apps.googleusercontent.com';
-const APP_VERSION = '3.0';
+const APP_VERSION = '3.1';
 const SO_BAN_SAO_LUU_GIU_LAI = 30;          // giữ 30 bản sao lưu mới nhất
 const GIO_SAO_LUU_HANG_NGAY = 1;            // 1 giờ sáng
 const TEN_THU_MUC_SAO_LUU = 'Sao lưu phí T3 Alaric';
+const TEN_THU_MUC_MAU_WORD = 'Mẫu Word phí T3 Alaric';
 
-const SH = { CAN: 'CAN_HO', CD: 'CAI_DAT', ND: 'NGUOI_DUNG', NK: 'NHAT_KY', SL: 'SAO_LUU' };
+const SH = { CAN: 'CAN_HO', CD: 'CAI_DAT', ND: 'NGUOI_DUNG', NK: 'NHAT_KY', SL: 'SAO_LUU', MW: 'MAU_WORD', TB: 'THONG_BAO', CS: 'CHI_SO' };
+const CS_HDR = ['Kỳ', 'Căn hộ', 'Chỉ số điện nước (JSON)', 'Nguồn file', 'Người nạp', 'Thời gian'];
+const MW_HDR = ['Mã mẫu', 'Tên mẫu', 'Loại', 'Phiên bản', 'Tên file gốc', 'File ID (Drive)', 'Kích thước (byte)', 'Các trường trong mẫu', 'Người tải lên', 'Thời gian', 'Đang dùng (Có/Không)', 'Tiền tố tên file'];
+const TB_HDR = ['Thời gian', 'Email', 'Họ tên', 'Căn hộ', 'Kỳ', 'Mã mẫu', 'Phiên bản mẫu', 'Tên file', 'Tổng tiền', 'Dữ liệu đã điền (JSON)', 'Mã thời gian', 'Mã lần tạo'];
 const CAN_COLS = ['id', 'code', 'name', 'area', 'key', 'bg', 'ut', 'note', 'mienTu', 'mienDen', 'stt', 'inp', 'version', 'updatedAt', 'updatedBy', 'rev', 'deleted'];
 const CAN_HDR = ['ID', 'Căn hộ', 'Họ tên chủ hộ', 'Diện tích (m²)', 'Ngày nhận chìa khóa', 'Ngày bàn giao', 'Ủy thác', 'Ghi chú', 'Miễn PQL từ', 'Miễn PQL đến', 'STT', 'Điện, nước, internet, rác theo kỳ (JSON)', 'Phiên bản', 'Sửa lúc', 'Người sửa', 'Rev', 'Đã xóa'];
 const NK_HDR = ['Thời gian', 'Email', 'Họ tên', 'Căn hộ', 'Nội dung', 'Trước', 'Sau', 'Lý do', 'Nguồn', 'Mã thời gian'];
 const ND_HDR = ['Email', 'Họ tên', 'Quyền (admin / editor / viewer)', 'Hoạt động (Có / Không)', 'Ghi chú'];
 const SL_HDR = ['Thời gian', 'Tên file', 'File ID', 'Người tạo', 'Ghi chú'];
-const CD_KEYS = [['price', 'Đơn giá PQL (đ/m²/tháng)'], ['exempt', 'Áp dụng miễn PQL (Có/Không)'], ['periods', 'Các kỳ tính (JSON)'], ['warn', 'Ngưỡng cảnh báo (JSON)'], ['version', 'Phiên bản thiết lập']];
+const CD_KEYS = [['price', 'Đơn giá PQL (đ/m²/tháng)'], ['exempt', 'Áp dụng miễn PQL (Có/Không)'], ['periods', 'Các kỳ tính (JSON)'], ['warn', 'Ngưỡng cảnh báo (JSON)'], ['version', 'Phiên bản thiết lập'], ['tb', 'Thông tin chung trên thông báo Word (JSON)']];
 const DATE_FIELDS = { key: 1, bg: 1, mienTu: 1, mienDen: 1 };
 const ROLES = { viewer: 1, editor: 2, admin: 3 };
 const ROLE_LABEL = { viewer: 'Chỉ xem', editor: 'Nhập liệu', admin: 'Quản trị' };
@@ -76,6 +80,9 @@ function caiDat() {
   if (nd.getLastRow() < 2 && me) nd.appendRow([me, 'Quản trị viên', 'admin', 'Có', 'Người cài đặt']);
   mk(SH.NK, NK_HDR, [1, 2, 4, 6, 7]);
   mk(SH.SL, SL_HDR, [1, 3]);
+  mk(SH.MW, MW_HDR, [1, 2, 3, 5, 6, 8, 10, 12]);
+  mk(SH.TB, TB_HDR, [1, 4, 5, 6, 8, 10, 11, 12]);
+  mk(SH.CS, CS_HDR, [1, 2, 3, 4, 5, 6]);
   // xóa sheet trống mặc định nếu có
   ['Sheet1', 'Trang tính1'].forEach(n => { const s = ss.getSheetByName(n); if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s); });
   if (props_().getProperty('REV') == null) props_().setProperty('REV', '0');
@@ -87,7 +94,7 @@ function caiDat() {
   Logger.log(msg); return msg;
 }
 function defaultSettings_() {
-  return { price: 22000, exempt: false, periods: [{ y: 2026, m: 8, util: false }, { y: 2026, m: 9, util: false }, { y: 2026, m: 10, util: true }, { y: 2026, m: 11, util: true }, { y: 2026, m: 12, util: true }], warn: { pct: 100, min: 100000 } };
+  return { price: 22000, exempt: false, periods: [{ y: 2026, m: 8, util: false }, { y: 2026, m: 9, util: false }, { y: 2026, m: 10, util: true }, { y: 2026, m: 11, util: true }, { y: 2026, m: 12, util: true }], warn: { pct: 100, min: 100000 }, tb: {} };
 }
 function settingCell_(k, v) { if (k === 'exempt') return v ? 'Có' : 'Không'; if (k === 'price') return String(v); return JSON.stringify(v); }
 
@@ -164,7 +171,7 @@ function readSettings_() {
     if (k === 'version') version = +v || 1;
     else if (k === 'price') out.price = +String(v).replace(/[^\d.]/g, '') || def.price;
     else if (k === 'exempt') out.exempt = /^(có|co|true|1)$/i.test(String(v).trim());
-    else if (k === 'periods' || k === 'warn') { try { out[k] = JSON.parse(v); } catch (e) { } }
+    else if (k === 'periods' || k === 'warn' || k === 'tb') { try { out[k] = JSON.parse(v); } catch (e) { } }
   });
   return { settings: out, version };
 }
@@ -272,7 +279,7 @@ const ACTIONS = {
       const cur = readSettings_();
       if (+req.baseVersion !== cur.version) throw err_('CONFLICT', 'Thiết lập vừa được người khác đổi. Hãy tải lại rồi làm lại.');
       const st = req.settings || {}; const ver = cur.version + 1;
-      writeSettings_({ price: +st.price || cur.settings.price, exempt: !!st.exempt, periods: st.periods || cur.settings.periods, warn: st.warn || cur.settings.warn }, ver);
+      writeSettings_({ price: +st.price || cur.settings.price, exempt: !!st.exempt, periods: st.periods || cur.settings.periods, warn: st.warn || cur.settings.warn, tb: st.tb || cur.settings.tb || {} }, ver);
       log_([logRow_(user, '', req.label || 'Thiết lập', req.before, req.after, reason, 'Thiết lập')]);
       const n = readSettings_(); return { settings: n.settings, settingsVersion: n.version, rev: num_('REV', 0) };
     });
@@ -345,6 +352,121 @@ const ACTIONS = {
 };
 
 /* ================= đang sửa (cảnh báo sửa trùng) ================= */
+
+/* ================= MẪU WORD VÀ THÔNG BÁO ĐÃ TẠO (v3.1) ================= */
+function shEnsure_(name, hdr) {
+  const ss = ss_(); let s = ss.getSheetByName(name);
+  if (!s) { s = ss.insertSheet(name); s.getRange(1, 1, 1, hdr.length).setValues([hdr]); s.setFrozenRows(1); s.getRange(1, 1, 1000, hdr.length).setNumberFormat('@'); }
+  return s;
+}
+function wordFolder_() {
+  const it = DriveApp.getFoldersByName(TEN_THU_MUC_MAU_WORD);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(TEN_THU_MUC_MAU_WORD);
+}
+function templates_() {
+  const s = shEnsure_(SH.MW, MW_HDR); const n = s.getLastRow(); if (n < 2) return [];
+  return s.getRange(2, 1, n - 1, MW_HDR.length).getValues().filter(r => r[0]).map((r, i) => ({
+    row: i + 2, id: String(r[0]), name: String(r[1]), type: String(r[2]), v: +r[3] || 1, fileName: String(r[4]), fileId: String(r[5]), size: +r[6] || 0,
+    fields: String(r[7] || ''), by: String(r[8]), at: String(r[9]), active: !/^(khong|không|no|0|false)$/i.test(String(r[10]).trim()), prefix: String(r[11] || '')
+  }));
+}
+function genRows_() {
+  const s = shEnsure_(SH.TB, TB_HDR); const n = s.getLastRow(); if (n < 2) return [];
+  return s.getRange(2, 1, n - 1, TB_HDR.length).getValues().filter(r => r[3]).map(r => ({
+    t: String(r[0]), email: String(r[1]), name: String(r[2]), code: String(r[3]), ky: String(r[4]), tplId: String(r[5]), v: +r[6] || 1, fileName: String(r[7]),
+    total: r[8] === '' ? null : +r[8], data: String(r[9] || ''), iso: String(r[10]), batch: String(r[11])
+  }));
+}
+Object.assign(ACTIONS, {
+  wtList: req => { auth_(req.token); return { templates: templates_().map(t => { const o = Object.assign({}, t); delete o.row; return o; }) }; },
+  wtGet: req => {
+    auth_(req.token);
+    const t = templates_().find(x => x.id === String(req.id) && x.v === +req.v);
+    if (!t) throw err_('BAD', 'Không tìm thấy mẫu ' + req.id + ' phiên bản ' + req.v + '.');
+    return { b64: Utilities.base64Encode(DriveApp.getFileById(t.fileId).getBlob().getBytes()), fileName: t.fileName };
+  },
+  wtSave: req => {
+    const user = auth_(req.token, 'admin');
+    const reason = String(req.reason || '').trim(); if (!reason) throw err_('BAD', 'Cần nhập lý do.');
+    const name = String(req.name || '').trim(); if (!name) throw err_('BAD', 'Cần đặt tên mẫu.');
+    if (!req.b64) throw err_('BAD', 'Chưa có file mẫu.');
+    return withLock_(() => {
+      const list = templates_(); let id = String(req.id || ''); let v = 1;
+      if (id) { const old = list.filter(x => x.id === id); if (!old.length) throw err_('BAD', 'Không có mẫu ' + id + '.'); v = Math.max.apply(null, old.map(x => x.v)) + 1; }
+      else { id = 'M' + Utilities.formatDate(new Date(), tz_(), 'yyyyMMddHHmmss'); while (list.some(x => x.id === id)) id += 'x'; }
+      const blob = Utilities.newBlob(Utilities.base64Decode(req.b64), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', id + '_v' + v + '_' + String(req.fileName || 'mau.docx'));
+      const f = wordFolder_().createFile(blob);
+      const t = nowText_();
+      shEnsure_(SH.MW, MW_HDR).appendRow([id, name, String(req.type || ''), String(v), String(req.fileName || ''), f.getId(), String(blob.getBytes().length), String(req.fields || ''), user.email, t, 'Có', String(req.prefix || '')]);
+      log_([logRow_(user, '', v === 1 ? 'Tải mẫu Word mới' : 'Thay mẫu Word (phiên bản ' + v + ')', '', name + ' – ' + (req.fileName || ''), reason, 'Thông báo Word')]);
+      return { id, v, templates: templates_().map(x => { const o = Object.assign({}, x); delete o.row; return o; }) };
+    });
+  },
+  wtEdit: req => {
+    const user = auth_(req.token, 'admin');
+    return withLock_(() => {
+      const s = shEnsure_(SH.MW, MW_HDR); const rows = templates_().filter(x => x.id === String(req.id)); if (!rows.length) throw err_('BAD', 'Không có mẫu.');
+      rows.forEach(r => {
+        if (req.active != null) s.getRange(r.row, 11).setValues([[req.active ? 'Có' : 'Không']]);
+        if (req.name) s.getRange(r.row, 2).setValues([[String(req.name)]]);
+        if (req.type != null) s.getRange(r.row, 3).setValues([[String(req.type)]]);
+        if (req.prefix != null) s.getRange(r.row, 12).setValues([[String(req.prefix)]]);
+      });
+      log_([logRow_(user, '', 'Sửa mẫu Word', rows[0].name, req.active === false ? 'Ẩn mẫu' : req.active === true ? 'Dùng lại mẫu' : (req.name || rows[0].name), String(req.reason || ''), 'Thông báo Word')]);
+      return { templates: templates_().map(x => { const o = Object.assign({}, x); delete o.row; return o; }) };
+    });
+  },
+  tbAdd: req => {
+    const user = auth_(req.token, 'editor');
+    const recs = req.records || []; if (!recs.length) throw err_('BAD', 'Không có file nào.');
+    return withLock_(() => {
+      const t = nowText_(), iso = nowIso_(); const batch = 'L' + Utilities.formatDate(new Date(), tz_(), 'yyyyMMddHHmmss');
+      const rows = recs.map(r => [t, user.email, user.name, String(r.code || ''), String(r.ky || ''), String(r.tplId || ''), String(r.v || 1), String(r.fileName || ''), r.total == null ? '' : +r.total, JSON.stringify(r.data || {}), iso, batch]);
+      const s = shEnsure_(SH.TB, TB_HDR); s.getRange(s.getLastRow() + 1, 1, rows.length, TB_HDR.length).setValues(rows);
+      log_([logRow_(user, recs.length === 1 ? recs[0].code : '', 'Tạo thông báo Word', '', recs.length + ' file, kỳ ' + (recs[0].ky || '') + ', mẫu ' + (req.tplName || recs[0].tplId), String(req.reason || ''), 'Thông báo Word')]);
+      return { batch, t, count: rows.length };
+    });
+  },
+  tbList: req => {
+    auth_(req.token);
+    let L = genRows_();
+    if (req.code) { const c = String(req.code).toUpperCase(); L = L.filter(x => x.code.toUpperCase().indexOf(c) >= 0); }
+    if (req.ky) L = L.filter(x => x.ky === String(req.ky));
+    const total = L.length; L = L.reverse().slice(0, +req.limit || 2000);
+    return { list: L, total };
+  }
+});
+
+
+/* ================= CHỈ SỐ ĐIỆN NƯỚC (v3.1) ================= */
+function csRead_() {
+  const s = shEnsure_(SH.CS, CS_HDR); const n = s.getLastRow(); const cs = {}, meta = {};
+  if (n >= 2) s.getRange(2, 1, n - 1, CS_HDR.length).getValues().forEach(r => {
+    const pk = String(r[0]), code = String(r[1]); if (!pk || !code) return;
+    try { (cs[pk] = cs[pk] || {})[code] = JSON.parse(r[2]); } catch (e) { return; }
+    const m = meta[pk] || (meta[pk] = { n: 0, src: String(r[3]), by: String(r[4]), at: String(r[5]) }); m.n++;
+  });
+  return { cs, meta };
+}
+Object.assign(ACTIONS, {
+  csGet: req => { auth_(req.token); return csRead_(); },
+  csSave: req => {
+    const user = auth_(req.token, 'editor');
+    const reason = String(req.reason || '').trim(); if (!reason) throw err_('BAD', 'Cần nhập lý do.');
+    const data = req.data || {}; const pks = Object.keys(data); if (!pks.length) throw err_('BAD', 'Không có chỉ số nào.');
+    return withLock_(() => {
+      const s = shEnsure_(SH.CS, CS_HDR); const n = s.getLastRow();
+      const keep = n >= 2 ? s.getRange(2, 1, n - 1, CS_HDR.length).getValues().filter(r => r[0] && pks.indexOf(String(r[0])) < 0) : [];
+      const t = nowText_(); const src = String(req.source || '');
+      const rows = keep.concat([].concat.apply([], pks.map(pk => Object.keys(data[pk]).map(code => [pk, code, JSON.stringify(data[pk][code]), src, user.email, t]))));
+      if (n >= 2) s.getRange(2, 1, n - 1, CS_HDR.length).clearContent();
+      if (rows.length) s.getRange(2, 1, rows.length, CS_HDR.length).setValues(rows);
+      log_([logRow_(user, '', 'Nạp chỉ số điện nước', '', pks.map(pk => pk + ': ' + Object.keys(data[pk]).length + ' căn').join('; '), reason, src)]);
+      return csRead_();
+    });
+  }
+});
+
 function presence_() {
   const raw = CacheService.getScriptCache().get('presence'); let p = {};
   try { p = raw ? JSON.parse(raw) : {}; } catch (e) { p = {}; }
@@ -366,8 +488,8 @@ function makeBackup_(note, by) {
   const src = ss_(); const t = nowText_();
   const name = 'Sao lưu phí T3 Alaric ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH.mm.ss');
   const dst = SpreadsheetApp.create(name);
-  [SH.CAN, SH.CD, SH.ND, SH.NK].forEach(n => { const sh = src.getSheetByName(n); if (sh) sh.copyTo(dst).setName(n); });
-  dst.getSheets().forEach(sh => { if ([SH.CAN, SH.CD, SH.ND, SH.NK].indexOf(sh.getName()) < 0 && dst.getSheets().length > 1) dst.deleteSheet(sh); });
+  [SH.CAN, SH.CD, SH.ND, SH.NK, SH.MW, SH.TB, SH.CS].forEach(n => { const sh = src.getSheetByName(n); if (sh) sh.copyTo(dst).setName(n); });
+  dst.getSheets().forEach(sh => { if ([SH.CAN, SH.CD, SH.ND, SH.NK, SH.MW, SH.TB, SH.CS].indexOf(sh.getName()) < 0 && dst.getSheets().length > 1) dst.deleteSheet(sh); });
   DriveApp.getFileById(dst.getId()).moveTo(folder_());
   sh_(SH.SL).appendRow([t, name, dst.getId(), by || 'Hệ thống', note || '']);
   pruneBackups_();
