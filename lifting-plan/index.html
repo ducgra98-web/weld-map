@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.5.0</title>
+<title>JEN LIFTING PLAN GENERATOR v1.5.1</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -442,7 +442,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.5.0 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.5.1 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -506,7 +506,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.5.0';
+LP.VERSION = '1.5.1';
 LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
@@ -831,7 +831,7 @@ LP.newProject = function (tplId, templates) {
     factors: { CF: 1.0, dafAuto: true, DAF: 1.1, sklAuto: true, SKL: 1.1 },
     layout: { trailer: !!T.trailer, trailerBed: 1400, craneGap: null },
     procedure: T.procedure.slice(), notes: GEN_NOTES.slice(), attachments: [], revisions: [],
-    ohDraw: { on: !!T.ohDraw, pts: {}, hk: {} }, setup: T.setupMaxH ? { on: !!T.setup, maxH: T.setupMaxH } : { on: !!T.setup }
+    ohDraw: { on: !!T.ohDraw, pts: {}, hk: {} }, viewNoRig: !!T.ohDraw, setup: T.setupMaxH ? { on: !!T.setup, maxH: T.setupMaxH } : { on: !!T.setup }
   };
 };
 
@@ -1606,7 +1606,8 @@ function clientElevation(dw, prj, R, box, vw) {
   const cw = pw * (1 - cp[0] - cp[1]), chh = ph * (1 - cp[2] - cp[3]);
   const k = Math.min(aw / cw, ah / chh), iw = cw * k, ih = chh * k;
   const ix = ax + (aw - iw) / 2, iy = ay + (ah - ih) / 2;
-  dw.I(ix, iy, iw, ih, cl ? cl.img : vw.pg.img, 'IMAGE', src); Object.assign(dw.p[dw.p.length - 1], { crop: cp, pw: +pw, ph: +ph });
+  const nr = prj.viewNoRig && vw.pg.nr ? vw.pg.nr[cl ? 'clean' : 'img'] : null; // v1.5.1: AFC đã bỏ dầm nâng & cáp có màu
+  dw.I(ix, iy, iw, ih, nr || (cl ? cl.img : vw.pg.img), 'IMAGE', src); Object.assign(dw.p[dw.p.length - 1], { crop: cp, pw: +pw, ph: +ph });
   if (!cl) { dw.R(ix, iy, iw, ih, 'FRAME'); dw.p[dw.p.length - 1].w = 0.25; }
   return { x: ix, y: iy, w: iw, h: ih };
 }
@@ -2059,6 +2060,7 @@ LP.parseJobText = function (pages) {
   const jobs = {}; (T.match(/\bJEN\d{4}\b|\b(?:309T|133T)\d{4}\b/g) || []).forEach(j => jobs[j] = (jobs[j] || 0) + 1);
   const jb = Object.keys(jobs).sort((a, b) => jobs[b] - jobs[a])[0]; if (jb) put('jobNo', jb, `${jobs[jb]} lần`, 1);
   const dw = /\b((?:JEN\d{4}|\d{3}T\d{4})-[A-Z]{3}-\d{4})\b/.exec(T); if (dw) put('dwg', dw[1], dw[0], pageOf(dw.index));
+  const am = /OVERALL\s+(AM\d{2})\s+MODULE/i.exec(T) || /LIFTING\s+VIEW\s+OF\s+(AM\d{2})\b/i.exec(T); if (am) put('name', am[1].toUpperCase() + ' MODULE', am[0], pageOf(am.index));
   // weight: most reliable patterns first
   let m;
   const reKn = /([\d.]+)\s*KN\s*\/\s*([\d.,]+)\s*KG/gi;
@@ -2598,7 +2600,7 @@ function cdPagesOut(P, force) {
 // bản lưu trong trình duyệt bỏ ảnh để khỏi đầy bộ nhớ; file JSON xuất ra vẫn giữ ảnh
 function leanPrj(p) {
   if (!p || !p.clientDwg) return p;
-  return Object.assign({}, p, { clientDwg: Object.assign({}, p.clientDwg, { stripped: true, pages: p.clientDwg.pages.map(x => { const { img, clean, ...r } = x; return r; }) }) });
+  return Object.assign({}, p, { clientDwg: Object.assign({}, p.clientDwg, { stripped: true, pages: p.clientDwg.pages.map(x => { const { img, clean, nr, ...r } = x; return r; }) }) });
 }
 async function loadClientPdf(file) {
   if (!window.pdfjsLib) { toast('Chưa tải được pdf.js (cần internet lần đầu)'); return; }
@@ -2653,6 +2655,45 @@ function ensureClean() {
   prog(0.5, `Đang tách hình bản vẽ KH trang ${vw.pg.page}…`);
   cleanPage(vw.pg).then(ch => { prog(1, ch ? 'Đã lấy hình bản vẽ KH' : 'Không tự lấy được hình – dùng lề cắt tay'); renderLeft(); recalc(true); });
 }
+/* v1.5.1: bỏ dầm nâng (I-beam) và cáp có màu (nâu / vàng / ô liu) của bản vẽ AFC – nét đen của skid giữ nguyên */
+function dilate(m, w, h, r) {
+  const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) { let c = 0; const b = y * w; for (let x = -r; x < w; x++) { const a = x + r; if (a < w && m[b + a]) c++; const z = x - r - 1; if (z >= 0 && m[b + z]) c--; if (x >= 0) t[b + x] = c > 0 ? 1 : 0; } }
+  for (let x = 0; x < w; x++) { let c = 0; for (let y = -r; y < h; y++) { const a = y + r; if (a < h && t[a * w + x]) c++; const z = y - r - 1; if (z >= 0 && t[z * w + x]) c--; if (y >= 0) o[y * w + x] = c > 0 ? 1 : 0; } }
+  return o;
+}
+async function noRigImage(src) {
+  const im = await loadImg(src), W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); if (!g || !g.getImageData) throw new Error('trình duyệt không hỗ trợ xử lý ảnh');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data, n = W * H, m = new Uint8Array(n);
+  let cnt = 0;
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), dd = mx - mn;
+    if (dd <= 28 || dd / mx <= 0.22) continue;
+    let hu = mx === r ? (gg - b) / dd : mx === gg ? 2 + (b - r) / dd : 4 + (r - gg) / dd; hu = ((hu / 6) % 1 + 1) % 1 * 360;
+    if (hu >= 8 && hu <= 95) { m[i] = 1; cnt++; }
+  }
+  if (!cnt) return { src, n: 0 };
+  const k = Math.max(1, W / 2200), m1 = dilate(m, W, H, Math.round(2 * k)), m2 = dilate(m, W, H, Math.round(5 * k));
+  for (let i = 0; i < n; i++) {
+    if (m1[i] || (m2[i] && (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10 > 150)) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; }
+  }
+  g.putImageData(id, 0, 0);
+  return { src: c.toDataURL('image/jpeg', 0.92), n: cnt };
+}
+function ensureNoRig() {
+  const P = S.prj; if (!P || !P.viewNoRig) return;
+  const vw = LP.viewInfo(P), pg = vw.pg; if (vw.mode !== 'client' || !pg || !pg.img) return;
+  const cl = LP.cleanOf(P, pg), key = cl ? 'clean' : 'img';
+  if (P.viewClean !== false && !P.viewCropManual && !pg.clean && !pg._cleanErr) return; // chờ tách hình xong
+  pg.nr = pg.nr || {}; if (pg.nr[key] || pg._nrBusy || pg._nrErr) return;
+  pg._nrBusy = true; prog(0.6, 'Đang bỏ dầm nâng & cáp của bản vẽ KH…');
+  noRigImage(cl ? cl.img : pg.img).then(o => { pg.nr[key] = o.src; flog(o.n ? `Bản vẽ KH trang ${pg.page}: đã bỏ dầm nâng & cáp có màu` : `Bản vẽ KH trang ${pg.page}: không thấy dầm / cáp có màu để bỏ`, 'o'); prog(1, 'Xong'); })
+    .catch(e => { pg._nrErr = e.message; flog('Không bỏ được dầm / cáp: ' + e.message, 'w'); })
+    .then(() => { pg._nrBusy = false; recalc(true); });
+}
 function cdPanel() {
   const cd = S.prj.clientDwg, P = S.prj;
   if (!cd) return `<div class="mini">Chưa có hình bản vẽ khách hàng.</div><button class="sm" id="cdLoad" style="margin-top:4px">Nạp PDF bản vẽ KH</button>`;
@@ -2697,7 +2738,7 @@ function applyJobPdf(P, fileName, cd) {
   if (!S.fam) S.fam = 'A160';
   const j = ref ? LP.newJob(ref.fam, ref) : LP.newJob(S.fam);
   if (ref && ref.fam !== S.fam) S.fam = ref.fam;
-  ['jobNo', 'dwg', 'Wkg', 'L', 'B', 'H', 'hp1', 'hp2'].forEach(k => {
+  ['jobNo', 'name', 'dwg', 'Wkg', 'L', 'B', 'H', 'hp1', 'hp2'].forEach(k => {
     if (P[k] == null) return;
     if (j[k] == null) { j[k] = P[k]; j.src[k] = 'PDF'; }
     else if (typeof P[k] === 'number' && Math.abs(P[k] - j[k]) > Math.max(1, Math.abs(j[k]) * 0.002) && !(k === 'hp1' || k === 'hp2')) msgs.push(`${k}: PDF ${P[k]} khác số liệu tham chiếu ${j[k]}`);
@@ -3025,7 +3066,7 @@ function cdSheetSVG(p, w, h) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="${w}" height="${h}" font-family="Arial, Helvetica, sans-serif"><rect width="420" height="297" fill="#fff"/><image x="${8 + (bw - iw) / 2}" y="${8 + (bh - ih) / 2}" width="${iw}" height="${ih}" href="${p.img}"/><rect x="5" y="5" width="410" height="287" fill="none" stroke="#000" stroke-width="0.5"/><line x1="5" y1="281" x2="415" y2="281" stroke="#000" stroke-width="0.5"/><text x="10" y="288.5" font-size="3.9" font-weight="bold">${esc(cap)}</text></svg>`;
 }
 function renderDrawing() {
-  ensureClean();
+  ensureClean(); ensureNoRig();
   const sh = LP.buildSheet(S.prj, S.R); S.sheet = sh;
   const pages = drawPages(); if (S.page >= pages.length) S.page = 0;
   const cur = pages[S.page], W = 420 * 3 + 'px', H = 297 * 3 + 'px';
@@ -3043,6 +3084,7 @@ function ohdPanel() {
   if (P.ohDraw.on) {
     if (!(vw.mode === 'client' && vw.pg && vw.pg.img)) h += `<div class="note">Chỉ vẽ khi Lifting Arrangement lấy theo bản vẽ KH (tab Dự án &amp; bản vẽ KH → Theo bản vẽ KH). Hiện đang tự vẽ cẩu.</div>`;
     if (!oh.length) h += `<div class="note">Plan chưa có cầu trục – đổi Loại thiết bị ở mục 3, hoặc chọn kiểu "Job AM – 2 cầu trục".</div>`;
+    h += `<label class="mini" style="display:block;margin:2px 0 4px"><input type="checkbox" id="ohdNoRig" ${P.viewNoRig ? 'checked' : ''}> <b>Bỏ dầm nâng (I-beam) &amp; cáp của bản vẽ AFC</b> (bỏ phần có màu nâu / vàng, nét đen của skid giữ nguyên)</label>`;
     h += `<div class="mini">Tên trên dầm = Tên hiển thị của từng móc (mục 3). Kéo chấm xanh (điểm nâng) và ô đỏ (móc) trên bản vẽ cho trùng tai nâng của skid; nháy đúp ô đỏ để móc tự về giữa 2 tai nâng.</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="sm" id="ohdPick">Bấm lần lượt ${esc(P.load.points.map(p => p.id).join(' → '))} trên hình</button><button class="sm" id="ohdReset">↺ Vị trí mặc định</button></div>`;
   }
@@ -3063,6 +3105,7 @@ function ohdPanel() {
 function bindOhd(root) {
   const P = S.prj;
   const on = $('#ohdOn', root); if (on) on.onchange = () => { P.ohDraw.on = on.checked; if (on.checked && P.clientDwg && P.viewMode !== 'client') { P.viewMode = 'client'; if (P.viewPage == null) { const pg = LP.viewInfo(P).pg; P.viewPage = pg ? pg.page : null; } renderLeft(); } renderRight(); recalc(true); };
+  const nrc = $('#ohdNoRig', root); if (nrc) nrc.onchange = () => { P.viewNoRig = nrc.checked; recalc(true); };
   const su = $('#suOn', root); if (su) su.onchange = () => { P.setup.on = su.checked; renderRight(); recalc(true); };
   const pk = $('#ohdPick', root); if (pk) pk.onclick = () => ohdPickStart();
   const rs = $('#ohdReset', root); if (rs) rs.onclick = () => { P.ohDraw.pts = {}; P.ohDraw.hk = {}; recalc(true); toast('Điểm nâng và móc về vị trí mặc định'); };
