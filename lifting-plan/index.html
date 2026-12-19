@@ -1652,8 +1652,9 @@ function setupPlan(dw, prj, R, b) {
   const fw = Wl * k, x0 = ax + (aw - fw) / 2, yTop = b.y + b.h - 3, y0 = yTop - 9 - Hw * k;
   const yF = Math.max(b.y + 1, y0 - 19);
   dw.R(b.x + 1, yF, b.w - 2, b.y + b.h - 1 - yF, 'SETUP'); dw.p[dw.p.length - 1].w = 0.3;
-  dw.TF(b.x + b.w / 2, y0 - 7, su.maxH ? `MAXIMUM WORKING HEIGHT: ${su.maxH}mm` : 'MAXIMUM WORKING HEIGHT: ……… mm', 2, 'c', 'TEXT', b.w - 6);
-  dw.T(b.x + b.w / 2, y0 - 14.5, 'Setup Plan', 4.2, 'c', 'TEXT', 0, true);
+  const so = prj.setup || {};
+  if (!so.noMaxH) dw.TF(b.x + b.w / 2, y0 - 7, su.maxH ? `MAXIMUM WORKING HEIGHT: ${su.maxH}mm` : 'MAXIMUM WORKING HEIGHT: ……… mm', 2, 'c', 'TEXT', b.w - 6);
+  if (!so.noTitle) dw.TF(b.x + b.w / 2, y0 - 14.5, so.title || 'Setup Plan', 4.2, 'c', 'TEXT', b.w - 6, true);
   const X = v => x0 + (Wl - su.topL) / 2 * k + v * k; // trục X theo module nâng
   // module dưới
   const bx = x0 + (Wl - su.botL) / 2 * k, bw = su.botL * k, bh = su.botH * k;
@@ -1670,11 +1671,12 @@ function setupPlan(dw, prj, R, b) {
   hooks.forEach((o, n) => {
     const px = o.hk.pos && isFinite(o.hk.pos.x) ? o.hk.pos.x : su.topL * (n + 1) / (hooks.length + 1);
     const hx = Math.max(tx + 1, Math.min(tx + tw - 1, X(px)));
+    if (so.noHook) return;
     dw.L(hx, yTopMod, hx, yHook, 'SETUP', 0.25);
     const rw = 3.6, rh = 1.9; dw.P([[hx - rw / 2 + 0.6, yHook], [hx + rw / 2 - 0.6, yHook], [hx + rw / 2, yHook + 0.6], [hx + rw / 2, yHook + rh - 0.6], [hx + rw / 2 - 0.6, yHook + rh], [hx - rw / 2 + 0.6, yHook + rh], [hx - rw / 2, yHook + rh - 0.6], [hx - rw / 2, yHook + 0.6]], true, 'SETUP', 0.25);
-    dw.T(hx, yHook + rh + 1.2, 'HOOK', 1.7, 'c', 'TEXT');
+    dw.T(hx, yHook + rh + 1.2, so.hookTxt || 'HOOK', 1.7, 'c', 'TEXT');
     const names = o.hk.legs.filter(l => l.level !== 'top').map(l => l.name);
-    if (names.length) { // đường dẫn chữ SLING hướng vào giữa module
+    if (names.length && !so.noSling) { // đường dẫn chữ SLING hướng vào giữa module
       const dir = hx < cxMod ? 1 : -1, ym = (yTopMod + yHook) / 2, lw = Math.min(16, tw / 2 - 2);
       const p1 = [hx + dir * 2.4, ym + 2.4], p2 = [p1[0] + dir * lw, p1[1]];
       dw.P([[hx, ym], p1, p2], false, 'TEXT', 0.13);
@@ -1688,7 +1690,8 @@ function setupPlan(dw, prj, R, b) {
   const ext = (y) => dw.L(xr + 0.5, y, xd + 1, y, 'SETUP', 0.1);
   [y0, ty, yTopMod, yHook].forEach(ext);
   const dimS = (ya, yb, v) => dimV(dw, xd, ya, yb, String(Math.round(v)), 'SETUP');
-  if (hooks.length) dimS(yTopMod, yHook, su.slingH);
+  if (so.noDim) return;
+  if (hooks.length && !so.noHook) dimS(yTopMod, yHook, su.slingH);
   dimS(ty, yTopMod, su.topH); dimS(y0, ty, su.botH);
 }
 LP.setupPlan = setupPlan;
@@ -1723,6 +1726,8 @@ function ohOverlay(dw, prj, R, rc, box) {
   const t = 5, dep = 3.4, out = { rect: rc, pts: pos.pts, hooks: [] };
   // dầm trước (móc ở xa người nhìn – v nhỏ) vẽ trước
   pos.hooks.slice().sort((a, b) => a.v - b.v).forEach(hp => {
+    const cfg = (prj.ohDraw && prj.ohDraw.cr || {})[hp.id] || {}, num = v => v != null && v !== '' && isFinite(v) ? Number(v) : null;
+    if (cfg.hide) return;
     const hk = P([hp.u, hp.v]);
     const hTop = yMax - 2.6 - dep - t - 9.5; // đủ chỗ cho xe con + dầm + puli phía trên móc
     if (hp.auto && hk[1] > hTop) { hk[1] = hTop; hp = Object.assign({}, hp, { v: r3((rc.y + rc.h - hk[1]) / rc.h) }); }
@@ -1733,6 +1738,7 @@ function ohOverlay(dw, prj, R, rc, box) {
       let best = null; for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) { const dx = q[j][0] - q[i][0], dy = q[j][1] - q[i][1], L = Math.hypot(dx, dy); if (!best || L > best.L) best = { dx, dy, L }; }
       if (best.L > 3) { d = [best.dx / best.L, best.dy / best.L]; if (d[0] < 0) d = [-d[0], -d[1]]; if (Math.abs(d[0]) < 0.25) d = [Math.cos(rad(22)), Math.sin(rad(22))]; }
     }
+    if (num(cfg.ang) != null) d = [Math.cos(rad(num(cfg.ang))), Math.sin(rad(num(cfg.ang)))];
     const e = [-d[1] * dep, d[0] * dep]; // mặt trên dầm
     const blk = 9.5, T = [hk[0], Math.min(yMax - t / 2 - dep - 2.6, hk[1] + blk + t / 2)]; // tâm mặt trước dầm trên móc
     // độ dài dầm mỗi bên: phía đi xuống (dễ đè lên skid) chỉ nhô ra ngắn, phía đi lên kéo dài; hai đầu vẽ nét cắt (dầm còn kéo dài)
@@ -1743,9 +1749,9 @@ function ohOverlay(dw, prj, R, rc, box) {
     const span = q.length >= 2 ? Math.max(...q.map(a => Math.abs((a[0] - hk[0]) * d[0] + (a[1] - hk[1]) * d[1]))) : 10;
     const lowN = Math.max(9, Math.min(span + 5, 22)), highN = Math.max(24, Math.min(box.w * 0.3, span * 2.6));
     const lowLeft = d[1] >= 0; // đi sang trái là đi xuống
-    const ta = Math.min(lim(-1), lowLeft ? lowN : highN), tb = Math.min(lim(1), lowLeft ? highN : lowN);
+    const ta = Math.min(lim(-1), num(cfg.la) > 0 ? num(cfg.la) : lowLeft ? lowN : highN), tb = Math.min(lim(1), num(cfg.lb) > 0 ? num(cfg.lb) : lowLeft ? highN : lowN);
     const add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
-    const amp = Math.min(1.9, t * 0.4), N = 14;
+    const amp = cfg.noBreak ? 0 : Math.min(1.9, t * 0.4), N = 14;
     // nét cắt chữ S: mặt trước (dưới -> trên) rồi mặt trên (trước -> sau)
     const brk = (c) => { const b0 = [c[0], c[1] - t / 2], fr = [], tp = [];
       for (let k = 0; k <= N; k++) { const z = k / N; fr.push(add(add(b0, [0, t * z]), mul(d, amp * Math.sin(2 * Math.PI * z)))); }
@@ -1759,18 +1765,21 @@ function ohOverlay(dw, prj, R, rc, box) {
     dw.P([...bL.fr.slice().reverse(), ...bR.fr], true, 'OHC', 0.3, '#c0563f');                      // mặt trước
     const fl = 0.55; // bản cánh trên / dưới
     [fl, t - fl].forEach(o => { const z = o / t, sL = mul(d, amp * Math.sin(2 * Math.PI * z)); dw.L(A4[0] + sL[0], A4[1] + o + sL[1], A3[0] + sL[0], A3[1] + o + sL[1], 'OHC', 0.12); });
-    [bL, bR].forEach(b => { dw.P(b.fr, false, 'OHC', 0.4); dw.P(b.tp, false, 'OHC', 0.4); });      // nét cắt đậm
+    if (amp) [bL, bR].forEach(b => { dw.P(b.fr, false, 'OHC', 0.4); dw.P(b.tp, false, 'OHC', 0.4); });      // nét cắt đậm
+    else dw.P([A2, A3, add(A3, e), add(A2, e)], true, 'OHC', 0.25, '#9a3a28');  // đầu dầm thẳng
     const ang = deg(Math.atan2(d[1], d[0])), lenF = ta + tb;
     const s = hp.h.label || ('CRANE ' + hp.id), th = Math.min(2.6, t * 0.55, (lenF - 2 * amp - 5) / Math.max(1, LP.textW(s, 1, true)));
     // chữ giữa mặt trước dầm, cỡ chữ vừa chiều dài dầm
     const tc = add(T, mul(d, (tb - ta) / 2)), off = th * 0.45;
     dw.T(tc[0] + d[1] * off, tc[1] - d[0] * off, s, Math.max(1, th), 'c', 'OHCT', ang, true);
+    if (!cfg.noTrolley) {
     // xe con trên mặt dầm
-    const tw = 7, tht = 2.4, tb0 = add(add(T, [0, t / 2]), mul(e, 0.2)), et = mul(e, 0.6);
-    const q1 = add(tb0, mul(d, -tw / 2)), q2 = add(tb0, mul(d, tw / 2)), q3 = add(q2, [0, tht]), q4 = add(q1, [0, tht]);
-    dw.P([q4, q3, add(q3, et), add(q4, et)], true, 'OHC', 0.2, '#b9c0c6');
-    dw.P([q1, q2, q3, q4], true, 'OHC', 0.25, '#7d868e');
-    [q1, q2].forEach(w0 => { const c = add(add(w0, mul(d, w0 === q1 ? 1.3 : -1.3)), [0, 0.1]); dw.C(c[0], c[1], 0.65, 'OHC', '#3d4348'); });
+      const tw = 7, tht = 2.4, tb0 = add(add(T, [0, t / 2]), mul(e, 0.2)), et = mul(e, 0.6);
+      const q1 = add(tb0, mul(d, -tw / 2)), q2 = add(tb0, mul(d, tw / 2)), q3 = add(q2, [0, tht]), q4 = add(q1, [0, tht]);
+      dw.P([q4, q3, add(q3, et), add(q4, et)], true, 'OHC', 0.2, '#b9c0c6');
+      dw.P([q1, q2, q3, q4], true, 'OHC', 0.25, '#7d868e');
+      [q1, q2].forEach(w0 => { const c = add(add(w0, mul(d, w0 === q1 ? 1.3 : -1.3)), [0, 0.1]); dw.C(c[0], c[1], 0.65, 'OHC', '#3d4348'); });
+    }
     // cáp đôi + puli móc + móc
     const yb = T[1] - t / 2, yB1 = hk[1] + 6.8, yB0 = hk[1] + 3.3;
     [-0.7, 0.7].forEach(o => dw.L(hk[0] + o, yb, hk[0] + o, yB1, 'OHC', 0.18));
@@ -1788,7 +1797,7 @@ function ohOverlay(dw, prj, R, rc, box) {
       const nm = legName[hp.id + '|' + id];
       if (nm) { const m = [hk[0] + (pt[0] - hk[0]) * 0.5, hk[1] + (pt[1] - hk[1]) * 0.5]; dw.T(m[0] + (pt[0] < hk[0] ? -1 : 1), m[1], nm, 1.6, pt[0] < hk[0] ? 'r' : 'l', 'SLING'); }
     });
-    out.hooks.push({ id: hp.id, u: hp.u, v: hp.v, auto: hp.auto });
+    out.hooks.push({ id: hp.id, u: hp.u, v: hp.v, auto: hp.auto, ang: r3(deg(Math.atan2(d[1], d[0]))), la: r3(ta), lb: r3(tb) });
   });
   return out;
 }
@@ -3232,6 +3241,7 @@ function ohdPanel() {
     h += `<label class="mini" style="display:block;margin:2px 0 4px"><input type="checkbox" id="ohdNoRig" ${P.viewNoRig ? 'checked' : ''}> <b>Bỏ dầm nâng (I-beam) &amp; cáp của bản vẽ AFC</b> (bỏ phần có màu nâu / vàng, nét đen của skid giữ nguyên)</label>
       <label class="mini" style="display:block;margin:0 0 4px"><input type="checkbox" id="ohdSkid" ${P.viewSkidOnly ? 'checked' : ''}> <b>Chỉ lấy hình skid</b> (giữ kích thước; bỏ khung AFC, con dấu, ghi chú, khung tên)</label>`;
     h += `<div class="mini">Tên trên dầm = Tên hiển thị của từng móc (mục 3). Kéo chấm xanh (điểm nâng) và ô đỏ (móc) trên bản vẽ cho trùng tai nâng của skid; nháy đúp ô đỏ để móc tự về giữa 2 tai nâng.</div>
+      ${craneRows(P)}
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="sm" id="ohdPick">Bấm lần lượt ${esc(P.load.points.map(p => p.id).join(' → '))} trên hình</button><button class="sm" id="ohdReset">↺ Vị trí mặc định</button></div>`;
   }
   h += `<label class="mini" style="display:block;margin-top:8px;border-top:1px solid var(--line);padding-top:6px"><input type="checkbox" id="suOn" ${P.setup.on ? 'checked' : ''}> <b>Hình Setup Plan</b> (module nâng xếp lên module dưới)</label>`;
@@ -3244,12 +3254,33 @@ function ohdPanel() {
       <label>Module dưới – lấy theo</label>${sel('bot')}
       ${fld('Tên module dưới', 'setup.botName', { ph: su.botName })}${fld('Cao module dưới', 'setup.botH', { n: 1, u: 'mm', ph: String(su.botH) })}${fld('Dài module dưới', 'setup.botL', { n: 1, u: 'mm', ph: String(su.botL) })}
       ${fld('Cao cáp (móc → đỉnh)', 'setup.slingH', { n: 1, u: 'mm', ph: su.slingH + ' (tự tính)' })}${fld('Chiều cao làm việc max', 'setup.maxH', { n: 1, u: 'mm', ph: 'vd 17000' })}
-      </div><div class="mini" style="margin-top:3px">Ô để trống = tự lấy (chữ mờ). Module AM có sẵn lấy từ bảng job tham chiếu; sửa số để nhập tay.</div>`;
+      ${fld('Tiêu đề hình', 'setup.title', { ph: 'Setup Plan' })}${fld('Chữ ở móc', 'setup.hookTxt', { ph: 'HOOK' })}
+      </div><div class="mini" style="margin-top:4px"><b>Ẩn trên hình:</b> ${[['noHook', 'Móc + cáp'], ['noSling', 'Chữ SLING'], ['noDim', 'Kích thước'], ['noMaxH', 'Dòng MAX WORKING HEIGHT'], ['noTitle', 'Tiêu đề']].map(([k, t]) => `<label style="white-space:nowrap;margin-right:8px"><input type="checkbox" data-p="setup.${k}"> ${t}</label>`).join('')}</div><div class="mini" style="margin-top:3px">Ô để trống = tự lấy (chữ mờ). Module AM có sẵn lấy từ bảng job tham chiếu; sửa số để nhập tay.</div>`;
   }
   return h;
 }
+/* từng cầu trục: vị trí móc, góc / độ dài dầm, bật tắt */
+function craneRows(P) {
+  const oh = P.hooks.filter(h => h.kind !== 'forklift'), pos = LP.ohdPos(P), done = (S.sheet && S.sheet.ohd && S.sheet.ohd.hooks) || [];
+  return oh.map(h => {
+    const hp = pos.hooks.find(x => x.id === h.id) || {}, dn = done.find(x => x.id === h.id) || {}, pc = v => v == null ? '' : Math.round(v * 1000) / 10;
+    const ck = (k, t) => `<label style="white-space:nowrap;margin-right:8px"><input type="checkbox" data-p="ohDraw.cr.${h.id}.${k}"> ${t}</label>`;
+    return `<div class="hookbox" style="margin-top:6px;padding:4px 6px"><div class="mini"><b>Cầu trục móc ${esc(h.id)}</b> – ${esc(h.label || '')}</div>
+      <div class="mini">${ck('hide', 'Ẩn cầu trục này')}${ck('noTrolley', 'Ẩn xe con')}${ck('noBreak', 'Bỏ nét cắt 2 đầu dầm')}</div>
+      <div class="fg"><label>Vị trí móc ngang <span class="u">(% khung hình, từ trái)</span></label><input type="number" step="any" data-ohk="${h.id}:0" value="${pc(hp.u)}">
+      <label>Vị trí móc đứng <span class="u">(% khung hình, từ trên)</span></label><input type="number" step="any" data-ohk="${h.id}:1" value="${pc(hp.v)}">
+      ${fld('Góc dầm', 'ohDraw.cr.' + h.id + '.ang', { n: 1, u: '°, 0 = nằm ngang', ph: dn.ang != null ? dn.ang + ' (tự)' : 'tự' })}
+      ${fld('Dài dầm bên trái móc', 'ohDraw.cr.' + h.id + '.la', { n: 1, u: 'mm trên bản vẽ A3', ph: dn.la != null ? dn.la + ' (tự)' : 'tự' })}
+      ${fld('Dài dầm bên phải móc', 'ohDraw.cr.' + h.id + '.lb', { n: 1, u: 'mm trên bản vẽ A3', ph: dn.lb != null ? dn.lb + ' (tự)' : 'tự' })}</div></div>`;
+  }).join('') + `<div class="mini" style="margin-top:3px">Di chuyển cầu trục: kéo ô đỏ (móc) trên bản vẽ, hoặc nhập vị trí / góc / độ dài ở trên. Ô để trống = tool tự tính.</div>`;
+}
 function bindOhd(root) {
   const P = S.prj;
+  $$('[data-ohk]', root).forEach(el => el.onchange = () => {
+    const [id, k] = el.dataset.ohk.split(':'), v = U.num(el.value, null), D = P.ohDraw; D.hk = D.hk || {};
+    if (v == null) { delete D.hk[id]; recalc(true); return; }
+    const hp = LP.ohdPos(P).hooks.find(x => x.id === id) || { u: 0.5, v: 0.1 }, uv = [hp.u, hp.v]; uv[+k] = Math.round(v * 10) / 1000; D.hk[id] = uv; recalc(true);
+  });
   const on = $('#ohdOn', root); if (on) on.onchange = () => { P.ohDraw.on = on.checked; if (on.checked && P.clientDwg && P.viewMode !== 'client') { P.viewMode = 'client'; if (P.viewPage == null) { const pg = LP.viewInfo(P).pg; P.viewPage = pg ? pg.page : null; } renderLeft(); } renderRight(); recalc(true); };
   const nrc = $('#ohdNoRig', root); if (nrc) nrc.onchange = () => { P.viewNoRig = nrc.checked; recalc(true); };
   const skc = $('#ohdSkid', root); if (skc) skc.onchange = () => { P.viewSkidOnly = skc.checked; if (skc.checked) { P.viewClean = true; P.viewCropManual = false; } renderLeft(); recalc(true); };
