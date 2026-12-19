@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.5.1</title>
+<title>JEN LIFTING PLAN GENERATOR v1.5.2</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -442,7 +442,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.5.1 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.5.2 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -506,7 +506,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.5.1';
+LP.VERSION = '1.5.2';
 LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
@@ -831,7 +831,7 @@ LP.newProject = function (tplId, templates) {
     factors: { CF: 1.0, dafAuto: true, DAF: 1.1, sklAuto: true, SKL: 1.1 },
     layout: { trailer: !!T.trailer, trailerBed: 1400, craneGap: null },
     procedure: T.procedure.slice(), notes: GEN_NOTES.slice(), attachments: [], revisions: [],
-    ohDraw: { on: !!T.ohDraw, pts: {}, hk: {} }, viewNoRig: !!T.ohDraw, setup: T.setupMaxH ? { on: !!T.setup, maxH: T.setupMaxH } : { on: !!T.setup }
+    ohDraw: { on: !!T.ohDraw, pts: {}, hk: {} }, viewNoRig: !!T.ohDraw, viewSkidOnly: !!T.ohDraw, setup: T.setupMaxH ? { on: !!T.setup, maxH: T.setupMaxH } : { on: !!T.setup }
   };
 };
 
@@ -1606,7 +1606,7 @@ function clientElevation(dw, prj, R, box, vw) {
   const cw = pw * (1 - cp[0] - cp[1]), chh = ph * (1 - cp[2] - cp[3]);
   const k = Math.min(aw / cw, ah / chh), iw = cw * k, ih = chh * k;
   const ix = ax + (aw - iw) / 2, iy = ay + (ah - ih) / 2;
-  const nr = prj.viewNoRig && vw.pg.nr ? vw.pg.nr[cl ? 'clean' : 'img'] : null; // v1.5.1: AFC đã bỏ dầm nâng & cáp có màu
+  const nr = prj.viewNoRig && !cl && vw.pg.nr ? vw.pg.nr.img : null; // v1.5.1: AFC đã bỏ dầm nâng & cáp có màu
   dw.I(ix, iy, iw, ih, nr || (cl ? cl.img : vw.pg.img), 'IMAGE', src); Object.assign(dw.p[dw.p.length - 1], { crop: cp, pw: +pw, ph: +ph });
   if (!cl) { dw.R(ix, iy, iw, ih, 'FRAME'); dw.p[dw.p.length - 1].w = 0.25; }
   return { x: ix, y: iy, w: iw, h: ih };
@@ -1724,6 +1724,8 @@ function ohOverlay(dw, prj, R, rc, box) {
   // dầm trước (móc ở xa người nhìn – v nhỏ) vẽ trước
   pos.hooks.slice().sort((a, b) => a.v - b.v).forEach(hp => {
     const hk = P([hp.u, hp.v]);
+    const hTop = yMax - 2.6 - dep - t - 9.5; // đủ chỗ cho xe con + dầm + puli phía trên móc
+    if (hp.auto && hk[1] > hTop) { hk[1] = hTop; hp = Object.assign({}, hp, { v: r3((rc.y + rc.h - hk[1]) / rc.h) }); }
     // hướng dầm: theo 2 điểm nâng xa nhau nhất của móc (bề rộng module), mặc định 22°
     let d = [Math.cos(rad(22)), Math.sin(rad(22))];
     const q = hp.ids.map(id => P(pos.pts[id]));
@@ -1732,28 +1734,52 @@ function ohOverlay(dw, prj, R, rc, box) {
       if (best.L > 3) { d = [best.dx / best.L, best.dy / best.L]; if (d[0] < 0) d = [-d[0], -d[1]]; if (Math.abs(d[0]) < 0.25) d = [Math.cos(rad(22)), Math.sin(rad(22))]; }
     }
     const e = [-d[1] * dep, d[0] * dep]; // mặt trên dầm
-    const blk = 6.5, T = [hk[0], Math.min(yMax - t / 2 - dep, hk[1] + blk + t / 2)]; // tâm mặt trước dầm trên móc
-    // kéo dài dầm tới mép khung bản vẽ
+    const blk = 9.5, T = [hk[0], Math.min(yMax - t / 2 - dep - 2.6, hk[1] + blk + t / 2)]; // tâm mặt trước dầm trên móc
+    // độ dài dầm mỗi bên: phía đi xuống (dễ đè lên skid) chỉ nhô ra ngắn, phía đi lên kéo dài; hai đầu vẽ nét cắt (dầm còn kéo dài)
     const lim = (sgn) => { let m = 1e9; const dx = d[0] * sgn, dy = d[1] * sgn;
       if (dx > 1e-6) m = Math.min(m, (xMax - T[0]) / dx); if (dx < -1e-6) m = Math.min(m, (xMin - T[0]) / dx);
-      if (dy > 1e-6) m = Math.min(m, (yMax - dep - t / 2 - T[1]) / dy); if (dy < -1e-6) m = Math.min(m, (yMin + t / 2 - T[1]) / dy);
-      return Math.max(8, Math.min(m, box.w * 0.42)); };
-    const ta = lim(-1), tb = lim(1);
-    const A1 = [T[0] - d[0] * ta, T[1] - d[1] * ta + t / 2], A2 = [T[0] + d[0] * tb, T[1] + d[1] * tb + t / 2];
-    const A3 = [A2[0], A2[1] - t], A4 = [A1[0], A1[1] - t];
-    const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
-    dw.P([A1, A2, add(A2, e), add(A1, e)], true, 'OHC', 0.25, '#d9826b');     // mặt trên
-    dw.P([A2, A3, add(A3, e), add(A2, e)], true, 'OHC', 0.25, '#9a3a28');     // đầu dầm
-    dw.P([A1, A2, A3, A4], true, 'OHC', 0.3, '#c0563f');                     // mặt trước
+      if (dy > 1e-6) m = Math.min(m, (yMax - dep - t / 2 - 2.6 - T[1]) / dy); if (dy < -1e-6) m = Math.min(m, (yMin + t / 2 - T[1]) / dy);
+      return Math.max(8, m); };
+    const span = q.length >= 2 ? Math.max(...q.map(a => Math.abs((a[0] - hk[0]) * d[0] + (a[1] - hk[1]) * d[1]))) : 10;
+    const lowN = Math.max(9, Math.min(span + 5, 22)), highN = Math.max(24, Math.min(box.w * 0.3, span * 2.6));
+    const lowLeft = d[1] >= 0; // đi sang trái là đi xuống
+    const ta = Math.min(lim(-1), lowLeft ? lowN : highN), tb = Math.min(lim(1), lowLeft ? highN : lowN);
+    const add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+    const amp = Math.min(1.9, t * 0.4), N = 14;
+    // nét cắt chữ S: mặt trước (dưới -> trên) rồi mặt trên (trước -> sau)
+    const brk = (c) => { const b0 = [c[0], c[1] - t / 2], fr = [], tp = [];
+      for (let k = 0; k <= N; k++) { const z = k / N; fr.push(add(add(b0, [0, t * z]), mul(d, amp * Math.sin(2 * Math.PI * z)))); }
+      const t0 = fr[N];
+      for (let k = 0; k <= N; k++) { const z = k / N; tp.push(add(add(t0, mul(e, z)), mul(d, -amp * 0.7 * Math.sin(Math.PI * z)))); }
+      return { fr, tp };
+    };
+    const cL = add(T, mul(d, -ta)), cR = add(T, mul(d, tb)), bL = brk(cL), bR = brk(cR);
+    const A1 = bL.fr[N], A2 = bR.fr[N], A3 = bR.fr[0], A4 = bL.fr[0]; // trên-trái, trên-phải, dưới-phải, dưới-trái
+    dw.P([...bL.tp, ...bR.tp.slice().reverse()], true, 'OHC', 0.25, '#e08f78');                   // mặt trên
+    dw.P([...bL.fr.slice().reverse(), ...bR.fr], true, 'OHC', 0.3, '#c0563f');                      // mặt trước
+    const fl = 0.55; // bản cánh trên / dưới
+    [fl, t - fl].forEach(o => { const z = o / t, sL = mul(d, amp * Math.sin(2 * Math.PI * z)); dw.L(A4[0] + sL[0], A4[1] + o + sL[1], A3[0] + sL[0], A3[1] + o + sL[1], 'OHC', 0.12); });
+    [bL, bR].forEach(b => { dw.P(b.fr, false, 'OHC', 0.4); dw.P(b.tp, false, 'OHC', 0.4); });      // nét cắt đậm
     const ang = deg(Math.atan2(d[1], d[0])), lenF = ta + tb;
-    const s = hp.h.label || ('CRANE ' + hp.id), th = Math.min(2.6, t * 0.55, (lenF - 6) / Math.max(1, LP.textW(s, 1, true)));
-    const mid = [(A1[0] + A3[0]) / 2, (A1[1] + A3[1]) / 2], off = th * 0.45;
-    dw.T(mid[0] + d[1] * off, mid[1] - d[0] * off, s, th, 'c', 'OHCT', ang, true);
-    // cáp móc + block + móc
-    const yb = T[1] - t / 2, ring = [hk[0], hk[1] + 1.4];
-    dw.L(hk[0], yb, hk[0], hk[1] + 4.6, 'OHC', 0.25);
-    dw.R(hk[0] - 1.4, hk[1] + 2.9, 2.8, 1.9, 'OHC', '#c0563f');
-    dw.C(ring[0], ring[1], 1.3, 'OHC'); dw.p[dw.p.length - 1].w = 0.45;
+    const s = hp.h.label || ('CRANE ' + hp.id), th = Math.min(2.6, t * 0.55, (lenF - 2 * amp - 5) / Math.max(1, LP.textW(s, 1, true)));
+    // chữ giữa mặt trước dầm, cỡ chữ vừa chiều dài dầm
+    const tc = add(T, mul(d, (tb - ta) / 2)), off = th * 0.45;
+    dw.T(tc[0] + d[1] * off, tc[1] - d[0] * off, s, Math.max(1, th), 'c', 'OHCT', ang, true);
+    // xe con trên mặt dầm
+    const tw = 7, tht = 2.4, tb0 = add(add(T, [0, t / 2]), mul(e, 0.2)), et = mul(e, 0.6);
+    const q1 = add(tb0, mul(d, -tw / 2)), q2 = add(tb0, mul(d, tw / 2)), q3 = add(q2, [0, tht]), q4 = add(q1, [0, tht]);
+    dw.P([q4, q3, add(q3, et), add(q4, et)], true, 'OHC', 0.2, '#b9c0c6');
+    dw.P([q1, q2, q3, q4], true, 'OHC', 0.25, '#7d868e');
+    [q1, q2].forEach(w0 => { const c = add(add(w0, mul(d, w0 === q1 ? 1.3 : -1.3)), [0, 0.1]); dw.C(c[0], c[1], 0.65, 'OHC', '#3d4348'); });
+    // cáp đôi + puli móc + móc
+    const yb = T[1] - t / 2, yB1 = hk[1] + 6.8, yB0 = hk[1] + 3.3;
+    [-0.7, 0.7].forEach(o => dw.L(hk[0] + o, yb, hk[0] + o, yB1, 'OHC', 0.18));
+    const bw2 = 2.1, rr = 0.6;
+    dw.P([[hk[0] - bw2 + rr, yB0], [hk[0] + bw2 - rr, yB0], [hk[0] + bw2, yB0 + rr], [hk[0] + bw2, yB1 - rr], [hk[0] + bw2 - rr, yB1], [hk[0] - bw2 + rr, yB1], [hk[0] - bw2, yB1 - rr], [hk[0] - bw2, yB0 + rr]], true, 'OHC', 0.3, '#f2c94c');
+    dw.C(hk[0], (yB0 + yB1) / 2 + 0.25, 1.05, 'OHC', '#ffffff'); dw.C(hk[0], (yB0 + yB1) / 2 + 0.25, 0.3, 'OHC', '#7a2414');
+    const hc = [hk[0] - 0.15, hk[1] + 1.35], hr = 1.1, hp2 = [[hk[0], yB0], [hk[0], hc[1] + 0.9]];
+    for (let a = 70; a >= -200; a -= 15) { const r0 = rad(a); hp2.push([hc[0] + hr * Math.cos(r0), hc[1] + hr * Math.sin(r0)]); }
+    dw.P(hp2, false, 'OHC', 0.5);
     // sling tới tai nâng
     hp.ids.forEach(id => {
       const pt = P(pos.pts[id]);
@@ -2099,9 +2125,45 @@ LP.parseJobText = function (pages) {
   const reT = /([\d.,]+)\s*±\s*([\d.,]+)/g; const tol = [];
   while ((m = reT.exec(T))) tol.push(num(m[1]));
   if (tol.length) out.found.push({ k: 'cogList', v: [...new Set(tol)].slice(0, 12).join(' / '), ctx: 'Toạ độ có dung sai ± (GE COG)', page: 1 });
+  geDims(pages, out, put);
   out.textLen = T.length;
   return out;
 };
+
+/* v1.5.2: GE AM lifting view – read lug spans and COG (values with ±) from the iso dimensions.
+   Uses the direction of each dimension text (pdf.js transform): the lug span along L sets the
+   length axis; dimensions on another axis with a value below B are the width (lug span across). */
+function geDims(pages, out, put) {
+  const its = [];
+  // chỉ đọc trang hình nâng (LIFTING VIEW); không có thì lấy trang có nhiều kích thước nằm xiên (hình iso) nhất
+  const iso = p => (p.items || []).filter(it => Math.abs(it.a) > 3 && /^\s*\d{3,5},\d\s*$/.test(it.s)).length;
+  let use = pages.filter(p => /LIFTING\s*VIEW/i.test(p.text || ''));
+  if (!use.length) { const best = pages.slice().sort((x, y) => iso(y) - iso(x))[0]; use = best && iso(best) ? [best] : []; }
+  use.forEach(p => (p.items || []).forEach(it => its.push(Object.assign({ page: p.page }, it))));
+  if (!its.length) return;
+  const mtr = its.filter(it => /^\s*\d{3,5},\d\s*$/.test(it.s)).map(it => Object.assign({ v: num(it.s) }, it));
+  if (mtr.length < 2) return;
+  const tol = its.filter(it => /±/.test(it.s));
+  const same = (a, b) => Math.abs(((a - b + 540) % 360) - 180) < 4;
+  mtr.forEach(d => { const c = Math.cos(d.a * Math.PI / 180), sn = Math.sin(d.a * Math.PI / 180); // dấu ± nằm ngay sau số, cùng hướng chữ
+    d.pm = tol.some(t => { if (t.page !== d.page || !same(t.a, d.a)) return false; const dx = t.x - d.x, dy = t.y - d.y, al = dx * c + dy * sn, pp = -dx * sn + dy * c; return al > 10 && al < 130 && Math.abs(pp) < 40; }) || /±/.test(d.s); });
+  const L = out.L, B = out.B, H = out.H;
+  const plain = mtr.filter(d => !d.pm).sort((a, b) => b.v - a.v);
+  const lx = plain.find(d => L ? d.v < L && d.v > 0.8 * L : true);
+  if (!lx) return;
+  put('lugX', lx.v, `${lx.s.trim()} – khoảng tai nâng theo chiều dài (bản vẽ KH)`, lx.page);
+  const other = plain.filter(d => !same(d.a, lx.a) && d.page === lx.page);
+  const ly = other.find(d => B ? d.v < B && d.v > 0.6 * B : true);
+  if (ly) put('lugY', ly.v, `${ly.s.trim()} – khoảng tai nâng theo chiều rộng (bản vẽ KH)`, ly.page);
+  const cg = mtr.filter(d => d.pm && d.page === lx.page && d.v > 300); // bỏ số dung sai (152,4)
+  const cy = ly ? cg.find(d => same(d.a, ly.a)) : null;
+  const rest = cg.filter(d => d !== cy).sort((a, b) => b.v - a.v);
+  const cx = rest.find(d => !L || d.v < L), cz = rest.find(d => d !== cx && (!H || d.v < H));
+  if (cx) put('cogX', cx.v, `${cx.s.trim()} ± – COG theo chiều dài (gốc toạ độ: đầu module của đường kích thước – kiểm tra)`, cx.page);
+  if (cy && (!B || cy.v < B)) put('cogY', cy.v, `${cy.s.trim()} ± – COG theo chiều rộng (kiểm tra gốc toạ độ)`, cy.page);
+  if (cz) put('cogZ', cz.v, `${cz.s.trim()} ± – COG theo chiều cao`, cz.page);
+}
+LP.geDims = geDims;
 
 /* Build a project from a job record + chosen template */
 LP.projectFromJob = function (job, tplId, templates) {
@@ -2323,6 +2385,45 @@ LP.setBlock = function (prj, key, lines) {
 /* v1.4: find the main picture on a client drawing page (drop AFC frame, zone grid, notes, title block).
    gray: Uint8Array (0..255) of a downsampled page, w x h.
    Returns { box:{l,r,t,b} fractions of the page to cut off, lab:Int32Array, keep:Set, w, h } or null. */
+/* v1.5.2: chỉ giữ hình skid – vùng nét dày đặc (thân skid) lớn nhất; bỏ đường kích thước, đường gióng, chữ rời */
+LP.skidMask = function (gray, w, h, o) {
+  o = Object.assign({ thr: 200, win: Math.max(7, Math.round(w / 45)), den: 0.06, close: Math.max(2, Math.round(w / 180)), grow: Math.max(2, Math.round(w / 250)) }, o || {});
+  const N = w * h, I = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += gray[y * w + x] < o.thr ? 1 : 0; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+  const r = o.win >> 1, m = new Uint8Array(N);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const x0 = Math.max(0, x - r), x1 = Math.min(w, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
+    const s = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0];
+    if (s / ((x1 - x0) * (y1 - y0)) > o.den) m[y * w + x] = 1;
+  }
+  const dil = (a, rr) => { const t = new Uint8Array(N), b = new Uint8Array(N);
+    for (let y = 0; y < h; y++) { let c = 0; const q = y * w; for (let x = -rr; x < w; x++) { const p = x + rr; if (p < w && a[q + p]) c++; const z = x - rr - 1; if (z >= 0 && a[q + z]) c--; if (x >= 0) t[q + x] = c > 0 ? 1 : 0; } }
+    for (let x = 0; x < w; x++) { let c = 0; for (let y = -rr; y < h; y++) { const p = y + rr; if (p < h && t[p * w + x]) c++; const z = y - rr - 1; if (z >= 0 && t[z * w + x]) c--; if (y >= 0) b[y * w + x] = c > 0 ? 1 : 0; } }
+    return b; };
+  const inv = a => { const b = new Uint8Array(N); for (let i = 0; i < N; i++) b[i] = a[i] ? 0 : 1; return b; };
+  let c = inv(dil(inv(dil(m, o.close)), o.close)); // closing
+  // largest component
+  const lab = new Int32Array(N), st = new Int32Array(N); let best = 0, bestN = 0, id = 0;
+  for (let i = 0; i < N; i++) {
+    if (!c[i] || lab[i]) continue; id++; let n = 0, sp = 0; st[sp++] = i; lab[i] = id;
+    while (sp) { const j = st[--sp], x = j % w; n++;
+      if (x > 0 && c[j - 1] && !lab[j - 1]) { lab[j - 1] = id; st[sp++] = j - 1; } if (x < w - 1 && c[j + 1] && !lab[j + 1]) { lab[j + 1] = id; st[sp++] = j + 1; }
+      if (j >= w && c[j - w] && !lab[j - w]) { lab[j - w] = id; st[sp++] = j - w; } if (j + w < N && c[j + w] && !lab[j + w]) { lab[j + w] = id; st[sp++] = j + w; } }
+    if (n > bestN) { bestN = n; best = id; }
+  }
+  if (!best || bestN < N * 0.01) return null;
+  const k = new Uint8Array(N); for (let i = 0; i < N; i++) k[i] = lab[i] === best ? 1 : 0;
+  // fill holes: background = flood from border
+  const bg = new Uint8Array(N); let sp = 0;
+  const push = j => { if (!k[j] && !bg[j]) { bg[j] = 1; st[sp++] = j; } };
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); } for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (sp) { const j = st[--sp], x = j % w; if (x > 0) push(j - 1); if (x < w - 1) push(j + 1); if (j >= w) push(j - w); if (j + w < N) push(j + w); }
+  for (let i = 0; i < N; i++) k[i] = bg[i] ? 0 : 1;
+  const g2 = dil(k, o.grow);
+  let x0 = w, y0 = h, x1 = 0, y1 = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (g2[y * w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  return { mask: g2, box: { x0, y0, x1, y1 } };
+};
+
 LP.findDrawingArea = function (gray, w, h, o) {
   o = Object.assign({ thr: 200, runX: 0.10, runY: 0.10, dil: Math.max(3, Math.round(w * 0.006)) }, o || {});
   const N = w * h, ink = new Uint8Array(N);
@@ -2365,6 +2466,13 @@ LP.findDrawingArea = function (gray, w, h, o) {
     if (cx > B.x0 && cx < B.x1 && cy > B.y0 && cy < B.y1) keep.add(c.id);
   });
   keep.forEach(id => { const c = comps[id]; B = { x0: Math.min(B.x0, c.x0), y0: Math.min(B.y0, c.y0), x1: Math.max(B.x1, c.x1), y1: Math.max(B.y1, c.y1) }; });
+  if (o.grow > 0) { // v1.5.2: also take in parts lying close to the picture (dimension lines and their text)
+    const gx = Math.round(w * o.grow), gy = Math.round(h * o.grow);
+    for (let pass = 0; pass < 6; pass++) { let add = 0;
+      comps.forEach(c => { if (!c || keep.has(c.id) || c.ink < 3) return;
+        if (c.x1 >= B.x0 - gx && c.x0 <= B.x1 + gx && c.y1 >= B.y0 - gy && c.y0 <= B.y1 + gy) { keep.add(c.id); add++; B = { x0: Math.min(B.x0, c.x0), y0: Math.min(B.y0, c.y0), x1: Math.max(B.x1, c.x1), y1: Math.max(B.y1, c.y1) }; } });
+      if (!add) break; }
+  }
   const m = 0.006, f = v => Math.max(0, Math.round(v * 1000) / 10);
   return {
     box: { l: f(B.x0 / w - m), r: f(1 - (B.x1 + 1) / w - m), t: f(B.y0 / h - m), b: f(1 - (B.y1 + 1) / h - m) },
@@ -2554,13 +2662,15 @@ function tplPickHtml(T) {
   if (S.showOther) h += oth.map(t => row(t, -1)).join('');
   return h + `</div>`;
 }
+/* v1.5.2: text boxes of a page (viewport coords) – lets the picture cleaner white out all text */
+const tq = (pg, tc) => { const v0 = pg.getViewport({ scale: 1 }); return { vw: v0.width, tq: tc.items.filter(it => it.str && it.str.trim() && Math.abs(it.transform[1]) < 0.05 * (Math.hypot(it.transform[0], it.transform[1]) || 1)).map(it => { const t = it.transform, fs = Math.hypot(t[0], t[1]) || 1, ux = t[0] / fs, uy = t[1] / fs, w = it.width || fs * it.str.length * 0.55, o = [t[4] + uy * 0.3 * fs, t[5] - ux * 0.3 * fs], P = (a, b) => v0.convertToViewportPoint(o[0] + ux * a - uy * b, o[1] + uy * a + ux * b).map(v => Math.round(v * 10) / 10); return [P(-0.1 * fs, 0), P(w + 0.1 * fs, 0), P(w + 0.1 * fs, 1.35 * fs), P(-0.1 * fs, 1.35 * fs)]; }) }; };
 async function readJobPdf(file) {
   if (!window.pdfjsLib) { toast('Chưa tải được pdf.js (cần internet lần đầu)'); return; }
   try {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
     const pages = [];
-    for (let i = 1; i <= Math.min(doc.numPages, 40); i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); pages.push({ page: i, text: tc.items.map(x => x.str).join('\n') }); }
+    for (let i = 1; i <= Math.min(doc.numPages, 40); i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); pages.push(Object.assign(tq(pg, tc), { page: i, text: tc.items.map(x => x.str).join('\n'), items: tc.items.map(x => ({ s: x.str, a: Math.atan2(x.transform[1], x.transform[0]) * 180 / Math.PI, x: x.transform[4], y: x.transform[5] })) })); }
     const cd = mkClientDwg(file.name, pages, await pdfPageImages(doc));
     applyJobPdf(LP.parseJobText(pages), file.name, cd);
   } catch (e) { toast('Lỗi đọc PDF: ' + e.message); }
@@ -2591,7 +2701,7 @@ function mkClientDwg(file, pages, imgs) {
   if (first) sel.add(first.page);
   P.filter(p => /HOOK\s*REACTION/i.test(p.text || '')).forEach(p => sel.add(p.page));
   if (!sel.size) sel.add(imgs[0].page);
-  return { file, export: true, pages: imgs.map(m => Object.assign({}, m, { sel: sel.has(m.page) })) };
+  return { file, export: true, pages: imgs.map(m => { const q = (pages || []).find(p => p.page === m.page) || {}; return Object.assign({}, m, { sel: sel.has(m.page), tq: q.tq || null, vw: q.vw || null }); }) };
 }
 function cdPagesOut(P, force) {
   const cd = P && P.clientDwg;
@@ -2608,7 +2718,7 @@ async function loadClientPdf(file) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
     const pages = [];
-    for (let i = 1; i <= Math.min(doc.numPages, CD_MAXPG); i++) { const tc = await (await doc.getPage(i)).getTextContent(); pages.push({ page: i, text: tc.items.map(x => x.str).join(' ') }); }
+    for (let i = 1; i <= Math.min(doc.numPages, CD_MAXPG); i++) { const pg = await doc.getPage(i), tc = await pg.getTextContent(); pages.push(Object.assign(tq(pg, tc), { page: i, text: tc.items.map(x => x.str).join(' ') })); }
     setClientDwg(mkClientDwg(file.name, pages, await pdfPageImages(doc)));
   } catch (e) { toast('Lỗi đọc PDF: ' + e.message); }
 }
@@ -2623,18 +2733,22 @@ function cropIn(k) {
 }
 /* v1.4: take only the picture from a client page (AFC frame, zone grid, notes, title block out) */
 function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('không đọc được ảnh')); i.src = src; }); }
-async function cleanPage(pg) {
+function cleanKey(P) { return (P.viewNoRig ? 'n' : '') + (P.viewSkidOnly ? 's' : ''); }
+async function cleanPage(pg, key) {
   if (!pg || !pg.img || pg.clean || pg._cleaning || pg._cleanErr) return false;
-  pg._cleaning = true;
+  pg._cleaning = true; key = key || '';
   try {
     const im = await loadImg(pg.img), W = im.naturalWidth || im.width || pg.w, H = im.naturalHeight || im.height || pg.h;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); if (!g || !g.getImageData) throw new Error('trình duyệt không hỗ trợ xử lý ảnh');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
+    const sk = key.includes('s');
+    if (sk && pg.tq && pg.vw) { const k = W / pg.vw; g.fillStyle = '#fff'; pg.tq.forEach(q => { g.beginPath(); q.forEach((pt, i) => g[i ? 'lineTo' : 'moveTo'](pt[0] * k, pt[1] * k)); g.closePath(); g.fill(); }); } // bỏ chữ nằm ngang (ghi chú, con dấu, khung tên) – chữ kích thước nằm xiên được giữ
     const id = g.getImageData(0, 0, W, H), d = id.data, f = Math.max(1, Math.ceil(W / 1000)), w = Math.floor(W / f), h = Math.floor(H / f);
+    if (key.includes('n')) noRigData(d, W, H);
     const gray = new Uint8Array(w * h).fill(255); // darkest pixel of each f x f cell keeps thin lines
     for (let y = 0; y < h * f; y++) for (let x = 0; x < w * f; x++) { const i = (y * W + x) * 4, v = (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10, j = ((y / f) | 0) * w + ((x / f) | 0); if (v < gray[j]) gray[j] = v; }
-    const r = LP.findDrawingArea(gray, w, h);
+    const r = LP.findDrawingArea(gray, w, h, sk ? { grow: 0.02 } : undefined);
     if (!r) throw new Error('không tìm thấy hình chính trên trang này – nhập lề cắt tay');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // white-out everything that is not the picture
       const cy = Math.min(h - 1, (y / f) | 0), cx = Math.min(w - 1, (x / f) | 0), L = r.lab[cy * w + cx];
@@ -2643,17 +2757,19 @@ async function cleanPage(pg) {
     g.putImageData(id, 0, 0);
     const b = r.box, x0 = Math.round(W * b.l / 100), y0 = Math.round(H * b.t / 100), cw = Math.max(10, W - x0 - Math.round(W * b.r / 100)), ch = Math.max(10, H - y0 - Math.round(H * b.b / 100));
     const o = document.createElement('canvas'); o.width = cw; o.height = ch; o.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
-    pg.clean = o.toDataURL('image/jpeg', 0.92); pg.cleanW = cw; pg.cleanH = ch; pg.cleanBox = b;
-    flog(`Bản vẽ KH trang ${pg.page}: đã bỏ khung AFC, ghi chú, khung tên – chỉ lấy hình (lề ${b.l}/${b.r}/${b.t}/${b.b} %)`, 'o');
+    pg.clean = o.toDataURL('image/jpeg', 0.92); pg.cleanW = cw; pg.cleanH = ch; pg.cleanBox = b; pg.cleanKey = key;
+    flog(`Bản vẽ KH trang ${pg.page}: ${sk ? 'chỉ lấy hình skid và kích thước (bỏ khung AFC, ghi chú, con dấu, khung tên' + (key.includes('n') ? ', dầm nâng & cáp' : '') + ')' : 'đã bỏ khung AFC, ghi chú, khung tên – chỉ lấy hình'} (lề ${b.l}/${b.r}/${b.t}/${b.b} %)`, 'o');
     return true;
   } catch (e) { pg._cleanErr = 'Không tự lấy được hình: ' + e.message; flog(`Bản vẽ KH trang ${pg.page}: ${pg._cleanErr}`, 'w'); return false; }
   finally { pg._cleaning = false; }
 }
 function ensureClean() {
   const P = S.prj; if (!P || P.viewClean === false || P.viewCropManual) return;
-  const vw = LP.viewInfo(P); if (vw.mode !== 'client' || !vw.pg || !vw.pg.img || vw.pg.clean || vw.pg._cleaning || vw.pg._cleanErr) return;
+  const vw = LP.viewInfo(P), key = cleanKey(P); if (vw.mode !== 'client' || !vw.pg || !vw.pg.img) return;
+  if (vw.pg.clean && (vw.pg.cleanKey || '') !== key && !vw.pg._cleaning) { ['clean', 'cleanW', 'cleanH', 'cleanBox', 'cleanKey', '_cleanErr'].forEach(k => delete vw.pg[k]); }
+  if (vw.pg.clean || vw.pg._cleaning || vw.pg._cleanErr) return;
   prog(0.5, `Đang tách hình bản vẽ KH trang ${vw.pg.page}…`);
-  cleanPage(vw.pg).then(ch => { prog(1, ch ? 'Đã lấy hình bản vẽ KH' : 'Không tự lấy được hình – dùng lề cắt tay'); renderLeft(); recalc(true); });
+  cleanPage(vw.pg, key).then(ch => { prog(1, ch ? 'Đã lấy hình bản vẽ KH' : 'Không tự lấy được hình – dùng lề cắt tay'); renderLeft(); recalc(true); });
 }
 /* v1.5.1: bỏ dầm nâng (I-beam) và cáp có màu (nâu / vàng / ô liu) của bản vẽ AFC – nét đen của skid giữ nguyên */
 function dilate(m, w, h, r) {
@@ -2667,7 +2783,13 @@ async function noRigImage(src) {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); if (!g || !g.getImageData) throw new Error('trình duyệt không hỗ trợ xử lý ảnh');
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H);
-  const id = g.getImageData(0, 0, W, H), d = id.data, n = W * H, m = new Uint8Array(n);
+  const id = g.getImageData(0, 0, W, H), cnt = noRigData(id.data, W, H);
+  if (!cnt) return { src, n: 0 };
+  g.putImageData(id, 0, 0);
+  return { src: c.toDataURL('image/jpeg', 0.92), n: cnt };
+}
+function noRigData(d, W, H) {
+  const n = W * H, m = new Uint8Array(n);
   let cnt = 0;
   for (let i = 0; i < n; i++) {
     const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), dd = mx - mn;
@@ -2675,19 +2797,18 @@ async function noRigImage(src) {
     let hu = mx === r ? (gg - b) / dd : mx === gg ? 2 + (b - r) / dd : 4 + (r - gg) / dd; hu = ((hu / 6) % 1 + 1) % 1 * 360;
     if (hu >= 8 && hu <= 95) { m[i] = 1; cnt++; }
   }
-  if (!cnt) return { src, n: 0 };
+  if (!cnt) return 0;
   const k = Math.max(1, W / 2200), m1 = dilate(m, W, H, Math.round(2 * k)), m2 = dilate(m, W, H, Math.round(5 * k));
   for (let i = 0; i < n; i++) {
     if (m1[i] || (m2[i] && (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10 > 150)) { d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255; }
   }
-  g.putImageData(id, 0, 0);
-  return { src: c.toDataURL('image/jpeg', 0.92), n: cnt };
+  return cnt;
 }
 function ensureNoRig() {
   const P = S.prj; if (!P || !P.viewNoRig) return;
   const vw = LP.viewInfo(P), pg = vw.pg; if (vw.mode !== 'client' || !pg || !pg.img) return;
-  const cl = LP.cleanOf(P, pg), key = cl ? 'clean' : 'img';
-  if (P.viewClean !== false && !P.viewCropManual && !pg.clean && !pg._cleanErr) return; // chờ tách hình xong
+  const cl = LP.cleanOf(P, pg), key = 'img';
+  if (cl || (P.viewClean !== false && !P.viewCropManual && !pg._cleanErr)) return; // hình đã tách đã bỏ dầm / cáp
   pg.nr = pg.nr || {}; if (pg.nr[key] || pg._nrBusy || pg._nrErr) return;
   pg._nrBusy = true; prog(0.6, 'Đang bỏ dầm nâng & cáp của bản vẽ KH…');
   noRigImage(cl ? cl.img : pg.img).then(o => { pg.nr[key] = o.src; flog(o.n ? `Bản vẽ KH trang ${pg.page}: đã bỏ dầm nâng & cáp có màu` : `Bản vẽ KH trang ${pg.page}: không thấy dầm / cáp có màu để bỏ`, 'o'); prog(1, 'Xong'); })
@@ -2743,6 +2864,10 @@ function applyJobPdf(P, fileName, cd) {
     if (j[k] == null) { j[k] = P[k]; j.src[k] = 'PDF'; }
     else if (typeof P[k] === 'number' && Math.abs(P[k] - j[k]) > Math.max(1, Math.abs(j[k]) * 0.002) && !(k === 'hp1' || k === 'hp2')) msgs.push(`${k}: PDF ${P[k]} khác số liệu tham chiếu ${j[k]}`);
   });
+  if (P.cogX != null && j.cogX == null && P.cogY != null) { ['cogX', 'cogY', 'cogZ'].forEach(k => { if (P[k] != null) { j[k] = P[k]; j.src[k] = 'PDF'; } }); j.cogUnsure = true; msgs.push('COG đọc từ kích thước ± trên hình – kiểm tra gốc toạ độ'); }
+  if (P.lugX && j.L && j.x1 == null) { j.x1 = U.r2((j.L - P.lugX) / 2); j.x2 = U.r2((j.L + P.lugX) / 2); j.src.x1 = j.src.x2 = 'SUY RA'; }
+  if (P.lugY && j.B && j.y1 == null) { j.y1 = U.r2((j.B - P.lugY) / 2); j.y2 = U.r2((j.B + P.lugY) / 2); j.src.y1 = j.src.y2 = 'SUY RA'; }
+  if (P.lugX) j.note = (j.note ? j.note + ' ' : '') + `Khoảng tai nâng đọc từ hình: ${P.lugX}${P.lugY ? ' x ' + P.lugY : ''} mm, đặt đối xứng theo L/B – kiểm tra trên bản vẽ.`;
   if (!ref && P.hp1 != null) msgs.push('Phản lực móc đọc được theo cặp cộng bằng khối lượng – kiểm tra thứ tự HP1/HP2');
   j.file = fileName; j.pdfFound = P.found || []; j.clientDwg = cd || null;
   S.job = j;
@@ -3084,7 +3209,8 @@ function ohdPanel() {
   if (P.ohDraw.on) {
     if (!(vw.mode === 'client' && vw.pg && vw.pg.img)) h += `<div class="note">Chỉ vẽ khi Lifting Arrangement lấy theo bản vẽ KH (tab Dự án &amp; bản vẽ KH → Theo bản vẽ KH). Hiện đang tự vẽ cẩu.</div>`;
     if (!oh.length) h += `<div class="note">Plan chưa có cầu trục – đổi Loại thiết bị ở mục 3, hoặc chọn kiểu "Job AM – 2 cầu trục".</div>`;
-    h += `<label class="mini" style="display:block;margin:2px 0 4px"><input type="checkbox" id="ohdNoRig" ${P.viewNoRig ? 'checked' : ''}> <b>Bỏ dầm nâng (I-beam) &amp; cáp của bản vẽ AFC</b> (bỏ phần có màu nâu / vàng, nét đen của skid giữ nguyên)</label>`;
+    h += `<label class="mini" style="display:block;margin:2px 0 4px"><input type="checkbox" id="ohdNoRig" ${P.viewNoRig ? 'checked' : ''}> <b>Bỏ dầm nâng (I-beam) &amp; cáp của bản vẽ AFC</b> (bỏ phần có màu nâu / vàng, nét đen của skid giữ nguyên)</label>
+      <label class="mini" style="display:block;margin:0 0 4px"><input type="checkbox" id="ohdSkid" ${P.viewSkidOnly ? 'checked' : ''}> <b>Chỉ lấy hình skid</b> (giữ kích thước; bỏ khung AFC, con dấu, ghi chú, khung tên)</label>`;
     h += `<div class="mini">Tên trên dầm = Tên hiển thị của từng móc (mục 3). Kéo chấm xanh (điểm nâng) và ô đỏ (móc) trên bản vẽ cho trùng tai nâng của skid; nháy đúp ô đỏ để móc tự về giữa 2 tai nâng.</div>
       <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"><button class="sm" id="ohdPick">Bấm lần lượt ${esc(P.load.points.map(p => p.id).join(' → '))} trên hình</button><button class="sm" id="ohdReset">↺ Vị trí mặc định</button></div>`;
   }
@@ -3106,6 +3232,7 @@ function bindOhd(root) {
   const P = S.prj;
   const on = $('#ohdOn', root); if (on) on.onchange = () => { P.ohDraw.on = on.checked; if (on.checked && P.clientDwg && P.viewMode !== 'client') { P.viewMode = 'client'; if (P.viewPage == null) { const pg = LP.viewInfo(P).pg; P.viewPage = pg ? pg.page : null; } renderLeft(); } renderRight(); recalc(true); };
   const nrc = $('#ohdNoRig', root); if (nrc) nrc.onchange = () => { P.viewNoRig = nrc.checked; recalc(true); };
+  const skc = $('#ohdSkid', root); if (skc) skc.onchange = () => { P.viewSkidOnly = skc.checked; if (skc.checked) { P.viewClean = true; P.viewCropManual = false; } renderLeft(); recalc(true); };
   const su = $('#suOn', root); if (su) su.onchange = () => { P.setup.on = su.checked; renderRight(); recalc(true); };
   const pk = $('#ohdPick', root); if (pk) pk.onclick = () => ohdPickStart();
   const rs = $('#ohdReset', root); if (rs) rs.onclick = () => { P.ohDraw.pts = {}; P.ohDraw.hk = {}; recalc(true); toast('Điểm nâng và móc về vị trí mặc định'); };
