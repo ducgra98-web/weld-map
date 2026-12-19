@@ -2663,7 +2663,12 @@ function tplPickHtml(T) {
   return h + `</div>`;
 }
 /* v1.5.2: text boxes of a page (viewport coords) – lets the picture cleaner white out all text */
-const tq = (pg, tc) => { const v0 = pg.getViewport({ scale: 1 }); return { vw: v0.width, tq: tc.items.filter(it => it.str && it.str.trim() && Math.abs(it.transform[1]) < 0.05 * (Math.hypot(it.transform[0], it.transform[1]) || 1)).map(it => { const t = it.transform, fs = Math.hypot(t[0], t[1]) || 1, ux = t[0] / fs, uy = t[1] / fs, w = it.width || fs * it.str.length * 0.55, o = [t[4] + uy * 0.3 * fs, t[5] - ux * 0.3 * fs], P = (a, b) => v0.convertToViewportPoint(o[0] + ux * a - uy * b, o[1] + uy * a + ux * b).map(v => Math.round(v * 10) / 10); return [P(-0.1 * fs, 0), P(w + 0.1 * fs, 0), P(w + 0.1 * fs, 1.35 * fs), P(-0.1 * fs, 1.35 * fs)]; }) }; };
+const tq = (pg, tc) => { // khung chữ theo toạ độ trang (scale 1): tq = chữ nằm ngang (ghi chú, con dấu, khung tên), tr = chữ nằm xiên (số kích thước hình iso)
+  const v0 = pg.getViewport({ scale: 1 }), out = { vw: v0.width, tq: [], tr: [] };
+  tc.items.filter(it => it.str && it.str.trim()).forEach(it => { const t = it.transform, fs = Math.hypot(t[0], t[1]) || 1, ux = t[0] / fs, uy = t[1] / fs, w = it.width || fs * it.str.length * 0.55, o = [t[4] + uy * 0.3 * fs, t[5] - ux * 0.3 * fs], P = (a, b) => v0.convertToViewportPoint(o[0] + ux * a - uy * b, o[1] + uy * a + ux * b).map(v => Math.round(v * 10) / 10);
+    const q = [P(-0.1 * fs, 0), P(w + 0.1 * fs, 0), P(w + 0.1 * fs, 1.35 * fs), P(-0.1 * fs, 1.35 * fs)];
+    if (Math.abs(uy) < 0.05) out.tq.push(q); else if (/\d{2,}/.test(it.str)) out.tr.push(q); });
+  return out; };
 async function readJobPdf(file) {
   if (!window.pdfjsLib) { toast('Chưa tải được pdf.js (cần internet lần đầu)'); return; }
   try {
@@ -2701,7 +2706,7 @@ function mkClientDwg(file, pages, imgs) {
   if (first) sel.add(first.page);
   P.filter(p => /HOOK\s*REACTION/i.test(p.text || '')).forEach(p => sel.add(p.page));
   if (!sel.size) sel.add(imgs[0].page);
-  return { file, export: true, pages: imgs.map(m => { const q = (pages || []).find(p => p.page === m.page) || {}; return Object.assign({}, m, { sel: sel.has(m.page), tq: q.tq || null, vw: q.vw || null }); }) };
+  return { file, export: true, pages: imgs.map(m => { const q = (pages || []).find(p => p.page === m.page) || {}; return Object.assign({}, m, { sel: sel.has(m.page), tq: q.tq || null, tr: q.tr || null, vw: q.vw || null }); }) };
 }
 function cdPagesOut(P, force) {
   const cd = P && P.clientDwg;
@@ -2748,11 +2753,26 @@ async function cleanPage(pg, key) {
     if (key.includes('n')) noRigData(d, W, H);
     const gray = new Uint8Array(w * h).fill(255); // darkest pixel of each f x f cell keeps thin lines
     for (let y = 0; y < h * f; y++) for (let x = 0; x < w * f; x++) { const i = (y * W + x) * 4, v = (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10, j = ((y / f) | 0) * w + ((x / f) | 0); if (v < gray[j]) gray[j] = v; }
-    const r = LP.findDrawingArea(gray, w, h, sk ? { grow: 0.02 } : undefined);
+    const r = LP.findDrawingArea(gray, w, h);
+    let inBox = null;
+    if (r && sk && pg.tr && pg.tr.length && pg.vw) { // khung = hình skid + các số kích thước nằm xiên gần hình
+      const k = w / pg.vw, B = r.box, bx0 = w * B.l / 100, bx1 = w * (1 - B.r / 100), by0 = h * B.t / 100, by1 = h * (1 - B.b / 100);
+      let x0 = bx0, x1 = bx1, y0 = by0, y1 = by1; const mx = (bx1 - bx0) * 0.25, my = (by1 - by0) * 0.25;
+      pg.tr.forEach(q => { const xs = q.map(p => p[0] * k), ys = q.map(p => p[1] * k), qx0 = Math.min(...xs), qx1 = Math.max(...xs), qy0 = Math.min(...ys), qy1 = Math.max(...ys);
+        if (qx1 < bx0 - mx || qx0 > bx1 + mx || qy1 < by0 - my || qy0 > by1 + my) return; // chữ xa hình – không phải kích thước của skid
+        x0 = Math.min(x0, qx0); x1 = Math.max(x1, qx1); y0 = Math.min(y0, qy0); y1 = Math.max(y1, qy1); });
+      const m = Math.round(w * 0.008); x0 = Math.max(0, Math.floor(x0) - m); y0 = Math.max(0, Math.floor(y0) - m); x1 = Math.min(w - 1, Math.ceil(x1) + m); y1 = Math.min(h - 1, Math.ceil(y1) + m);
+      // giữ mọi nét nằm trọn trong khung (đường kích thước, mũi tên); nét chạy ra ngoài (khung AFC, lưới, khung tên) thì bỏ
+      const bb = new Map(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const L = r.lab[y * w + x]; if (!L) continue; let e = bb.get(L); if (!e) bb.set(L, e = [x, y, x, y]); else { if (x < e[0]) e[0] = x; if (x > e[2]) e[2] = x; if (y < e[1]) e[1] = y; if (y > e[3]) e[3] = y; } }
+      inBox = new Set(); inBox.body = [bx0, by0, bx1, by1]; bb.forEach((e, L) => { if (e[0] >= x0 && e[2] <= x1 && e[1] >= y0 && e[3] <= y1) inBox.add(L); });
+      const q = v => Math.max(0, Math.round(v * 1000) / 10); r.box = { l: q(x0 / w), r: q(1 - (x1 + 1) / w), t: q(y0 / h), b: q(1 - (y1 + 1) / h) };
+    }
     if (!r) throw new Error('không tìm thấy hình chính trên trang này – nhập lề cắt tay');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // white-out everything that is not the picture
       const cy = Math.min(h - 1, (y / f) | 0), cx = Math.min(w - 1, (x / f) | 0), L = r.lab[cy * w + cx];
-      if (L && !r.keep.has(L)) { const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; }
+      const ci = cy * w + cx, bd = inBox && inBox.body;
+      const stray = bd && !L && gray[ci] < 200 && (cx < bd[0] || cx > bd[2] || cy < bd[1] || cy > bd[3]); // nét thẳng dài ngoài hình skid (cạnh khung, lưới)
+      if (stray || (L && !r.keep.has(L) && !(inBox && inBox.has(L)))) { const i = (y * W + x) * 4; d[i] = d[i + 1] = d[i + 2] = 255; }
     }
     g.putImageData(id, 0, 0);
     const b = r.box, x0 = Math.round(W * b.l / 100), y0 = Math.round(H * b.t / 100), cw = Math.max(10, W - x0 - Math.round(W * b.r / 100)), ch = Math.max(10, H - y0 - Math.round(H * b.b / 100));
