@@ -30,7 +30,7 @@
     '#2a313c>#f3f5f8,#404a59>#c5ccd6,#181d25>#ffffff,#3c4553>#c5ccd6,#1d2735>#e8f0fb,#2e4260>#b9cde8,#b5c6de>#24436b,#a9b4c6>#4a5866,#262c37>#eef1f6,#2d3440>#e1e5ea,' +
     '#7fb0ff>#1f5fb0,#a9cbff>#163f73,#cfe0ff>#17406f,#232b38>#e3edfb,#262d39>#eef3fa,#9fb0c6>#5b6b80,#e3c27a>#8a6100,#ff7b72>#c62828,#3a2f17>#fff4e0,#6b5420>#e8c98a,#f1dcaa>#7a4d00,' +
     '#3b1f1d>#fde7e5,#6e3430>#efb3ad,#f3c4bf>#8c1d18,#1d3326>#e1f3e6,#2f5a3e>#a6d7b4,#cfe9d6>#1b5e30,#2d4466>#dbe7f8,#5b8fd6>#2f6db8,#22344d>#dbe7f8,#ff9b8f>#c0392b,' +
-    '#1b2029>#f7f8fb,#1d222a>#f2f4f7,#22262d>#e9edf2,#1d2128>#eef1f5,#cfd6e0>#2b3645,#c9cfd8>#3a4554,#0f1318>#5d6673,#1a1d22>#e9edf2,#5a6372>#a9b2bf,#7a8496>#8a94a3,' +
+    '#1b2029>#f7f8fb,#1d222a>#f2f4f7,#22262d>#e9edf2,#1d2128>#eef1f5,#cfd6e0>#2b3645,#c9cfd8>#3a4554,#0f1318>#cfd5dd,#1a1d22>#e9edf2,#5a6372>#a9b2bf,#7a8496>#8a94a3,' +
     '#9fb6d6>#3d5f8f,#3a4250>#c9d1dc,#1b2333>#eef4fc,#6fd08c>#1b7f3b,#e3c26b>#8a6100,#ff8f87>#c62828,#b3443c>#c0504a,#7fd0a0>#1b7f3b,#2f8bff>#1f6fe0,#47505e>#c5ccd6,#28303c>#eef3fa,#2a3a55>#dbe7f8';
   var TO_DARK = 'bg:#ffffff>#20252e,#fff>#20252e,#f3f5f8>#262c37,#f6f9fe>#1b293c,#fff3b0>#47371a,#c9d3de>#3a4352;' +
     'fg:#1d2733>#d6dce5,#4a5866>#a9b4c6,#6b7785>#8d98aa;' +
@@ -175,8 +175,10 @@
     sel.onchange = function () { set('font', sel.value); }; bd.appendChild(sel);
     bd.appendChild(h('h4', { text: 'Cỡ chữ' }));
     var mu = h('div', { 'class': 'mu' }); mu.innerHTML = 'Bấm <kbd>Ctrl</kbd> + <kbd>+</kbd> để phóng to, <kbd>Ctrl</kbd> + <kbd>−</kbd> để thu nhỏ, <kbd>Ctrl</kbd> + <kbd>0</kbd> để về 100%. Trình duyệt tự nhớ mức này cho cả bộ công cụ.'; bd.appendChild(mu);
-    bd.appendChild(h('h4', { text: 'Vị trí nút 📁 Job' + (P.id === 'home' ? ' (trong công cụ)' : '') }));
-    bd.appendChild(seg([['right', 'Góc phải dưới'], ['left', 'Góc trái dưới']], S.fpos === 'left' ? 'left' : 'right', function (v) { set('fpos', v); }));
+    if (P.id === 'home' || window.__JOB_TOOL || document.getElementById('fjxBtn')) {
+      bd.appendChild(h('h4', { text: 'Vị trí nút 📁 Job' + (P.id === 'home' ? ' (trong công cụ)' : '') }));
+      bd.appendChild(seg([['right', 'Góc phải dưới'], ['left', 'Góc trái dưới']], S.fpos === 'left' ? 'left' : 'right', function (v) { set('fpos', v); }));
+    }
     if (P.id === 'home') {
       bd.appendChild(h('h4', { text: 'Trang chủ' }));
       var cb = h('input', { type: 'checkbox' }); cb.checked = !!S.hub; cb.onchange = function () { set('hub', cb.checked ? 1 : 0); };
