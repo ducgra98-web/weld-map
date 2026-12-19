@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phần mềm phí T3 Alaric v2.1</title>
+<title>Phần mềm phí T3 Alaric v2.2</title>
 <style>
 :root{--bg:#f3f5f8;--card:#fff;--line:#d9dee5;--txt:#1d2733;--mut:#6b7785;--pri:#0f5fa8;--ok:#1d7d3e;--bad:#b3261e;--warn:#9a6200;--hl:#fff7e0}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
@@ -53,13 +53,14 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;white-spac
 
 #fsState.saved{color:#c9f1d6;font-weight:600}#fsState.unsaved{color:#ffd9a8;font-weight:600}.small2{opacity:.75}
 .fsbar{background:#fff4e0;border:1px solid #f0c987;border-radius:7px;padding:6px 10px;margin:0 0 8px;font-size:13px}.fsbox{background:#f4f8fc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.wb{display:inline-block;background:#fff0d6;color:#9a5a00;border-radius:4px;padding:0 4px;font-size:11px;font-weight:600}.chips2{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chipb{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 11px;cursor:pointer;font:inherit;font-size:13px}.chipb.on{background:#0f5fa8;color:#fff;border-color:#0f5fa8}.chipb.on .muted{color:#dbe8f5}
 
 </style>
 </head>
 <body>
 <header class="top">
   <div><h1>Phí dịch vụ Tòa T3 Alaric (The Maris)</h1>
-  <div class="sub">Phần mềm v2.1 · chạy trên máy, không cần mạng, không gửi dữ liệu đi đâu · <span id="fsState"></span> · <span id="saveState" class="small2"></span></div></div>
+  <div class="sub">Phần mềm v2.2 · chạy trên máy, không cần mạng, không gửi dữ liệu đi đâu · <span id="fsState"></span> · <span id="saveState" class="small2"></span></div></div>
   <div id="topActions" class="acts">
     <button class="btn light" id="undoBtn">↶ Hoàn tác</button>
     <button class="btn light" id="fsBtn">Chọn file để tự lưu…</button>
@@ -1449,8 +1450,8 @@ const GROUPS = [
 ];
 const VIEWS = {
   th: { label: 'TỔNG HỢP', test: () => true },
-  da: { label: 'ĐÃ BÀN GIAO', sub: 'Các căn đã nhận chìa khóa, không gồm căn ủy thác', test: u => !!u.key && !u.ut },
-  chua: { label: 'CHƯA BÀN GIAO', sub: 'Các căn chưa nhận chìa khóa, không gồm căn ủy thác', test: u => !u.key && !u.ut },
+  da: { label: 'ĐÃ BÀN GIAO', sub: 'Tất cả căn đã nhận chìa khóa, gồm cả căn ủy thác (lọc Ủy thác để tách riêng)', test: u => !!u.key },
+  chua: { label: 'CHƯA BÀN GIAO', sub: 'Tất cả căn chưa nhận chìa khóa, gồm cả căn ủy thác', test: u => !u.key },
   ut: { label: 'ỦY THÁC', sub: 'Các căn ủy thác, cả đã và chưa bàn giao', test: u => !!u.ut }
 };
 
@@ -1486,7 +1487,7 @@ function summarize(db, R, units) {
     { label: 'Tổng theo nhóm căn (mục 3) = tổng cột Tổng phải thu', a: GROUPS.reduce((s, g) => s + sum(S.groups[g.id]), 0), b: S.tongPT },
     { label: 'Ưu đãi + khách thanh toán theo nhóm (mục 4) = tổng cột Tổng phải thu', a: g4('tongUD') + g4('tongTT'), b: S.tongPT },
     { label: 'Đã bàn giao + chưa bàn giao = tổng số căn', a: S.counts.da + S.counts.chua, b: S.counts.total },
-    { label: 'Các bảng ĐÃ BÀN GIAO + CHƯA BÀN GIAO + ỦY THÁC = tổng số căn', a: units.filter(VIEWS.da.test).length + units.filter(VIEWS.chua.test).length + units.filter(VIEWS.ut.test).length, b: S.counts.total }
+    { label: 'Bảng ĐÃ BÀN GIAO + bảng CHƯA BÀN GIAO = tổng số căn', a: units.filter(VIEWS.da.test).length + units.filter(VIEWS.chua.test).length, b: S.counts.total }
   ];
   for (const c of S.checks) c.ok = Math.abs(c.a - c.b) < 0.5;
   S.ok = S.checks.every(c => c.ok);
@@ -1509,6 +1510,41 @@ function summaryValue(db, S, key) {
   }
   if (key[0] === 'g4') { const g = key[1], f = key[2]; return g === 'all' ? GROUPS.reduce((s, gg) => s + S.group4[gg.id][f], 0) : S.group4[g][f]; }
   return null;
+}
+
+
+/* ---------- cảnh báo số bất thường ---------- */
+const WARN_TYPES = [
+  { id: 'utChua', label: 'Ủy thác nhưng chưa bàn giao' },
+  { id: 'dienKhongNuoc', label: 'Có điện, không có nước' },
+  { id: 'nuocKhongDien', label: 'Có nước, không có điện' },
+  { id: 'dienTang', label: 'Điện tăng đột biến' },
+  { id: 'nuocTang', label: 'Nước tăng đột biến' },
+  { id: 'chuaCoPhi', label: 'Chưa bàn giao nhưng có điện, nước, rác' }
+];
+function warnSettings(db) { const w = (db.settings.warn = db.settings.warn || {}); if (!(w.pct > 0)) w.pct = 100; if (!(w.min >= 0)) w.min = 100000; return w; }
+function warnings(db, R) {
+  const W = warnSettings(db); const U = db.settings.periods.filter(p => p.util); const out = [];
+  const add = (u, type, p, detail) => out.push({ id: u.id, code: u.code, name: u.name, ut: !!u.ut, key: u.key, type, pk: p ? pk(p) : '', period: p ? pLabel(p) : '', detail });
+  const fm = C.fmtMoney;
+  for (const u of db.units) {
+    const x = R[u.id];
+    if (u.ut && !u.key) add(u, 'utChua', null, 'Căn ghi ủy thác nhưng chưa có ngày nhận chìa khóa');
+    if (!u.key && x.ndr > 0) add(u, 'chuaCoPhi', null, 'Điện + nước + rác cả kỳ ' + fm(x.ndr) + ' đ');
+    U.forEach((p, i) => {
+      const o = x.per[pk(p)];
+      if (o.dien > 0 && !(o.nuoc > 0)) add(u, 'dienKhongNuoc', p, 'Điện ' + fm(o.dien) + ' đ, nước 0');
+      if (o.nuoc > 0 && !(o.dien > 0)) add(u, 'nuocKhongDien', p, 'Nước ' + fm(o.nuoc) + ' đ, điện 0');
+      if (i > 0) {
+        const q = x.per[pk(U[i - 1])];
+        for (const [k, t, lb] of [['dien', 'dienTang', 'Điện'], ['nuoc', 'nuocTang', 'Nước']]) {
+          const a = q[k] || 0, b = o[k] || 0;
+          if (a > 0 && b - a >= W.min && b >= a * (1 + W.pct / 100)) add(u, t, p, lb + ' ' + pLabel(U[i - 1]) + ' ' + fm(a) + ' → ' + pLabel(p) + ' ' + fm(b) + ' đ (tăng ' + Math.round((b / a - 1) * 100) + '%, +' + fm(C.round2(b - a)) + ' đ)');
+        }
+      }
+    });
+  }
+  return out;
 }
 
 /* ---------- kiểm tra dữ liệu ---------- */
@@ -1575,7 +1611,7 @@ function buildImportReport(db, R, fee) {
   // 2) các sheet nhóm
   for (const s of fee.subSheets) {
     if (!s.ok) { rep.subs.push({ name: s.name, ok: false, why: s.why }); continue; }
-    const v = VIEWS[s.id]; const want = db.units.filter(v.test).map(u => u.code); const have = s.members.map(m => m.code);
+    const fileRule = { da: u => !!u.key && !u.ut, chua: u => !u.key && !u.ut, ut: u => !!u.ut }[s.id]; const want = db.units.filter(fileRule).map(u => u.code); const have = s.members.map(m => m.code);
     const missing = want.filter(c => !have.includes(c)), extra = have.filter(c => !want.includes(c));
     rep.subs.push({ name: s.name, ok: true, fileCount: have.length, appCount: want.length, missing, extra });
   }
@@ -1761,7 +1797,7 @@ function fmtVal(field, v) {
   return String(v);
 }
 
-root.FeeModel = { pk, pLabel, pShort, KINDS, KLABEL, GROUPS, VIEWS, STATUS_DA, STATUS_CHUA, newDB, clone, nowISO, fmtNow, parseVNDate, parseMoney, exemptFromNote,
+root.FeeModel = { WARN_TYPES, warnSettings, warnings, pk, pLabel, pShort, KINDS, KLABEL, GROUPS, VIEWS, STATUS_DA, STATUS_CHUA, newDB, clone, nowISO, fmtNow, parseVNDate, parseMoney, exemptFromNote,
   floorOf, floorSortKey, codeSortKey, isUuDai, computeUnit, computeAll, summarize, summaryValue, dataIssues, importFeeWorkbook, buildImportReport,
   makeBaseline, diffBaseline, planUpdate, applyEdit, fieldLabel, fmtVal };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2029,6 +2065,16 @@ function buildTT(db, R, LY, th, units) {
   return ws;
 }
 
+function buildWarn(db, R) {
+  const W = M.warnSettings(db); const list = M.warnings(db, R);
+  const aoa = [['CẢNH BÁO SỐ BẤT THƯỜNG – ngưỡng tăng đột biến: tăng từ ' + W.pct + '% và thêm ít nhất ' + C.fmtMoney(W.min) + ' đ so với kỳ trước'], [], ['Loại cảnh báo', 'Số dòng']];
+  for (const t of M.WARN_TYPES) aoa.push([t.label, list.filter(w => w.type === t.id).length]);
+  aoa.push([], ['Căn hộ', 'Họ tên chủ hộ', 'Tình trạng', 'Ủy thác', 'Loại cảnh báo', 'Kỳ', 'Chi tiết']);
+  const lab = {}; M.WARN_TYPES.forEach(t => lab[t.id] = t.label);
+  for (const w of list) aoa.push([w.code, w.name || '', w.key ? 'Đã bàn giao' : 'Chưa bàn giao', w.ut ? 'Ủy thác' : '', lab[w.type], w.period, w.detail]);
+  const ws = XL().utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 34 }, { wch: 26 }, { wch: 14 }, { wch: 9 }, { wch: 34 }, { wch: 10 }, { wch: 60 }];
+  return ws;
+}
 function buildLog(db) {
   const aoa = [['Thời gian', 'Căn hộ', 'Nội dung', 'Trước', 'Sau', 'Nguồn']];
   for (const e of db.log) aoa.push([M.fmtNow(e.t), e.code || '', e.field || '', e.before == null ? '' : String(e.before), e.after == null ? '' : String(e.after), e.src || '']);
@@ -2046,10 +2092,11 @@ function exportWorkbook(db) {
   const F = "'" + TH + "'!$F$" + th.r1 + ':$F$' + th.rN, G = "'" + TH + "'!$G$" + th.r1 + ':$G$' + th.rN;
   XLSX.utils.book_append_sheet(wb, buildTT(db, R, LY, th, units), 'TÓM TẮT');
   XLSX.utils.book_append_sheet(wb, th.ws, TH);
-  XLSX.utils.book_append_sheet(wb, buildSub(db, R, LY, units, thRows, 'CÁC CĂN ĐÃ NHẬN BÀN GIAO CHÌA KHÓA (KHÔNG GỒM CĂN ỦY THÁC) – TÒA T3 ALARIC', M.VIEWS.da.test, 'COUNTIFS(' + F + ',"Đã bàn giao",' + G + ',"")'), 'ĐÃ BÀN GIAO');
-  XLSX.utils.book_append_sheet(wb, buildSub(db, R, LY, units, thRows, 'CÁC CĂN CHƯA BÀN GIAO (KHÔNG GỒM CĂN ỦY THÁC) – TÒA T3 ALARIC', M.VIEWS.chua.test, 'COUNTIFS(' + F + ',"Chưa bàn giao",' + G + ',"")'), 'CHƯA BÀN GIAO');
+  XLSX.utils.book_append_sheet(wb, buildSub(db, R, LY, units, thRows, 'CÁC CĂN ĐÃ NHẬN BÀN GIAO CHÌA KHÓA (GỒM CẢ CĂN ỦY THÁC) – TÒA T3 ALARIC', M.VIEWS.da.test, 'COUNTIF(' + F + ',"Đã bàn giao")'), 'ĐÃ BÀN GIAO');
+  XLSX.utils.book_append_sheet(wb, buildSub(db, R, LY, units, thRows, 'CÁC CĂN CHƯA BÀN GIAO (GỒM CẢ CĂN ỦY THÁC) – TÒA T3 ALARIC', M.VIEWS.chua.test, 'COUNTIF(' + F + ',"Chưa bàn giao")'), 'CHƯA BÀN GIAO');
   XLSX.utils.book_append_sheet(wb, buildSub(db, R, LY, units, thRows, 'CÁC CĂN ỦY THÁC (CẢ ĐÃ VÀ CHƯA BÀN GIAO) – TÒA T3 ALARIC', M.VIEWS.ut.test, 'COUNTA(' + G + ')'), 'ỦY THÁC');
   XLSX.utils.book_append_sheet(wb, buildDN(db, R, LY, units, thRows), 'ĐIỆN & NƯỚC LẠNH');
+  XLSX.utils.book_append_sheet(wb, buildWarn(db, R), 'CẢNH BÁO');
   XLSX.utils.book_append_sheet(wb, buildLog(db), 'NHẬT KÝ');
   wb.Workbook = { CalcPr: { fullCalcOnLoad: true } };
   return XLSX.write(wb, { type: 'array', bookType: 'xlsx', cellStyles: true, compression: true });
@@ -2111,7 +2158,8 @@ function save() {
 }
 let saveTimer = null;
 function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); fsQueue(); }
-function recompute() { app.R = M.computeAll(app.db); app.S = M.summarize(app.db, app.R); }
+function recompute() { app.R = M.computeAll(app.db); app.S = M.summarize(app.db, app.R); app.W = M.warnings(app.db, app.R); app.WM = {}; for (const w of app.W) (app.WM[w.id] = app.WM[w.id] || new Set()).add(w.type); }
+const WLAB = {}; M.WARN_TYPES.forEach(t => WLAB[t.id] = t.label);
 
 
 /* ---------- tự lưu vào file trên máy (Chrome: File System Access API) ---------- */
@@ -2337,6 +2385,7 @@ function applyFilter(view) {
     if (f.kMonth && (!u.key || u.key.slice(0, 7) !== f.kMonth)) return false;
     if (f.moneyField && (min != null || max != null)) { const v = moneyOf(u, x, f.moneyField); if (min != null && v < min) return false; if (max != null && v > max) return false; }
     if (edited && !edited.has(u.code)) return false;
+    if (f.warn) { const ws = app.WM[u.id]; if (!ws) return false; if (f.warn !== 'any' && !ws.has(f.warn)) return false; }
     return true;
   });
   const cols = columns(view);
@@ -2356,7 +2405,8 @@ function filterBar(view) {
   h += '<input data-f="q" class="q" placeholder="Tìm mã căn, chủ hộ, ghi chú…" value="' + esc(f.q || '') + '">';
   h += sel('floor', [['', 'Tất cả tầng']].concat(floors.map(x => [x, 'Tầng ' + x])), f.floor);
   if (view === 'th' || view === 'ut') h += sel('status', [['', 'Mọi tình trạng'], ['da', 'Đã bàn giao'], ['chua', 'Chưa bàn giao']], f.status);
-  if (view === 'th') h += sel('ut', [['', 'Ủy thác: tất cả'], ['co', 'Chỉ căn ủy thác'], ['khong', 'Không ủy thác']], f.ut);
+  if (view === 'th' || view === 'da' || view === 'chua') h += sel('ut', [['', 'Ủy thác: tất cả'], ['co', 'Chỉ căn ủy thác'], ['khong', 'Không ủy thác']], f.ut);
+  h += sel('warn', [['', 'Cảnh báo: tất cả'], ['any', 'Có cảnh báo bất kỳ']].concat(M.WARN_TYPES.map(t => [t.id, '⚠ ' + t.label])), f.warn);
   h += sel('uudai', [['', 'Ghi chú: tất cả'], ['pql', 'Có ưu đãi/hỗ trợ PQL'], ['otherNote', 'Ghi chú khác'], ['note', 'Có ghi chú bất kỳ'], ['none', 'Không ghi chú']], f.uudai);
   h += sel('kMonth', [['', 'Tháng nhận chìa khóa: tất cả']].concat(months.map(m => [m, 'Nhận CK tháng ' + (+m.slice(5)) + '/' + m.slice(0, 4)])), f.kMonth);
   h += '<span class="grp">Nhận CK từ <input data-f="kFrom" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.kFrom || '') + '"> đến <input data-f="kTo" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.kTo || '') + '"></span>';
@@ -2395,7 +2445,7 @@ function renderTable(view) {
       if (c.num) sums[c.id] = (sums[c.id] || 0) + (+v || 0);
       const st = ci < 2 ? ' stick s' + ci : '';
       if (c.edit === 'key') h += '<td class="kd' + st + '"><input class="kdi" data-id="' + esc(u.id) + '" value="' + (v ? vn(v) : '') + '" placeholder="dd/mm/yyyy"></td>';
-      else if (c.id === 'code') h += '<td class="code' + st + '"><a href="#" data-act="openUnit" data-id="' + esc(u.id) + '">' + esc(v) + '</a></td>';
+      else if (c.id === 'code') { const ws = app.WM[u.id]; h += '<td class="code' + st + '"><a href="#" data-act="openUnit" data-id="' + esc(u.id) + '">' + esc(v) + '</a>' + (ws ? ' <span class="wb" title="' + esc([...ws].map(t => WLAB[t]).join('; ')) + '">⚠' + ws.size + '</span>' : '') + '</td>'; }
       else if (c.id === 'status') h += '<td class="' + st + '"><span class="tag ' + (u.key ? 'da' : 'chua') + '">' + esc(v) + '</span></td>';
       else if (c.num) h += '<td class="num' + st + (c.strong ? ' strong' : '') + (c.warn && v ? ' warncell' : '') + '">' + (c.money ? (v ? money(v) : '<span class="z">0</span>') : c.fmt ? c.fmt(v) : (v === 0 ? '<span class="z">0</span>' : v)) + '</td>';
       else h += '<td class="' + st + (c.id === 'note' ? ' note' : '') + '" title="' + esc(v) + '">' + esc(v) + '</td>';
@@ -2496,6 +2546,7 @@ function renderTT() {
   let h = '<div class="checks">' + S.checks.map(c => '<div class="check ' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓' : '!') + ' ' + esc(c.label) + (c.ok ? '' : ': ' + money(c.a) + ' / ' + money(c.b)) + '</div>').join('') + '</div>';
   const issues = M.dataIssues(db); if (issues.length) h += '<div class="warnbox">' + issues.length + ' điểm dữ liệu cần xem (trùng mã, thiếu diện tích, ngày lạ…). <a href="#" data-act="tab" data-tab="cmp">Xem ở Đối chiếu & kiểm tra</a></div>';
   h += '<div class="cards">' + [['Tổng số căn', S.counts.total, ''], ['Đã bàn giao', S.counts.da, 'da'], ['Chưa bàn giao', S.counts.chua, 'chua'], ['Căn ủy thác', S.counts.ut, 'ut'], ['Có ưu đãi/hỗ trợ PQL', S.counts.uuDai, 'uudai'], ['Cần kiểm tra (chưa BG có phí)', S.counts.canKiemTra, 'check']].map(([l, v, k]) => '<div class="kpi" data-act="kpi" data-k="' + k + '"><div class="v">' + v + '</div><div class="l">' + l + '</div></div>').join('') + '</div>';
+  if (app.W.length) h += '<div class="warnbox">⚠ ' + app.W.length + ' cảnh báo số bất thường: ' + M.WARN_TYPES.map(t => [t, app.W.filter(w => w.type === t.id).length]).filter(x => x[1]).map(([t, n]) => '<a href="#" data-act="warnType" data-t="' + t.id + '">' + esc(t.label) + ' ' + n + '</a>').join(' · ') + '</div>';
   const th = '<tr><th>Khoản phí</th>' + P.map(p => '<th class="num">' + M.pLabel(p) + '</th>').join('') + '<th class="num">Cộng</th></tr>';
   const sum = a => a.reduce((x, y) => x + y, 0);
   const line = (l, arr, cls, isCount, all) => '<tr class="' + (cls || '') + '"><td>' + l + '</td>' + arr.map(v => '<td class="num">' + (isCount ? v : money(v)) + '</td>').join('') + '<td class="num">' + (isCount ? all : money(sum(arr))) + '</td></tr>';
@@ -2535,6 +2586,25 @@ function exportDN() {
   download(E.exportTable([{ name: 'ĐIỆN & NƯỚC LẠNH', rows, formats: rows[0].map((_, i) => i >= 5 ? '#,##0' : null) }]), 'Dien_nuoc_lanh_' + stamp() + '.xlsx');
 }
 
+/* ---------- CẢNH BÁO ---------- */
+function renderWarn() {
+  const W = M.warnSettings(app.db); const f = filterOf('warn'); const all = app.W;
+  const q = C.stripVN(f.q || '').trim();
+  const periods = [...new Set(all.map(w => w.period).filter(Boolean))];
+  const list = all.filter(w => (!f.type || w.type === f.type) && (!f.period || w.period === f.period) && (!f.ut || (f.ut === 'co') === w.ut) && (!q || C.stripVN(w.code + ' ' + (w.name || '') + ' ' + w.detail).includes(q)));
+  let h = '<p class="muted small">Ngưỡng tăng đột biến: tăng từ <b>' + W.pct + '%</b> trở lên và thêm ít nhất <b>' + money(W.min) + ' đ</b> so với kỳ trước (sửa ở Thiết lập). So theo từng kỳ phí: kỳ T10 = nước T9, điện T10.</p>';
+  h += '<div class="chips2"><button class="chipb' + (!f.type ? ' on' : '') + '" data-act="warnType" data-t="">Tất cả <b>' + all.length + '</b></button>' + M.WARN_TYPES.map(t => { const l = all.filter(w => w.type === t.id); const nu = new Set(l.map(w => w.id)).size; return '<button class="chipb' + (f.type === t.id ? ' on' : '') + '" data-act="warnType" data-t="' + t.id + '">' + esc(t.label) + ' <b>' + l.length + '</b>' + (nu !== l.length ? ' <span class="muted">(' + nu + ' căn)</span>' : '') + '</button>'; }).join('') + '</div>';
+  h += '<div class="fbar" data-view="warn"><input data-f="q" class="q" placeholder="Tìm căn, chủ hộ…" value="' + esc(f.q || '') + '"><select data-f="period"><option value="">Mọi kỳ</option>' + periods.map(p => '<option' + (f.period === p ? ' selected' : '') + '>' + p + '</option>').join('') + '</select><select data-f="ut"><option value="">Ủy thác: tất cả</option><option value="co"' + (f.ut === 'co' ? ' selected' : '') + '>Chỉ căn ủy thác</option><option value="khong"' + (f.ut === 'khong' ? ' selected' : '') + '>Không ủy thác</option></select><button class="btn" data-act="exportWarn">Xuất danh sách (.xlsx)</button></div>';
+  h += '<div class="tbar"><span><b>' + list.length + '</b> cảnh báo ở <b>' + new Set(list.map(w => w.id)).size + '</b> căn</span></div>';
+  h += '<div class="twrap"><table class="grid"><thead><tr><th>Căn hộ</th><th>Họ tên chủ hộ</th><th>Tình trạng</th><th>Ủy thác</th><th>Cảnh báo</th><th>Kỳ</th><th>Chi tiết</th></tr></thead><tbody>' + list.slice(0, 2000).map(w => '<tr><td class="code"><a href="#" data-act="openUnit" data-id="' + esc(w.id) + '">' + esc(w.code) + '</a></td><td>' + esc(w.name) + '</td><td><span class="tag ' + (w.key ? 'da' : 'chua') + '">' + (w.key ? 'Đã bàn giao' : 'Chưa bàn giao') + '</span></td><td>' + (w.ut ? 'Ủy thác' : '') + '</td><td>' + esc(WLAB[w.type]) + '</td><td>' + esc(w.period) + '</td><td>' + esc(w.detail) + '</td></tr>').join('') + '</tbody></table></div>';
+  app._warnList = list;
+  return h;
+}
+function exportWarn() {
+  const rows = [['Căn hộ', 'Họ tên chủ hộ', 'Tình trạng', 'Ủy thác', 'Cảnh báo', 'Kỳ', 'Chi tiết']].concat(app._warnList.map(w => [w.code, w.name || '', w.key ? 'Đã bàn giao' : 'Chưa bàn giao', w.ut ? 'Ủy thác' : '', WLAB[w.type], w.period, w.detail]));
+  download(E.exportTable([{ name: 'Cảnh báo', rows, widths: [{ wch: 10 }, { wch: 26 }, { wch: 14 }, { wch: 9 }, { wch: 34 }, { wch: 10 }, { wch: 60 }] }]), 'Canh_bao_' + stamp() + '.xlsx');
+}
+
 /* ---------- ĐỐI CHIẾU & KIỂM TRA ---------- */
 function renderCmp() {
   const db = app.db; const rep = db.importReport; let h = '';
@@ -2544,7 +2614,7 @@ function renderCmp() {
   if (!rep) return h + '<p class="muted">Chưa có báo cáo đối chiếu với file gốc (dữ liệu không nạp từ file Excel).</p>';
   h += '<h3>Đối chiếu với file gốc: ' + esc(rep.file) + ' <span class="muted small">(nạp lúc ' + M.fmtNow(rep.at) + ')</span></h3>';
   h += '<div class="checks">' + '<div class="check ' + (rep.okRows === rep.rows ? 'ok' : 'bad') + '">' + (rep.okRows === rep.rows ? '✓' : '!') + ' Cách tính khớp ' + rep.okRows + '/' + rep.rows + ' căn trong sheet TỔNG HỢP</div>';
-  for (const s of rep.subs) h += '<div class="check ' + (s.ok && !s.missing.length && !s.extra.length ? 'ok' : 'bad') + '">' + (s.ok && !s.missing.length && !s.extra.length ? '✓' : '!') + ' Sheet ' + esc(s.name) + (s.ok ? ': file có ' + s.fileCount + ' căn, đúng ra là ' + s.appCount + ' căn' + (s.missing.length ? '; thiếu ' + s.missing.join(', ') : '') + (s.extra.length ? '; thừa ' + s.extra.join(', ') : '') : ': ' + esc(s.why)) + '</div>';
+  for (const s of rep.subs) h += '<div class="check ' + (s.ok && !s.missing.length && !s.extra.length ? 'ok' : 'bad') + '">' + (s.ok && !s.missing.length && !s.extra.length ? '✓' : '!') + ' Sheet ' + esc(s.name) + (s.ok ? ': file có ' + s.fileCount + ' căn, đúng ra là ' + s.appCount + ' căn' + (s.name.indexOf('ỦY') < 0 ? ' (theo cách chia cũ của file, không gồm căn ủy thác)' : '') + (s.missing.length ? '; thiếu ' + s.missing.join(', ') : '') + (s.extra.length ? '; thừa ' + s.extra.join(', ') : '') : ': ' + esc(s.why)) + '</div>';
   const badSum = rep.summary.filter(x => !x.good);
   h += '<div class="check ' + (badSum.length ? 'bad' : 'ok') + '">' + (badSum.length ? '!' : '✓') + ' TÓM TẮT: ' + (rep.summary.length - badSum.length) + '/' + rep.summary.length + ' ô khớp với số tính lại</div></div>';
   if (rep.mismatches.length) {
@@ -2684,6 +2754,8 @@ function renderSet() {
   h += '<label>Đơn giá PQL (đ/m²/tháng) <input data-s="price" value="' + money(S.price) + '" class="r"></label>';
   h += '<label class="cb"><input type="checkbox" data-s="exempt"' + (S.exempt ? ' checked' : '') + '> Áp dụng miễn PQL (trừ các ngày trong khoảng "Miễn PQL từ – đến" của từng căn)</label></div>';
   h += '<p class="muted small">File gốc đang để Không. Khoảng miễn được đọc sẵn từ Ghi chú dạng "dd/mm/yyyy - dd/mm/yyyy"; căn chỉ ghi "Ưu đãi miễn PQL 12 tháng" chưa có ngày, bạn nhập ở ô Miễn PQL của căn đó.</p>';
+  const WS = M.warnSettings(app.db);
+  h += '<h3>Cảnh báo tăng đột biến</h3><div class="setgrid"><label>Điện hoặc nước tăng từ (%) <input data-s="wpct" value="' + WS.pct + '" class="r"></label><label>và tăng thêm ít nhất (đ) <input data-s="wmin" value="' + money(WS.min) + '" class="r"></label></div><p class="muted small">Mặc định: tăng từ 100% (gấp đôi) và thêm ít nhất 100.000 đ so với kỳ trước. Kỳ trước bằng 0 thì không tính là tăng đột biến.</p>';
   h += '<h3>Các kỳ tính</h3><table class="tbl small"><tr><th>Kỳ</th><th>Có điện, nước, rác, internet</th><th></th></tr>' + P.map((p, i) => '<tr><td>' + M.pLabel(p) + '</td><td>' + (p.util ? 'Có' : 'Chỉ PQL') + '</td><td>' + (i === P.length - 1 && P.length > 1 ? '<button class="btn ghost" data-act="delPeriod">Bỏ kỳ này</button>' : '') + '</td></tr>').join('') + '</table>';
   const last = P[P.length - 1]; const nx = last.m === 12 ? { y: last.y + 1, m: 1 } : { y: last.y, m: last.m + 1 };
   h += '<button class="btn" data-act="addPeriod">Thêm kỳ T' + nx.m + '/' + nx.y + '</button> <span class="muted small">Kỳ mới có đủ PQL, nước, điện, internet, rác. Nạp file điện nước của tháng đó ở mục Cập nhật từ file.</span>';
@@ -2695,11 +2767,12 @@ function renderSet() {
 function onSetChange(t) {
   const S = app.db.settings; const s = t.dataset.s;
   if (s === 'price') { const n = M.parseMoney(t.value); if (n.error || !(n.value > 0)) { toast('Đơn giá phải là số lớn hơn 0.', 'err'); render(); return; } if (n.value === S.price) return; const old = S.price; commit('Đổi đơn giá PQL', 'Thiết lập', [{ code: '', field: 'price', label: 'Đơn giá PQL', before: old, after: n.value }], { settings: true, apply: () => S.price = n.value }); }
+  if (s === 'wpct' || s === 'wmin') { const WS = M.warnSettings(app.db); const n = M.parseMoney(t.value); if (n.error || n.value < 0 || (s === 'wpct' && !(n.value > 0))) { toast('Ngưỡng phải là số dương.', 'err'); render(); return; } const f = s === 'wpct' ? 'pct' : 'min'; if (n.value === WS[f]) return; const old = WS[f]; commit('Đổi ngưỡng cảnh báo', 'Thiết lập', [{ code: '', field: 'warn', label: s === 'wpct' ? 'Ngưỡng tăng đột biến (%)' : 'Ngưỡng tăng đột biến (đ)', before: old, after: n.value }], { settings: true, apply: () => WS[f] = n.value }); return; }
   if (s === 'exempt') { const v = t.checked; commit(v ? 'Bật miễn PQL' : 'Tắt miễn PQL', 'Thiết lập', [{ code: '', field: 'exempt', label: 'Áp dụng miễn PQL', before: S.exempt ? 'Có' : 'Không', after: v ? 'Có' : 'Không' }], { settings: true, apply: () => S.exempt = v }); }
 }
 
 /* ---------- khung chính ---------- */
-const TABS = [['tt', 'TÓM TẮT'], ['th', 'TỔNG HỢP'], ['da', 'ĐÃ BÀN GIAO'], ['chua', 'CHƯA BÀN GIAO'], ['ut', 'ỦY THÁC'], ['dn', 'ĐIỆN & NƯỚC LẠNH'], ['upd', 'Cập nhật từ file'], ['cmp', 'Đối chiếu & kiểm tra'], ['chg', 'Thay đổi & nhật ký'], ['set', 'Thiết lập']];
+const TABS = [['tt', 'TÓM TẮT'], ['th', 'TỔNG HỢP'], ['da', 'ĐÃ BÀN GIAO'], ['chua', 'CHƯA BÀN GIAO'], ['ut', 'ỦY THÁC'], ['dn', 'ĐIỆN & NƯỚC LẠNH'], ['warn', 'CẢNH BÁO'], ['upd', 'Cập nhật từ file'], ['cmp', 'Đối chiếu & kiểm tra'], ['chg', 'Thay đổi & nhật ký'], ['set', 'Thiết lập']];
 function render() {
   const main = $('#main');
   if (!app.db || !app.db.units.length) {
@@ -2709,7 +2782,7 @@ function render() {
   }
   $('#topActions').style.display = '';
   $('#undoBtn').disabled = !app.db.undo.length; $('#undoBtn').title = app.db.undo.length ? 'Hoàn tác: ' + app.db.undo[app.db.undo.length - 1].label : '';
-  const cnt = { th: app.db.units.length, da: app.db.units.filter(M.VIEWS.da.test).length, chua: app.db.units.filter(M.VIEWS.chua.test).length, ut: app.db.units.filter(M.VIEWS.ut.test).length };
+  const cnt = { th: app.db.units.length, da: app.db.units.filter(M.VIEWS.da.test).length, chua: app.db.units.filter(M.VIEWS.chua.test).length, ut: app.db.units.filter(M.VIEWS.ut.test).length, warn: app.W.length };
   $('#tabs').innerHTML = TABS.map(([k, l]) => '<button class="tab' + (app.tab === k ? ' on' : '') + (k === 'tt' && !app.S.ok ? ' alert' : '') + '" data-tab="' + k + '">' + l + (cnt[k] != null ? ' <span class="cnt">' + cnt[k] + '</span>' : '') + '</button>').join('');
   let h = '';
   if (FS.supported && (FS.state === 'needPerm' || FS.state === 'error' || FS.state === 'none')) h += '<div class="fsbar ' + FS.state + '">' + (FS.state === 'none' ? 'Chưa chọn file tự lưu. Dữ liệu đang chỉ nằm trên trình duyệt. <button class="btn primary ghost" data-act="fsNew">Chọn file để tự lưu</button> <button class="btn ghost" data-act="fsOpen">Mở file lưu có sẵn</button>' : 'Chưa tự lưu vào file ' + esc(FS.name) + '. <button class="btn primary ghost" data-act="fsResume">Bấm để tiếp tục tự lưu</button>') + '</div>';
@@ -2717,6 +2790,7 @@ function render() {
   if (app.tab === 'tt') h += renderTT();
   else if (sub) h += (sub.sub ? '<p class="muted small">' + sub.sub + '. Bảng tự lọc từ TỔNG HỢP. Bấm mã căn để sửa; sửa ngày nhận chìa khóa ngay trong cột ngày.</p>' : '<p class="muted small">Bấm mã căn để sửa đủ thông tin và tiền từng tháng; sửa ngày nhận chìa khóa ngay trong cột ngày (dd/mm/yyyy). Bấm tiêu đề cột để sắp xếp.</p>') + renderTable(app.tab);
   else if (app.tab === 'dn') h += renderDN();
+  else if (app.tab === 'warn') h += renderWarn();
   else if (app.tab === 'upd') h += renderUpd();
   else if (app.tab === 'cmp') h += renderCmp();
   else if (app.tab === 'chg') h += renderChg();
@@ -2763,8 +2837,10 @@ function onMainEvent(e) {
   else if (act === 'delPreset') { const view = a.closest('.fbar').dataset.view; const ps = app.db.ui.presets.filter(p => p.view === view); const name = window.prompt('Gõ tên bộ lọc muốn xóa: ' + ps.map(p => p.name).join(', ')); if (name) { const i = app.db.ui.presets.findIndex(p => p.view === view && p.name === name); if (i >= 0) { app.db.ui.presets.splice(i, 1); save(); render(); } } }
   else if (act === 'exportView') exportView(a.dataset.view);
   else if (act === 'exportDN') exportDN();
+  else if (act === 'exportWarn') exportWarn();
+  else if (act === 'warnType') { const fw = filterOf('warn'); fw.type = a.dataset.t; app.tab = 'warn'; render(); saveSoon(); }
   else if (act === 'tab') { app.tab = a.dataset.tab; render(); }
-  else if (act === 'kpi') { const k = a.dataset.k; const map = { da: ['th', { status: 'da' }], chua: ['th', { status: 'chua' }], ut: ['ut', {}], uudai: ['th', { uudai: 'pql' }], check: ['th', { check: true }], '': ['th', {}] }; const [v, f] = map[k]; app.db.ui.filters[v] = f; app.tab = v; render(); }
+  else if (act === 'kpi') { const k = a.dataset.k; const map = { da: ['da', {}], chua: ['chua', {}], ut: ['ut', {}], uudai: ['th', { uudai: 'pql' }], check: ['th', { check: true }], '': ['th', {}] }; const [v, f] = map[k]; app.db.ui.filters[v] = f; app.tab = v; render(); }
   else if (act === 'pickSource') pickFile('.xlsx,.xls,.xlsm,.csv', false).then(fs => fs.length && addSourceFiles(fs));
   else if (act === 'dropSource') { app.upd = null; render(); }
   else if (act === 'applyUpd') applyUpd();
