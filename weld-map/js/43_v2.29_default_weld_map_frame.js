@@ -61,11 +61,32 @@ function wmfCluster(boxes,tol){let L=boxes.map(b=>b.slice());let ch=true;while(c
   for(let i=0;i<L.length&&!ch;i++)for(let j=i+1;j<L.length;j++)if(bbHit(L[i],L[j],tol)){L[i]=bbU(L[i],L[j]);L.splice(j,1);ch=true;break}}return L}
 function wmfRectOf(e){if(e.t!=='L')return null;const p=e.p,n=p.length/2;if(!(e.cl&&n===4)&&!(n===5&&Math.abs(p[0]-p[8])<0.5&&Math.abs(p[1]-p[9])<0.5))return null;
   const xs=[],ys=[];for(let i=0;i<8;i+=2){xs.push(p[i]);ys.push(p[i+1])}const ux=new Set(xs.map(v=>Math.round(v))),uy=new Set(ys.map(v=>Math.round(v)));return ux.size<=2&&uy.size<=2?e.bb:null}
-/* o: {layers:bool, tb:bool, stamp:bool, margin:bool} -> {del:Set(id), n:{...}, overlap:[id], frLayers:[names]} */
+/* v2.51: NOTES of the AFC drawing are kept when the AFC frame is removed.
+   A notes block = heading text "NOTES" / "GENERAL NOTES" / "NOTE:" / "GHI CHÚ" + the text lines under it
+   (left edge near the heading, line gap < ~2.6 line heights, stops at a long horizontal line = box border). */
+const WMF_NOTE_RX=/^\s*((GENERAL|DRAWING|FABRICATION|WELDING)\s+)?NOTES?\s*[:.\-]?\s*$|^\s*NOTES?\s*:|^\s*GHI\s*CH[ÚU]\b/i;
+function wmfNotes(ents){
+  const T=ents.filter(e=>e.t==='T'&&e.bb&&String(e.s2||'').trim()),keep=new Set();
+  const HL=[];ents.forEach(e=>{if(e.t!=='L'||!e.p)return;for(let i=0;i+3<e.p.length;i+=2){const x1=e.p[i],y1=e.p[i+1],x2=e.p[i+2],y2=e.p[i+3];if(Math.abs(y1-y2)<0.6&&Math.abs(x2-x1)>8)HL.push([Math.min(x1,x2),Math.max(x1,x2),(y1+y2)/2])}});
+  T.filter(e=>WMF_NOTE_RX.test(e.s2)).forEach(h=>{
+    const lh=Math.max(1.2,(h.bb[3]-h.bb[1])||h.h||2),x0=h.bb[0]-3*lh,xMax=h.bb[0]+90*lh;keep.add(h.id);
+    let bottom=h.bb[1];const top=h.bb[3]+0.6*lh;let grew=true,g=0;
+    /* text on the heading line, right of it ("NOTES: 1. …") */
+    T.forEach(t=>{if(!keep.has(t.id)&&t.bb[0]>=h.bb[2]-1&&t.bb[0]<xMax&&Math.abs((t.bb[1]+t.bb[3])/2-(h.bb[1]+h.bb[3])/2)<0.6*lh)keep.add(t.id)});
+    while(grew&&g++<500){grew=false;
+      for(const t of T){if(keep.has(t.id))continue;if(t.bb[0]<x0||t.bb[0]>xMax)continue;
+        const th=t.bb[3]-t.bb[1];if(th>lh*2.5)continue;
+        if(!(t.bb[3]<=top&&t.bb[3]>=bottom-2.6*Math.max(lh,th)))continue;
+        if(t.bb[3]<bottom-0.3&&HL.some(l=>l[2]<bottom-0.2&&l[2]>t.bb[3]+0.2&&l[0]<=t.bb[0]+1&&l[1]>=Math.min(t.bb[2],t.bb[0]+10*lh)))continue;
+        keep.add(t.id);if(t.bb[1]<bottom)bottom=t.bb[1];grew=true}}
+  });
+  return keep}
+/* o: {layers:bool, tb:bool, stamp:bool, margin:bool, notes:bool} -> {del:Set(id), n:{...}, overlap:[id], frLayers:[names]} */
 function wmfAfcFind(c,s,o){
-  o=Object.assign({layers:true,tb:true,stamp:true,margin:true},o||{});const M=wmfMap(s),W=M.pb.x1-M.pb.x0,H=M.pb.y1-M.pb.y0;
-  const ents=c.ents.filter(e=>!e.fr&&e.ly!==WMF_LAYER&&e.bb),del=new Set(),n={layers:0,tb:0,stamp:0,margin:0};
-  const add=(e,k)=>{if(!del.has(e.id)){del.add(e.id);n[k]++}};
+  o=Object.assign({layers:true,tb:true,stamp:true,margin:true,notes:true},o||{});const M=wmfMap(s),W=M.pb.x1-M.pb.x0,H=M.pb.y1-M.pb.y0;
+  const ents=c.ents.filter(e=>!e.fr&&e.ly!==WMF_LAYER&&e.bb),del=new Set(),n={layers:0,tb:0,stamp:0,margin:0,notes:0};
+  const keepN=o.notes?wmfNotes(ents):new Set(),kept=new Set();
+  const add=(e,k)=>{if(keepN.has(e.id)){if(!kept.has(e.id)){kept.add(e.id);n.notes++}return}if(!del.has(e.id)){del.add(e.id);n[k]++}};
   const frLayers=[...new Set(ents.map(e=>e.ly))].filter(l=>WMF_AFC_RX.test(l));const isFr=e=>frLayers.includes(e.ly);
   if(o.layers)ents.forEach(e=>{if(isFr(e))add(e,'layers')});
   if(o.tb){
@@ -100,14 +121,14 @@ async function wmfApply(sheets,o){
   const before={};sheets.forEach(s=>before[s]=S.cad&&S.cad[s]?JSON.stringify(S.cad[s]):null);
   const work={},rows=[];
   for(const s of sheets){prog(.3,'Đang chuyển tờ '+s+' sang CAD…');let c;try{c=JSON.parse(JSON.stringify(await wmfEnsureCad(s)))}catch(err){console.error(err);prog(0,'');toast('Không chuyển được tờ '+s+': '+(err.message||err),'err');return}
-    const f=o.afc?wmfAfcFind(c,s,o.rules):{del:new Set(),n:{layers:0,tb:0,stamp:0,margin:0},overlap:[],frLayers:[]};work[s]={c,f};
-    rows.push(`<tr><td>Tờ ${s} (${shOf(s)})</td><td class="r">${c.ents.length}</td><td class="r">${f.n.layers}</td><td class="r">${f.n.tb}</td><td class="r">${f.n.stamp}</td><td class="r">${f.n.margin}</td><td class="r"><b>${f.del.size}</b></td><td class="r">${f.overlap.length?'<b style="color:#b0122b">'+f.overlap.length+'</b>':'0'}</td></tr>`)}
+    const f=o.afc?wmfAfcFind(c,s,o.rules):{del:new Set(),n:{layers:0,tb:0,stamp:0,margin:0,notes:0},overlap:[],frLayers:[]};work[s]={c,f};
+    rows.push(`<tr><td>Tờ ${s} (${shOf(s)})</td><td class="r">${c.ents.length}</td><td class="r">${f.n.layers}</td><td class="r">${f.n.tb}</td><td class="r">${f.n.stamp}</td><td class="r">${f.n.margin}</td><td class="r"><b>${f.del.size}</b></td><td class="r">${f.n.notes||0}</td><td class="r">${f.overlap.length?'<b style="color:#b0122b">'+f.overlap.length+'</b>':'0'}</td></tr>`)}
   prog(0,'');
   /* sheets converted only for this check go back to "not converted" if the person cancels */
   const restoreNew=()=>sheets.forEach(s=>{if(before[s]==null&&S.cad)delete S.cad[s]});
   const fl=[...new Set(Object.values(work).flatMap(w=>w.f.frLayers))];
   const ok=await ask('Thay khung AFC bằng khung mặc định',`${o.afc?`<p class="small">Các nét sau sẽ bị xóa khỏi bản CAD của từng tờ (bản PDF gốc không đổi):</p>
-    <table class="mini"><thead><tr><th>Tờ</th><th class="r">Nét CAD</th><th class="r">Lớp khung</th><th class="r">Trong khung tên</th><th class="r">Ô duyệt / dấu</th><th class="r">Ngoài viền</th><th class="r">Xóa</th><th class="r">Đè khung mới</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <table class="mini"><thead><tr><th>Tờ</th><th class="r">Nét CAD</th><th class="r">Lớp khung</th><th class="r">Trong khung tên</th><th class="r">Ô duyệt / dấu</th><th class="r">Ngoài viền</th><th class="r">Xóa</th><th class="r">Giữ NOTES</th><th class="r">Đè khung mới</th></tr></thead><tbody>${rows.join('')}</tbody></table>
     <p class="small">Lớp khung AFC nhận được: <b>${esc(fl.join(', ')||'không có')}</b>.${Object.values(work).some(w=>w.f.overlap.length)?' <span style="color:#b0122b">Cột "Đè khung mới" = nét bản vẽ (vd NOTES) chạm khung tên mới. Sau khi áp dụng, các nét này được chọn sẵn trong CAD để dời.</span>':''}</p>`:'<p>Không xóa khung AFC, chỉ chèn khung mặc định.</p>'}
     <p class="small">Khung mặc định chèn thành <b>1 block</b> trên lớp <b>${WMF_LAYER}</b>${wmfCfg().lock?' (đã khóa)':''}. Có nút "Hoàn tác khung" ở bước A sau khi áp dụng.</p>`,
     [{label:'Áp dụng',cls:'pri',value:true},{label:'Huỷ',value:null}],true);
@@ -167,6 +188,7 @@ function wmfFormHtml(cfg){
   <div style="margin-top:10px;display:flex;flex-direction:column;gap:3px">
    <label class="chk" style="color:var(--ink)"><input type="checkbox" id="wmfLock" ${cfg.lock!==false?'checked':''}> Khóa khung (block) – trong CAD không chọn / dời / xóa nhầm được nét của khung</label>
    <label class="chk" style="color:var(--ink)"><input type="checkbox" id="wmfAfc" checked> Xóa khung AFC (viền, khung tên, logo, ô duyệt của bản vẽ gốc) trước khi chèn</label>
+   <label class="chk" style="color:var(--ink)"><input type="checkbox" id="wmfNotes" checked> Giữ lại ghi chú (NOTES) của bản vẽ AFC khi xóa khung AFC</label>
    <label class="chk" style="color:var(--ink)"><input type="checkbox" id="wmfDef"> Lưu thông tin này làm mặc định cho dự án mới (trên máy này)</label>
   </div>
   <div style="margin-top:8px"><b>Áp dụng cho tờ</b> <button class="sm" type="button" id="wmfAllSh">Tất cả</button> <button class="sm" type="button" id="wmfNoSh">Bỏ chọn</button></div>
@@ -177,7 +199,7 @@ function wmfRevRows(b,revs){const tb=b.querySelector('#wmfRevT tbody');
   tb.querySelectorAll('[data-wmrdel]').forEach(x=>x.onclick=()=>{const v=wmfReadRevs(b);v.splice(+x.dataset.wmrdel,1);wmfRevRows(b,v)})}
 function wmfReadRevs(b){const R=[];b.querySelectorAll('[data-wmr]').forEach(x=>{const [i,k]=x.dataset.wmr.split('.');(R[+i]=R[+i]||{})[k]=x.value.trim()});return R.filter(Boolean)}
 function wmfRead(b){const o={};b.querySelectorAll('[data-wmf]').forEach(x=>o[x.dataset.wmf]=x.value.trim());o.revs=wmfReadRevs(b);o.lock=b.querySelector('#wmfLock').checked;
-  return {cfg:o,afc:b.querySelector('#wmfAfc').checked,def:b.querySelector('#wmfDef').checked,sheets:[...b.querySelectorAll('[data-wmfs]')].filter(c=>c.checked).map(c=>+c.dataset.wmfs)}}
+  return {cfg:o,afc:b.querySelector('#wmfAfc').checked,notes:!b.querySelector('#wmfNotes')||b.querySelector('#wmfNotes').checked,def:b.querySelector('#wmfDef').checked,sheets:[...b.querySelectorAll('[data-wmfs]')].filter(c=>c.checked).map(c=>+c.dataset.wmfs)}}
 async function wmfDialog(){
   if(!pdfDoc)return ask('Khung mặc định','Mở bản vẽ AFC (PDF) ở bước A trước.');
   const cfg=wmfCfg();
@@ -197,7 +219,7 @@ async function wmfDialog(){
   markDirty();
   if(v.act==='remove')return wmfRemove(v.sheets);
   if(v.act==='save'){const n=await wmfRefreshAll();if(lockCh)wmfSetLock(cfg.lock);syncWeldMapFromFrame();refreshAll();return toast(n?'Đã cập nhật chữ trong khung ('+n+' tờ)':'Đã lưu thông tin khung. Chưa tờ nào có khung mặc định: bấm "Thay khung cho tờ đã chọn".',n?'ok':'warn',5000)}
-  await wmfApply(v.sheets,{afc:v.afc});if(lockCh)wmfSetLock(cfg.lock);
+  await wmfApply(v.sheets,{afc:v.afc,rules:{notes:v.notes}});if(lockCh)wmfSetLock(cfg.lock);
 }
 function wmfStepABar(){const n=liveSheets().filter(s=>wmfHas(S.cad&&S.cad[s])).length;
   return `${n?`<span class="small"><b>${n}</b> tờ đang dùng khung mặc định.</span>`:''}${wmfBackup?' <button class="sm" id="aWmfUndo">↺ Hoàn tác khung</button>':''}`}

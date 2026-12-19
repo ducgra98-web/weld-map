@@ -7,7 +7,7 @@
    bottom-left of the page box). One primitive generator is used for the
    screen overlay (SVG) and the exported PDF (pdf-lib), so both align.
    ========================================================================== */
-const APP_VERSION='2.50.7';
+const APP_VERSION='2.51.0';
 const EMBED_PDF_B64='';
 const PROPOSED=[];
 const EMBED_NAME='JEN-AEC-TP-DFS-0001_0_RADIATOR COOLER BASE DRAWING AM60-7HA.03.pdf';

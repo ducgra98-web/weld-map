@@ -226,6 +226,7 @@ tr.bad td{background:var(--errbg)}tr.warnr td{background:var(--warnbg)}tr.skip t
       <button class="btn sm" id="vZoomOut">−</button><span id="vZoom" class="zoomlbl">—</span><button class="btn sm" id="vZoomIn">+</button>
       <button class="btn sm" id="vFit">Vừa trang</button><button class="btn sm" id="vFitW">Vừa chiều ngang</button>
       <span class="sep"></span>
+      <button class="btn sm" id="vUndo" title="Hoàn tác thay đổi FJ (Ctrl+Z)">↶</button><button class="btn sm" id="vRedo" title="Làm lại (Ctrl+Y)">↷</button>
       <button class="btn sm mode" id="vModeSel" title="Chọn / di chuyển FJ (Esc)">⬚ Chọn</button>
       <button class="btn sm mode" id="vModeAdd" title="Bấm vào mối nối mặt bích để tạo FJ mới (phím A)">✚ Thêm FJ</button>
       <button class="btn sm acc" id="vAuto" title="Tự tìm mối nối mặt bích trên bản vẽ và tạo FJ">⚡ Tự đánh dấu FJ</button><button class="btn sm danger" id="vAutoClear" title="Xóa các FJ tự động chưa kiểm tra của bản vẽ này">Xóa FJ tự động</button>
@@ -242,7 +243,7 @@ tr.bad td{background:var(--errbg)}tr.warnr td{background:var(--warnbg)}tr.skip t
       </div>
       <div class="vside" id="vSide">
         <div id="vSearchRes"></div>
-        <div class="row gap wrap" style="margin-bottom:8px"><button class="btn sm acc" id="vIdent" title="Nhận diện lại PF2 / vật tư cho FJ của tờ này">🔎 Nhận diện PF2 (tờ này)</button><button class="btn sm primary" id="vConfirm" title="Xác nhận các FJ đủ thông tin của bản vẽ này">✔ Xác nhận tất cả</button><button class="btn sm" id="vGap" title="Lấp số FJ bị thiếu (sau khi xóa) – giữ nguyên thứ tự, riêng từng module">🔢 Cập nhật số FJ</button></div>
+        <div class="row gap wrap" style="margin-bottom:8px"><button class="btn sm acc" id="vIdent" title="Nhận diện lại PF2 / vật tư cho FJ của tờ này">🔎 Nhận diện PF2 (tờ này)</button><button class="btn sm primary" id="vConfirm" title="Xác nhận các FJ đủ thông tin của bản vẽ này">✔ Xác nhận tất cả</button><button class="btn sm" id="vGap" title="Lấp số FJ bị thiếu (sau khi xóa) – giữ nguyên thứ tự, riêng từng module">🔢 Cập nhật số FJ</button><button class="btn sm" id="vBalNum" title="Xếp số FJ theo thứ tự bóng số bu lông (PF2) trong từng bản vẽ">🔢 Xếp số theo bóng số</button></div>
         <div class="panel tight"><h4>FJ đang chọn</h4><div id="vSel"></div></div>
         <div class="panel tight"><h4>FJ của bản vẽ này <span id="vCount" class="muted"></span></h4>
           <div class="row gap"><button class="btn sm" id="vPlaceBtn" title="Đặt lên bản vẽ một FJ chưa có vị trí">Đặt FJ chưa có vị trí…</button><select id="vUnplaced"></select></div>
@@ -264,7 +265,7 @@ tr.bad td{background:var(--errbg)}tr.warnr td{background:var(--warnbg)}tr.skip t
       <button class="btn acc" id="fjIdent" title="Đọc bóng số trên bản vẽ (vd DETAIL B: 8X 303, 304) và tra Fasteners list / Gasket MTO">🔎 Tự nhận diện vật tư</button>
       <button class="btn primary" id="fjConfirmAll" title="Xác nhận các FJ đủ thông tin (đã tích, hoặc tất cả đang hiện)">✔ Xác nhận tất cả</button>
       <button class="btn" id="fjBulkMatch" title="Gợi ý bu lông / gasket cho các FJ đã chọn (không tự xác nhận)">Gợi ý ghép</button>
-      <button class="btn" id="fjGap" title="Lấp số bị thiếu (sau khi xóa FJ) – giữ nguyên thứ tự, riêng từng module">🔢 Cập nhật số FJ</button><button class="btn" id="fjRenum">Đánh số lại…</button>
+      <button class="btn" id="fjGap" title="Lấp số bị thiếu (sau khi xóa FJ) – giữ nguyên thứ tự, riêng từng module">🔢 Cập nhật số FJ</button><button class="btn" id="fjRenum">Đánh số lại…</button><button class="btn" id="fjBalNum" title="Trong mỗi bản vẽ: FJ xếp số theo số bóng số bu lông (PF2) tăng dần; FJ chưa có bóng số xếp sau">🔢 Xếp số theo bóng số…</button>
       <span class="sep"></span>
       <input id="fjSearch" placeholder="Tìm…" style="width:150px">
       <select id="fjFDoc"></select><select id="fjFMod"></select>
@@ -384,7 +385,7 @@ tr.bad td{background:var(--errbg)}tr.warnr td{background:var(--warnbg)}tr.skip t
     </div>
     <div class="panel"><h4>Lực siết theo bu lông trong dự án</h4><div class="tscroll" id="tqPrev"></div></div>
     <div class="panel"><h4>Danh sách cờ lê lực (giấy chứng nhận hiệu chuẩn)</h4>
-      <div class="row gap" style="margin-bottom:8px"><button class="btn" id="tlAdd">✚ Thêm dụng cụ</button><button class="btn" id="tlReset">Khôi phục theo giấy hiệu chuẩn đã cung cấp</button></div>
+      <div class="row gap" style="margin-bottom:8px"><button class="btn primary" id="tlCert" title="Nhập giấy hiệu chuẩn mới (đọc file PDF hoặc gõ số giấy, ngày): giấy cũ vẫn giữ trong pool để dùng cho FJ siết trước đó">📄 Cập nhật cert cần lực…</button><button class="btn" id="tlReapply" title="Chọn lại cờ lê / giấy hiệu chuẩn phù hợp (đo được lực, còn hạn vào ngày siết) từ pool cho các FJ trong báo cáo">🔄 Chọn lại cert cho FJ</button><button class="btn" id="tlAdd">✚ Thêm dụng cụ</button><button class="btn" id="tlReset">Khôi phục theo giấy hiệu chuẩn đã cung cấp</button></div>
       <div class="tscroll" id="tlTable"></div>
     </div>
     <details class="panel"><summary>Table 1 – giá trị lực siết (Nm)</summary><p class="small muted" id="tqSrc"></p><div class="tscroll" id="tqTable"></div></details>
@@ -722,7 +723,7 @@ this.workerSrc)).WorkerMessageHandler})())}}class WorkerTransport{downloadInfoCa
    Libraries (embedded): PDF.js 6.2 (render), pdf-lib 1.17 (PDF write),
    JSZip 3.10 (OOXML read/write for Excel).
    ===================================================================== */
-const APP_VERSION = '1.8.5';
+const APP_VERSION = '1.9.0';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -836,6 +837,7 @@ function newProject() {
 const S = { p: newProject(), pdfCache: new Map(), view: { docId: null, page: 1, scale: null, mode: 'select', sel: null, placeId: null }, sec: 'dashboard', fjSel: new Set(), rSel: new Set(), valid: { errors: [], warnings: [], at: null } };
 let saveTimer = null;
 function markDirty() {
+  try { undoTrack(); } catch (e) {}
   S.p.meta.updated = nowIso(); $('#saveState').classList.add('dirty'); try { renderStats(); } catch (e) {} $('#saveState').title = 'Có thay đổi – đang tự lưu…';
   clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveProject(true); try { if (S.p.settings.autoLearn !== false) learnAll(); } catch (e) {} try { runValidation(); renderStats(); } catch (e) {} }, 700);
 }
@@ -1278,7 +1280,7 @@ function newFj(o) {
 function setFjNo(f, v) {
   const n = parseInt(String(v).replace(/^FJ/i, ''), 10);
   if (!n || n < 1) { toast('Số FJ phải là số nguyên dương.', 'err'); return false; }
-  const dup = S.p.fjs.find(x => x !== f && +x.no === n && fjModule(x) === fjModule(f));
+  const dup = S.p.fjs.find(x => x.id !== f.id && +x.no === n && fjModule(x) === fjModule(f));
   if (dup) { toast(`FJ${n} đã có trong module ${fjModule(f)} (bản vẽ ${docById(dup.docId)?.drawingNo || '?'}). Số FJ không được trùng trong cùng module.`, 'err'); return false; }
   f.no = n; f.updated = nowIso(); return true;
 }
@@ -1388,14 +1390,15 @@ async function editFjDialog(fid, isNew) {
       <label class="fld">Số gasket (cái)<input id="dGq" type="number" min="0" value="${esc(f.gasketQty)}"></label>
       <h3>Trạng thái kỹ thuật</h3>
       <label class="fld">Trạng thái FJ<select id="dSt">${['Draft','Matched','Confirmed'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${vi(s)}</option>`).join('')}</select></label>
-      <div class="span2 srcnote">Chỉ người dùng đặt "Đã xác nhận" sau khi kiểm tra bản vẽ. Bắt buộc có: vật liệu &amp; cỡ bu lông, số bộ, loại &amp; số gasket.</div>
+      <div class="span2 srcnote">Chỉ người dùng đặt "Đã xác nhận" sau khi kiểm tra bản vẽ. Bắt buộc có: vật liệu &amp; cỡ bu lông, số bộ, loại &amp; số gasket (trừ khi tích ô bên dưới).</div>
+      <label class="chk span3" style="color:var(--ink)"><input type="checkbox" id="dNoBal" ${f.noBal ? 'checked' : ''}> Không tìm được bóng số trên bản vẽ – cho lưu / xác nhận khi còn thiếu vật tư (ô trống tự điền trong file Excel sau)</label>
     </div>`;
   };
   const read = () => {
     f.description = $('#dDesc').value.trim(); f.idStatus = $('#dId').value; f.remarks = $('#dRem').value.trim();
     f.page = Math.max(1, parseInt($('#dPage').value, 10) || 1);
     ['module:dMod','flangeSize:dFsz','pressureClass:dCls','boltMaterial:dBm','boltSize:dBs','nutMaterial:dNm','nutSize:dNs','washerMaterial:dWm','washerSize:dWs','fastQty:dFq','gasketType:dGt','gasketQty:dGq'].forEach(p => { const [k, id] = p.split(':'); f[k] = $('#' + id).value.trim(); });
-    f.status = $('#dSt').value;
+    f.status = $('#dSt').value; f.noBal = !!($('#dNoBal') && $('#dNoBal').checked);
   };
   const bind = () => {
     $('#dBolt').onchange = e => { read(); applyItem(f, 'bolt', e.target.value); const c = suggestCompanions(f); if (c.nut.length === 1 && !f.nutItem) applyItem(f, 'nut', c.nut[0].id); if (c.washer.length === 1 && !f.washerItem) applyItem(f, 'washer', c.washer[0].id); rerender(); };
@@ -1412,7 +1415,7 @@ async function editFjDialog(fid, isNew) {
       if (!setFjNo(f, $('#dNo').value)) return false;
       if (f.status === 'Confirmed') {
         const miss = [['boltMaterial','vật liệu bu lông'],['boltSize','cỡ bu lông'],['fastQty','số bộ bu lông'],['gasketType','loại gasket'],['gasketQty','số gasket']].filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
-        if (miss.length) { toast('Chưa xác nhận được – thiếu: ' + miss.join(', '), 'err'); return false; }
+        if (miss.length && !f.noBal) { toast('Chưa xác nhận được – thiếu: ' + miss.join(', ') + '. Nếu không tìm được bóng số, tích ô "Không tìm được bóng số" để vẫn lưu.', 'err'); return false; }
         if (f.idStatus === 'Rejected') { toast('FJ đã loại bỏ thì không xác nhận được.', 'err'); return false; }
       }
       f.updated = nowIso(); Object.assign(orig, f); markDirty(); return true; } }]);
@@ -1501,8 +1504,8 @@ function drawMarkers() {
       const on = used.has(b.n); const rec = d.mli ? recsFor(d.mli, b.n, d) : { F: [], G: [] };
       const kind = rec.F.some(isFlangeBolt) ? 'bolt' : rec.F.length || rec.G.length ? 'part' : 'none';
       if (on && selF && selF.x != null) svgEl('line', { x1: selF.x, y1: selF.y, x2: b.x, y2: b.y, stroke: '#1b7f3b', 'stroke-width': Math.max(1, fs / 20), 'stroke-dasharray': `${fs * 0.3},${fs * 0.2}`, opacity: 0.8 }, bg);
-      const c = svgEl('circle', { class: 'bal', 'data-n': b.n, 'data-q': b.qty || '', cx: b.x, cy: b.y, r, fill: on ? 'rgba(27,127,59,.28)' : kind === 'none' ? 'rgba(120,120,120,.06)' : 'rgba(11,92,171,.10)', stroke: on ? '#1b7f3b' : kind === 'bolt' ? '#0b5cab' : kind === 'part' ? '#5b8fd1' : '#b0b6c0', 'stroke-width': on ? Math.max(1.5, fs / 12) : Math.max(0.8, fs / 26), style: 'cursor:pointer' }, bg);
-      const ttl = svgEl('title', {}, c); ttl.textContent = `PF2 ${pad4(b.n)}${b.qty ? ' × ' + b.qty : ''}${b.detail ? ' · DETAIL ' + b.detail : ''} – ${kind === 'bolt' ? 'bu lông' : kind === 'part' ? rec.F.map(r => r.cat).concat(rec.G.length ? ['GASKET'] : []).join('/') : 'không có trong Fasteners list / Gasket MTO'}`;
+      const c = svgEl('circle', { class: 'bal', 'data-n': b.n, 'data-q': b.qty || '', 'data-cx': b.x, 'data-cy': b.y, cx: b.x, cy: b.y, r, fill: on ? 'rgba(27,127,59,.28)' : kind === 'none' ? 'rgba(120,120,120,.06)' : 'rgba(11,92,171,.10)', stroke: on ? '#1b7f3b' : kind === 'bolt' ? '#0b5cab' : kind === 'part' ? '#5b8fd1' : '#b0b6c0', 'stroke-width': on ? Math.max(1.5, fs / 12) : Math.max(0.8, fs / 26), style: 'cursor:pointer' }, bg);
+      const ttl = svgEl('title', {}, c); ttl.textContent = `Bấm: ${selF ? 'thêm / bỏ PF2 cho ' + fjLabel(selF) : 'xem nhận diện bóng số'} · chuột phải: xem nhận diện\nPF2 ${pad4(b.n)}${b.qty ? ' × ' + b.qty : ''}${b.detail ? ' · DETAIL ' + b.detail : ''} – ${kind === 'bolt' ? 'bu lông' : kind === 'part' ? rec.F.map(r => r.cat).concat(rec.G.length ? ['GASKET'] : []).join('/') : 'không có trong Fasteners list / Gasket MTO'}`;
     });
   }
   S.p.fjs.filter(f => f.docId === d.id && +f.page === +S.view.page && f.x != null).forEach(f => {
@@ -1534,7 +1537,7 @@ $('#vSvg').addEventListener('pointerdown', e => {
   const pt = svgPoint(e);
   const tip = e.target.closest('.tip'); const lbl = e.target.closest('.lbl'); const bal = e.target.closest('.bal');
   if (bal && !S.view.placeId && S.view.mode !== 'add') {
-    const f = fjById(S.view.sel); if (!f) { toast('Chọn một FJ trước (bấm vào nhãn FJ), rồi bấm bóng số để gán PF2.', 'warn'); return; }
+    const f = fjById(S.view.sel); if (!f) { e.preventDefault(); balloonInfo(bal.dataset.n, +bal.dataset.cx, +bal.dataset.cy); return; }
     const L = parsePf2(f.pf2); const n = bal.dataset.n; const i = L.findIndex(b => b.n === n);
     if (i >= 0) L.splice(i, 1); else L.push({ n, qty: +bal.dataset.q || null });
     const txt = L.map(b => `${b.qty ? b.qty + 'X ' : ''}${pad4(b.n)}`).join(', ');
@@ -1638,13 +1641,14 @@ function renderViewerSide() {
       <tr><th>Đai ốc</th><td>${esc(f.nutSize || '—')}</td></tr><tr><th>Long đen</th><td>${esc(f.washerSize || '—')}</td></tr>
       <tr><th>Gasket</th><td>${esc(f.gasketType || '—')}${f.gasketQty ? ' × ' + esc(f.gasketQty) : ''}</td></tr><tr><th>Số bộ</th><td>${esc(f.fastQty || '—')}</td></tr>
       <tr><th>Nguồn</th><td class="small muted">${esc(f.itemSrc || '—')}</td></tr></table>
-    <div class="row gap wrap" style="margin-top:6px"><button class="btn sm" id="vsEdit">Sửa chi tiết…</button><button class="btn sm" id="vsVer">Đã kiểm tra</button><button class="btn sm primary" id="vsConf">✔ Xác nhận</button><button class="btn sm danger" id="vsDel">Xóa</button></div>` : '<p class="small muted" style="margin:0">Bấm vào một nhãn FJ để chọn. Sau đó bấm vào <b>bóng số</b> (vòng xanh) trên bản vẽ để thêm / bỏ PF2 – vật tư tự tra theo Fasteners list. Kéo nhãn đỏ để dời nhãn, kéo chấm tròn để dời đầu mũi tên.</p>';
+    <div class="row gap wrap" style="margin-top:6px"><button class="btn sm" id="vsEdit">Sửa chi tiết…</button><button class="btn sm" id="vsVer">Đã kiểm tra</button><button class="btn sm primary" id="vsConf">✔ Xác nhận</button><button class="btn sm" id="vsNoBal" title="Không tìm được bóng số trên bản vẽ: xác nhận FJ để vào báo cáo, ô vật tư để trống – tự điền trong file Excel sau">${f.noBal ? '✔ Đã lưu không bóng số' : 'Lưu không bóng số'}</button><button class="btn sm danger" id="vsDel">Xóa</button></div>` : '<p class="small muted" style="margin:0">Bấm vào một nhãn FJ để chọn. Sau đó bấm vào <b>bóng số</b> (vòng xanh) trên bản vẽ để thêm / bỏ PF2 – vật tư tự tra theo Fasteners list. Kéo nhãn đỏ để dời nhãn, kéo chấm tròn để dời đầu mũi tên.</p>';
   if (f) {
     $('#vsEdit').onclick = () => editFjDialog(f.id); $('#vsDel').onclick = () => deleteFjs([f.id]);
     $('#vsVer').onclick = () => { f.idStatus = 'Verified'; f.updated = nowIso(); markDirty(); renderViewerSide(); drawMarkers(); };
+    $('#vsNoBal').onclick = () => { setNoBal(f, !f.noBal); markDirty(); drawMarkers(); renderViewerSide(); toast(f.noBal ? `${fjLabel(f)}: đã lưu không cần bóng số (vào báo cáo, ô vật tư để trống)` : `${fjLabel(f)}: bỏ đánh dấu "không bóng số"`, 'ok'); };
     $('#vsPf2').onchange = () => { const r = applyPf2(f, $('#vsPf2').value); toast(`${fjLabel(f)}: ${r.ok ? 'bu lông ' + f.boltSize : r.why}`, r.ok ? 'ok' : 'warn'); markDirty(); drawMarkers(); renderViewerSide(); };
     $('#vsConf').onclick = () => { const miss = [['boltMaterial', 'vật liệu bu lông'], ['boltSize', 'cỡ bu lông'], ['fastQty', 'số bộ'], ['gasketType', 'loại gasket'], ['gasketQty', 'số gasket']].filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]);
-      if (miss.length) return toast(`${fjLabel(f)} còn thiếu: ${miss.join(', ')}`, 'warn'); f.status = 'Confirmed'; if (f.idStatus === 'Identified') f.idStatus = 'Verified'; f.updated = nowIso(); markDirty(); drawMarkers(); renderViewerSide(); };
+      if (miss.length && !f.noBal) return toast(`${fjLabel(f)} còn thiếu: ${miss.join(', ')} – nếu không tìm được bóng số, bấm "Lưu không bóng số"`, 'warn'); f.status = 'Confirmed'; if (f.idStatus === 'Identified') f.idStatus = 'Verified'; f.updated = nowIso(); markDirty(); drawMarkers(); renderViewerSide(); };
   }
 }
 $('#vPlaceBtn').onclick = () => { const id = $('#vUnplaced').value; if (!id) return; S.view.placeId = id; S.view.mode = 'select'; drawMarkers(); toast('Bấm vào mối nối mặt bích để đặt ' + fjLabel(fjById(id)) + '.'); };
@@ -1809,7 +1813,7 @@ function renderReport() {
   $('#rInfo').textContent = `${L.length} dòng · ${S.p.template ? 'template: ' + (docById(S.p.template.docId)?.name || '') : 'chưa có template – sẽ tạo file Excel thường với cùng các cột'} · ${total - reportFjs(false).length} FJ không đưa vào (chưa xác nhận / loại bỏ)`;
   const cols = [['drawing','Drawing (F)',0],['fj','Flange Joint (G)',0],['module','Module (D)',1],['boltMaterial','Bolt Material (H)',1],['boltSize','Bolt Size (I)',1],['nutMaterial','Nut Material (J)',1],['nutSize','Nut Size (K)',1],['washerMaterial','Washer Material (L)',1],['washerSize','Washer Size (M)',1],['fastQty','Số bộ (N)',1],['gasketType','Gasket Type (O)',1],['gasketQty','Số gasket (P)',1],['t30','Lực 30% Nm (Q)',1],['t70','Lực 70% Nm (R)',1],['t100','Lực 100% Nm (S)',1],['date','Ngày siết (T)',1],['toolId','ID/Serial No (U)',1],['calCert','Giấy hiệu chuẩn (V)',1],['recal','Hiệu chuẩn lại (W)',1]];
   $('#rTable').innerHTML = `<table class="grid"><tr><th><input type="checkbox" id="rAll"></th><th>AL</th><th>JEN</th><th>Unit</th><th>Turbine</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}<th>Trạng thái</th></tr>${L.map(f => `<tr data-id="${f.id}" class="${f.status !== 'Confirmed' ? 'draft' : ''}"><td class="c"><input type="checkbox" class="rc" ${S.rSel.has(f.id) ? 'checked' : ''}></td><td>${esc(H.al)}</td><td>${esc(reportValue(f, 'jen'))}</td><td>${esc(H.unit)}</td><td>${esc(H.turbine)}</td>${cols.map(([k, , ed]) => {
-    const v = reportValue(f, k); const cls = (REQ.includes(k) && !String(v).trim()) ? 'err' : (TEST.includes(k) && !String(v).trim()) ? 'warn' : '';
+    const v = reportValue(f, k); const cls = (REQ.includes(k) && !String(v).trim()) ? (f.noBal ? 'warn' : 'err') : (TEST.includes(k) && !String(v).trim()) ? 'warn' : '';
     const tip = ['t30','t70','t100'].includes(k) ? (String(v).trim() ? (f.tqLock ? 'Nhập tay' : f.torqueSrc || '') : (f.tqReason ? 'Không tự điền được: ' + f.tqReason : '')) : '';
     if (!ed) return `<td class="${cls}">${k === 'fj' ? `<b style="color:#e52237">${esc(v)}</b>` : esc(v)}</td>`;
     const type = ['t30','t70','t100','fastQty','gasketQty'].includes(k) ? 'number' : (k === 'date' || k === 'recal') ? 'date' : 'text';
@@ -1822,7 +1826,7 @@ function renderReport() {
       if (['t30','t70','t100'].includes(k)) f.tqLock = true;
       if (k === 'module' && S.p.fjs.some(x => x !== f && +x.no === +f.no && fjModule(x) === fjModule(f))) { const o = fjLabel(f); f.no = nextFjNo(fjModule(f)); toast(`${o} trùng số trong ${fjModule(f)} – đổi thành ${fjLabel(f)}.`, 'warn'); markDirty(); setTimeout(renderReport, 0); }
       if (k === 'toolId') { f.toolAuto = false; applyTool(f, f.toolId); markDirty(); setTimeout(renderReport, 0); return; }
-      if (REQ.includes(k) && f.status === 'Confirmed' && !f[k]) { f.status = 'Matched'; toast(fjLabel(f) + ': đã xóa ô bắt buộc – trạng thái trở về "Đã ghép".', 'warn'); }
+      if (REQ.includes(k) && f.status === 'Confirmed' && !f[k] && !f.noBal) { f.status = 'Matched'; toast(fjLabel(f) + ': đã xóa ô bắt buộc – trạng thái trở về "Đã ghép".', 'warn'); }
       const td = inp.parentElement; td.classList.toggle('err', REQ.includes(k) && !f[k]); td.classList.toggle('warn', TEST.includes(k) && !f[k]);
       markDirty();
     });
@@ -1958,10 +1962,11 @@ function torqueChecks(f, L, E, W) {
   const t = toolById(f.toolId);
   if (!t) { add(W, `${L}: dụng cụ ${f.toolId} không có trong danh sách cờ lê`); return; }
   ['t30', 't70', 't100'].forEach(k => { const v = +f[k]; if (String(f[k] || '').trim() && (v < +t.min || v > +t.max)) add(W, `${L}: lực ${k.slice(1)}% = ${v} Nm nằm ngoài dải đo ${t.id} (${t.min}–${t.max} Nm)`); });
-  if (f.date && t.recal && f.date > t.recal) add(E, `${L}: ngày siết ${f.date} sau ngày hiệu chuẩn lại ${t.recal} của ${t.id} (hết hạn hiệu chuẩn)`);
-  else if (!f.date && t.recal && t.recal < new Date().toISOString().slice(0, 10)) add(W, `${L}: ${t.id} đã hết hạn hiệu chuẩn ngày ${t.recal}`);
-  if (f.date && t.calDate && f.date < t.calDate) add(W, `${L}: ngày siết ${f.date} trước ngày hiệu chuẩn của giấy ${t.cert} (${t.calDate})`);
-  if ((f.calCert && t.cert && f.calCert !== t.cert) || (f.recal && t.recal && f.recal !== t.recal)) add(W, `${L}: số giấy / ngày hiệu chuẩn lại khác danh sách cờ lê (${t.cert}, ${t.recal})`);
+  const cc = certFor(t, f.date) || t;
+  if (f.date && cc.recal && f.date > cc.recal) add(E, `${L}: ngày siết ${f.date} sau ngày hiệu chuẩn lại ${cc.recal} của ${t.id} (hết hạn hiệu chuẩn)`);
+  else if (!f.date && cc.recal && cc.recal < new Date().toISOString().slice(0, 10)) add(W, `${L}: ${t.id} đã hết hạn hiệu chuẩn ngày ${cc.recal}`);
+  if (f.date && cc.calDate && f.date < cc.calDate) add(W, `${L}: ngày siết ${f.date} trước ngày hiệu chuẩn của giấy ${cc.cert} (${cc.calDate})`);
+  if ((f.calCert && cc.cert && f.calCert !== cc.cert) || (f.recal && cc.recal && f.recal !== cc.recal)) add(W, `${L}: số giấy / ngày hiệu chuẩn lại khác pool giấy hiệu chuẩn của ${t.id} (${cc.cert}, ${cc.recal}) – bấm 🔄 Chọn lại cert cho FJ ở bước E`);
 }
 function runValidation() {
   const E = [], W = []; const fjs = S.p.fjs;
@@ -1988,9 +1993,9 @@ function runValidation() {
     if (f.status !== 'Confirmed') add(W, `${L}: chờ kiểm tra kỹ thuật (trạng thái ${vi(f.status)})`, f.id);
     if (f.idStatus !== 'Verified') add(W, `${L}: vị trí chưa kiểm tra (nhận diện "${vi(f.idStatus)}")`, f.id);
     const mb = ['boltMaterial', 'boltSize', 'fastQty'].filter(k => !String(f[k] || '').trim());
-    if (mb.length) add(rep.has(f.id) ? E : W, `${L}: thiếu thông số bu lông (${mb.map(vi).join(', ')})`, f.id);
+    if (mb.length) add(rep.has(f.id) && !f.noBal ? E : W, `${L}: thiếu thông số bu lông (${mb.map(vi).join(', ')})${f.noBal ? ' – không có bóng số, điền trong Excel' : ''}`, f.id);
     const mg = ['gasketType', 'gasketQty'].filter(k => !String(f[k] || '').trim());
-    if (mg.length) add(rep.has(f.id) ? E : W, `${L}: thiếu thông tin gasket (${mg.map(vi).join(', ')})`, f.id);
+    if (mg.length) add(rep.has(f.id) && !f.noBal ? E : W, `${L}: thiếu thông tin gasket (${mg.map(vi).join(', ')})${f.noBal ? ' – không có bóng số, điền trong Excel' : ''}`, f.id);
     if (!f.nutMaterial || !f.washerMaterial) add(W, `${L}: chưa có đai ốc / long đen (ghi "N/A" nếu không dùng)`, f.id);
     ['boltItem', 'nutItem', 'washerItem'].forEach(k => { if (f[k] && f[k] !== 'NA' && !S.p.fasteners.records.some(r => r.id === f[k])) add(W, `${L}: không còn thấy ${vi(k)} đã chọn trong Fasteners list (đã ghép cột lại hoặc thay file?) – giữ nguyên chữ đã điền`, f.id); });
     if (f.gasketItem && !S.p.gaskets.records.some(r => r.id === f.gasketItem)) add(W, `${L}: không còn thấy gasket đã chọn trong Gasket MTO – giữ nguyên chữ đã điền`, f.id);
@@ -2246,7 +2251,7 @@ function torqueFor(f) {
   return out;
 }
 function toolById(id) { return S.p.tools.find(t => t.id.toLowerCase() === String(id || '').trim().toLowerCase()); }
-function toolValidOn(t, iso) { return !t.recal || !iso || iso <= t.recal; }
+function toolValidOn(t, iso) { if (!iso) return true; const c = certFor(t, iso); return !c || !c.recal || iso <= c.recal; }
 function pickTool(tq, dateIso) {
   const day = dateIso || new Date().toISOString().slice(0, 10);
   const L = S.p.tools.filter(t => t.active !== false && +t.max >= tq.t100 && +t.min <= tq.t100);
@@ -2257,13 +2262,13 @@ function pickTool(tq, dateIso) {
   pool.sort((a, b) => (rule === 'all' ? (all(b) - all(a)) : 0) || ((b.preferred ? 1 : 0) - (a.preferred ? 1 : 0)) || (+a.max - +b.max) || a.id.localeCompare(b.id));
   const t = pool[0]; const warn = [];
   if (!t) return { tool: null, warn: [`không có cờ lê nào đo được ${tq.t100} Nm`] };
-  if (!valid.length) warn.push(`${t.id}: hết hạn hiệu chuẩn (${t.recal})`);
+  if (!valid.length) warn.push(`${t.id}: hết hạn hiệu chuẩn (${(certFor(t, day) || t).recal})`);
   if (+t.min > tq.t30) warn.push(`lực 30% = ${tq.t30} Nm thấp hơn dải đo ${t.id} (${t.min}–${t.max} Nm)`);
   return { tool: t, warn };
 }
 function applyTool(f, id) {
   const t = toolById(id); f.toolId = t ? t.id : id;
-  if (t) { f.calCert = t.cert || ''; f.recal = t.recal || ''; }
+  if (t) { const c = certFor(t, f.date) || t; f.calCert = c.cert || ''; f.recal = c.recal || ''; }
 }
 function autoTorque(ids, overwrite) {
   let n = 0; const log = [];
@@ -2550,9 +2555,10 @@ $('#vAuto').onclick = async () => {
     </div>
     <label class="chk" style="color:var(--ink);margin-top:8px"><input type="checkbox" id="auLib" checked> 📘 Dùng thư viện học (${libStats().drawings} bản vẽ đã học) – bản vẽ đã kiểm tra trước đây được đánh dấu lại y như cũ</label>
     <label class="chk" style="color:var(--ink);margin-top:4px"><input type="checkbox" id="auBal" checked> Chỉ đánh dấu trên tờ có bóng số bu lông mặt bích (bỏ tờ tổng quan / hình chiếu / mặt cắt vẽ lại cùng mối nối)</label>
+    <label class="chk" style="color:var(--ink);margin-top:4px"><input type="checkbox" id="auNum" checked> Đánh số FJ theo thứ tự bóng số bu lông (PF2) sau khi chạy (cả module của bản vẽ)</label>
     <label class="chk" style="color:var(--ink);margin-top:4px"><input type="checkbox" id="auRepl" checked> Xóa các FJ tự động chưa kiểm tra (${nAuto}) trong phạm vi trước khi chạy lại</label>
     <p class="small muted">FJ tạo ra có trạng thái <b>Đã nhận diện</b> và nhãn <span style="color:#e8590c;font-weight:600">màu cam</span> = chưa kiểm tra. Hãy xem từng FJ: đúng thì bấm <b>Đã kiểm tra</b>, sai thì <b>Xóa</b> (phím Delete), thiếu thì <b>✚ Thêm FJ</b>. Cụm bu lông của van, mặt bích bị che hoặc vẽ đơn giản có thể bị bỏ sót.</p>`,
-    [{ label: 'Huỷ', value: null }, { label: '⚡ Chạy', value: 'go', cls: 'primary', onClick: () => { $('#vAuto').dataset.o = JSON.stringify({ scope: $('#auScope').value, level: $('#auLevel').value, repl: $('#auRepl').checked, lib: $('#auLib').checked, bal: $('#auBal').checked }); } }]);
+    [{ label: 'Huỷ', value: null }, { label: '⚡ Chạy', value: 'go', cls: 'primary', onClick: () => { $('#vAuto').dataset.o = JSON.stringify({ scope: $('#auScope').value, level: $('#auLevel').value, repl: $('#auRepl').checked, lib: $('#auLib').checked, bal: $('#auBal').checked, num: $('#auNum').checked }); } }]);
   if (r !== 'go') return;
   const o = JSON.parse($('#vAuto').dataset.o);
   const docIds = o.scope === 'all' ? drawings().filter(x => !x.missingFile).map(x => x.id) : d ? [d.id] : [];
@@ -2563,6 +2569,7 @@ $('#vAuto').onclick = async () => {
     let idn = '';
     const rest = (res.newIds || []).filter(i => !fjById(i)?.pf2);
     if (S.p.fasteners.records.length && rest.length) { const ir = await identifyMany(rest, false); idn = ` · tự nhận diện vật tư (PF2) thêm ${ir.ok}/${rest.length} FJ`; if (ir.failIds.length) { markDirty(); refreshAll(); await manualPick(ir, false); } }
+    if (o.num) { const ch = renumberByBalloon(docIds); if (ch) idn += ` · xếp lại số theo bóng số (${ch} FJ đổi số)`; }
     markDirty(); refreshAll();
     toast(`Tự đánh dấu: ${res.created} FJ mới${idn}${res.removed ? `, đã xóa ${res.removed} FJ tự động cũ` : ''}${res.skipped ? `, bỏ qua ${res.skipped} vị trí đã có FJ` : ''}. Hãy kiểm tra từng FJ màu cam.`, 'ok');
     res.log.forEach(x => logLine(x));
@@ -2787,13 +2794,13 @@ async function manualPick(res, overwrite) {
   let pre = 0; for (const r of rows) { if (r.f && r.pre) { const [type, key] = r.pre.split(':'); const rr = await identifyFjItems(r.f, overwrite, { type, key }); if (rr.ok) { pre++; r.f.itemSrc = (r.f.itemSrc || '').replace('(chọn tay)', '(gợi ý theo số PLACES – cần kiểm tra)'); r.f.remarks = r.f.itemSrc; } } }
   markDirty(); refreshAll();
   const body = `<p>Đã điền vật tư cho <b>${res.ok}</b> FJ. <b>${res.fail.length}</b> FJ chưa tự nhận diện được (thường là FJ thuộc hình DETAIL "n PLACES" nhưng không có chữ vị trí gần đó). Đã <b>áp sẵn gợi ý</b> cho ${rows.filter(r => r.pre).length} FJ (cột PF2 đã có số). Nếu sai, đổi DETAIL / bóng số rồi bấm <b>Áp dụng</b>; hoặc sửa trực tiếp ô <b>PF2</b> trong bảng:</p>
-    <table class="grid"><tr><th>FJ</th><th>Bản vẽ / tờ</th><th>Lý do</th><th>Lấy vật tư theo</th></tr>${rows.map((r, i) => `<tr><td><b>${r.f ? esc(fjLabel(r.f)) : '?'}</b></td><td>${esc(docById(r.f?.docId)?.drawingNo || '')} / ${r.f?.page || ''}</td><td class="small muted">${esc(r.why)}</td><td class="edit"><select data-mp="${i}"><option value="">— để trống —</option>${r.opts.map(o => `<option value="${esc(o.v)}" ${o.v === r.pre ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></td></tr>`).join('')}</table>
+    <table class="grid"><tr><th>FJ</th><th>Bản vẽ / tờ</th><th>Lý do</th><th>Lấy vật tư theo</th></tr>${rows.map((r, i) => `<tr><td><b>${r.f ? esc(fjLabel(r.f)) : '?'}</b></td><td>${esc(docById(r.f?.docId)?.drawingNo || '')} / ${r.f?.page || ''}</td><td class="small muted">${esc(r.why)}</td><td class="edit"><select data-mp="${i}"><option value="">— để trống —</option><option value="nobal">— Không có bóng số: lưu FJ, tự điền Excel sau —</option>${r.opts.map(o => `<option value="${esc(o.v)}" ${o.v === r.pre ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></td></tr>`).join('')}</table>
     <p class="small muted">Ô đã chọn sẵn = gợi ý theo số "PLACES" còn trống của từng DETAIL – kiểm tra trên bản vẽ và đổi nếu sai (vd FJ ở van → DETAIL của van).</p>`;
   const sel = [];
   const r = await ask(`Kiểm tra ${rows.length} FJ được gợi ý theo DETAIL`, body, [{ label: 'Giữ gợi ý', value: null }, { label: 'Áp dụng', value: 'go', cls: 'primary', onClick: () => { rows.forEach((_, i) => sel[i] = $(`[data-mp="${i}"]`)?.value || ''); } }]);
   if (r !== 'go' && r !== 'all') return;
   let n = 0;
-  for (let i = 0; i < rows.length; i++) { const v = sel[i]; if (!v || !rows[i].f) continue; const [type, key] = v.split(':'); const rr = await identifyFjItems(rows[i].f, overwrite, { type, key }); if (rr.ok) n++; }
+  for (let i = 0; i < rows.length; i++) { const v = sel[i]; if (!v || !rows[i].f) continue; if (v === 'nobal') { setNoBal(rows[i].f, true); n++; continue; } const [type, key] = v.split(':'); const rr = await identifyFjItems(rows[i].f, overwrite, { type, key }); if (rr.ok) n++; }
   markDirty(); refreshAll(); toast(`Đã áp vật tư chọn tay cho ${n} FJ.`, n ? 'ok' : 'warn');
 }
 async function identifyMany(ids, overwrite) {
@@ -2826,13 +2833,16 @@ $('#fjConfirmAll').onclick = async () => {
   const s = (selectedFjs().length ? selectedFjs() : filteredFjs().map(f => f.id)).map(fjById).filter(f => f && f.idStatus !== 'Rejected');
   if (!s.length) return toast('Không có FJ nào để xác nhận.', 'warn');
   const req = [['boltMaterial', 'vật liệu bu lông'], ['boltSize', 'cỡ bu lông'], ['fastQty', 'số bộ'], ['gasketType', 'loại gasket'], ['gasketQty', 'số gasket']];
-  const okL = s.filter(f => req.every(([k]) => String(f[k] || '').trim())), bad = s.filter(f => !okL.includes(f));
+  const okL = s.filter(f => f.noBal || req.every(([k]) => String(f[k] || '').trim())), bad = s.filter(f => !okL.includes(f));
   const r = await ask('✔ Xác nhận tất cả', `<p>${selectedFjs().length ? 'Các FJ đã tích' : 'Các FJ đang hiện'}: <b>${okL.length}</b> FJ đủ thông tin sẽ được đặt <b>Đã xác nhận</b>${bad.length ? `, <b>${bad.length}</b> FJ còn thiếu sẽ giữ nguyên` : ''}.</p>
     <label class="chk" style="color:var(--ink)"><input type="checkbox" id="cfVer" checked> Đồng thời đánh dấu vị trí trên bản vẽ là <b>Đã kiểm tra</b></label>
+    ${bad.length ? `<label class="chk" style="color:var(--ink);margin-top:4px"><input type="checkbox" id="cfNoBal"> Xác nhận luôn ${bad.length} FJ còn thiếu (không tìm được bóng số): lưu không cần bóng số, ô trống tự điền trong Excel sau</label>` : ''}
     ${bad.length ? `<p class="small muted">Còn thiếu: ${bad.slice(0, 30).map(f => esc(fjLabel(f) + ' (' + req.filter(([k]) => !String(f[k] || '').trim()).map(x => x[1]).join(', ') + ')')).join('; ')}${bad.length > 30 ? '…' : ''}</p>` : ''}
     <p class="small muted">Chỉ xác nhận sau khi đã kiểm tra bản vẽ. Sau khi xác nhận, các FJ vào báo cáo Bolt Tightening ở bước F.</p>`,
-    [{ label: 'Huỷ', value: null }, { label: `✔ Xác nhận ${okL.length} FJ`, value: 'go', cls: 'primary', onClick: () => { $('#fjConfirmAll').dataset.v = $('#cfVer').checked ? '1' : ''; } }]);
-  if (r !== 'go' || !okL.length) return;
+    [{ label: 'Huỷ', value: null }, { label: `✔ Xác nhận FJ`, value: 'go', cls: 'primary', onClick: () => { $('#fjConfirmAll').dataset.v = $('#cfVer').checked ? '1' : ''; $('#fjConfirmAll').dataset.nb = $('#cfNoBal') && $('#cfNoBal').checked ? '1' : ''; } }]);
+  if (r !== 'go') return;
+  if ($('#fjConfirmAll').dataset.nb) bad.splice(0).forEach(f => { setNoBal(f, true); okL.push(f); });
+  if (!okL.length) return toast('Không có FJ nào đủ thông tin để xác nhận.', 'warn');
   const ver = !!$('#fjConfirmAll').dataset.v;
   okL.forEach(f => { f.status = 'Confirmed'; if (ver && f.idStatus === 'Identified') f.idStatus = 'Verified'; f.updated = nowIso(); });
   markDirty(); refreshAll(); toast(`Đã xác nhận ${okL.length} FJ${bad.length ? `, ${bad.length} FJ còn thiếu thông tin` : ''}.`, bad.length ? 'warn' : 'ok');
@@ -3543,7 +3553,7 @@ function refreshSec() {
   else if (id === 'fj') renderFjTable(); else if (id === 'fast') { ensureSheetCache('fasteners').then(() => renderFast()).catch(() => renderFast()); } else if (id === 'gask') { ensureSheetCache('gaskets').then(() => renderGask()).catch(() => renderGask()); try { GMTO.refresh(); } catch (e) {} if (S.gmTab === 'recon') renderRecon(); }
   else if (id === 'report') { fillToolList(); renderReport(); } else if (id === 'tools') renderTools(); else if (id === 'pdf') renderPdfList(); else if (id === 'valid') renderValidation(); else if (id === 'project') renderProject();
 }
-function refreshAll() { $('#tbProject').textContent = S.p.meta.name; runValidation(); refreshSec(); renderStats(); }
+function refreshAll() { try { undoTrack(); } catch (e) {} $('#tbProject').textContent = S.p.meta.name; runValidation(); refreshSec(); renderStats(); }
 $$('#nav button').forEach(b => b.onclick = () => showSec(b.dataset.sec));
 window.addEventListener('resize', () => { if (S.sec === 'viewer' && V.vp1) drawMarkers(); });
 window.addEventListener('beforeunload', e => { if ($('#saveState').classList.contains('dirty')) { saveProject(true); } });
@@ -3561,6 +3571,232 @@ window.addEventListener('beforeunload', e => { if ($('#saveState').classList.con
 })();
 
 ['#vGap', '#fjGap', '#vlGap'].forEach(id => { const b = $(id); if (b) b.onclick = () => fixFjGaps(); });
+/* =====================================================================
+   v1.9.0
+   - Ctrl+Z / Ctrl+Y: hoàn tác / làm lại thay đổi FJ
+   - Lưu FJ không cần bóng số (vật tư để trống, điền trong Excel sau)
+   - Xếp số FJ theo thứ tự bóng số bu lông (PF2)
+   - Bấm bóng số trên bản vẽ (khi chưa chọn FJ, hoặc chuột phải) để xem nhận diện
+   - Cập nhật giấy hiệu chuẩn (cert) cần lực: pool nhiều giấy / dụng cụ, tự chọn giấy còn hạn theo ngày siết
+   ===================================================================== */
+const UNDO = { st: [], rd: [], last: null, p: null, busy: false };
+function undoSnap() { return JSON.stringify(S.p.fjs); }
+function undoTrack() {
+  if (UNDO.busy) return;
+  const s = undoSnap();
+  if (UNDO.p !== S.p) { UNDO.p = S.p; UNDO.st = []; UNDO.rd = []; UNDO.last = s; return; }
+  if (UNDO.last != null && s !== UNDO.last) { UNDO.st.push(UNDO.last); if (UNDO.st.length > 100) UNDO.st.shift(); UNDO.rd = []; }
+  UNDO.last = s;
+}
+function undoDo(redo) {
+  undoTrack();
+  const from = redo ? UNDO.rd : UNDO.st, to = redo ? UNDO.st : UNDO.rd;
+  if (!from.length) return toast(redo ? 'Không còn thay đổi nào để làm lại.' : 'Không còn thay đổi FJ nào để hoàn tác.', 'warn');
+  const before = JSON.parse(UNDO.last); to.push(UNDO.last); const s = from.pop();
+  UNDO.busy = true; S.p.fjs = JSON.parse(s); UNDO.last = s;
+  if (S.view.sel && !fjById(S.view.sel)) S.view.sel = null;
+  [...S.fjSel].forEach(id => { if (!fjById(id)) S.fjSel.delete(id); });
+  try { markDirty(); refreshAll(); if (S.sec === 'viewer') { drawMarkers(); renderViewerSide(); } } finally { UNDO.busy = false; }
+  const a = new Map(before.map(f => [f.id, f])), b = new Map(S.p.fjs.map(f => [f.id, f]));
+  const add = [...b.keys()].filter(k => !a.has(k)).length, rem = [...a.keys()].filter(k => !b.has(k)).length, chg = [...b.keys()].filter(k => a.has(k) && JSON.stringify(a.get(k)) !== JSON.stringify(b.get(k))).length;
+  toast(`${redo ? 'Làm lại' : 'Hoàn tác'}: ${[chg ? chg + ' FJ đổi' : '', add ? add + ' FJ trở lại' : '', rem ? rem + ' FJ bỏ đi' : ''].filter(Boolean).join(', ') || 'xong'} (còn ${UNDO.st.length} bước hoàn tác)`, 'ok');
+}
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+  const ae = document.activeElement; if (ae && (/INPUT|SELECT|TEXTAREA/.test(ae.tagName) || ae.isContentEditable)) return;
+  if ($('#modalBg').classList.contains('show') || V.drag) return;
+  e.preventDefault(); undoDo(k === 'y' || (k === 'z' && e.shiftKey));
+});
+if ($('#vUndo')) $('#vUndo').onclick = () => undoDo(false);
+if ($('#vRedo')) $('#vRedo').onclick = () => undoDo(true);
+
+/* ---------- lưu không cần bóng số ---------- */
+function setNoBal(f, on) {
+  f.noBal = !!on;
+  const tag = 'Không có bóng số trên bản vẽ – vật tư bổ sung sau trong Excel';
+  if (on) { f.status = 'Confirmed'; if (f.idStatus === 'Identified') f.idStatus = 'Verified'; if (!f.itemSrc || /^PF2 .*không có bu lông/.test(f.itemSrc)) f.itemSrc = tag; if (!/Không có bóng số/.test(f.remarks || '')) f.remarks = tag + (f.remarks && !/^Tự (động|nhận diện)/.test(f.remarks) ? ' · ' + f.remarks : ''); }
+  else { if (f.itemSrc === tag) f.itemSrc = ''; f.remarks = String(f.remarks || '').replace(tag, '').replace(/^\s*·\s*/, ''); if (f.status === 'Confirmed' && REQ.some(k => !String(f[k] || '').trim())) f.status = f.boltItem ? 'Matched' : 'Draft'; }
+  f.updated = nowIso();
+}
+
+/* ---------- xếp số FJ theo bóng số ---------- */
+// số bóng số dùng để xếp: PF2 của bu lông đã nhận diện, nếu không có thì số nhỏ nhất trong ô PF2
+function balNo(f) {
+  const b = f.boltItem && f.boltItem !== 'NA' ? S.p.fasteners.records.find(r => r.id === f.boltItem) : null;
+  if (b && /^\d+$/.test(String(b.pf2 || '').trim())) return +b.pf2;
+  const L = parsePf2(f.pf2).map(x => +x.n).filter(n => n > 0); return L.length ? Math.min(...L) : null;
+}
+function balOrder(a, b) {
+  const na = balNo(a), nb = balNo(b);
+  return (docIdx(a.docId) - docIdx(b.docId)) || ((na == null) - (nb == null)) || ((na || 0) - (nb || 0)) || ((+a.page || 1) - (+b.page || 1)) || ((a.y ?? 1e9) - (b.y ?? 1e9)) || ((a.x ?? 1e9) - (b.x ?? 1e9)) || (a.no - b.no);
+}
+function balPlan(docIds) {
+  const mods = new Set(S.p.fjs.filter(f => !docIds || docIds.includes(f.docId)).map(fjModule)); const plan = new Map();
+  mods.forEach(m => S.p.fjs.filter(f => fjModule(f) === m).sort(balOrder).forEach((f, i) => { if (+f.no !== i + 1) plan.set(f.id, i + 1); }));
+  return plan;
+}
+function renumberByBalloon(docIds) { const P = balPlan(docIds); P.forEach((n, id) => { const f = fjById(id); f.no = n; f.updated = nowIso(); }); return P.size; }
+async function balNumDialog(docIds) {
+  const P = balPlan(docIds); if (!P.size) return toast('Số FJ đã đúng thứ tự bóng số.', 'ok');
+  const chg = [...P].map(([id, n]) => ({ f: fjById(id), n })); const conf = chg.filter(x => x.f.status === 'Confirmed').length;
+  const noB = S.p.fjs.filter(f => (!docIds || docIds.includes(f.docId)) && balNo(f) == null).length;
+  if (!(await confirmBox('Xếp số FJ theo bóng số', `<p>Trong từng bản vẽ, FJ được đánh số theo <b>số bóng số bu lông (PF2) tăng dần</b>; cùng bóng số thì theo tờ rồi vị trí trên bản vẽ (trên → dưới, trái → phải). Các bản vẽ nối tiếp nhau theo thứ tự ở bước A, mỗi module bắt đầu từ FJ1.</p>
+    <p class="small">${chg.length} FJ đổi số: ${chg.slice(0, 14).map(x => esc(`${fjModule(x.f)} ${fjLabel(x.f)}→FJ${x.n}`)).join(', ')}${chg.length > 14 ? '…' : ''}</p>
+    ${noB ? `<p class="small muted">${noB} FJ chưa có bóng số được xếp sau các FJ có bóng số của cùng bản vẽ.</p>` : ''}
+    ${conf ? `<p class="small" style="color:var(--warn)">${conf} FJ đã xác nhận cũng đổi số – nếu đã xuất PDF / báo cáo thì cần xuất lại. Có thể bấm Ctrl+Z để hoàn tác.</p>` : ''}`, 'Xếp số'))) return;
+  renumberByBalloon(docIds); markDirty(); refreshAll(); toast(`Đã xếp lại số cho ${chg.length} FJ theo bóng số (Ctrl+Z để hoàn tác).`, 'ok');
+}
+if ($('#fjBalNum')) $('#fjBalNum').onclick = () => balNumDialog(null);
+if ($('#vBalNum')) $('#vBalNum').onclick = () => { const d = docById(S.view.docId); balNumDialog(d ? [d.id] : null); };
+
+/* ---------- bấm bóng số: xem nhận diện ---------- */
+async function balloonInfo(n, bx, by) {
+  const d = docById(S.view.docId); if (!d) return; const pn = +S.view.page || 1;
+  const C = await pageCallouts(d.id, pn);
+  const b = C.balloons.filter(x => x.n === n).sort((p, q) => Math.hypot(p.x - bx, p.y - by) - Math.hypot(q.x - bx, q.y - by))[0] || { n, x: bx, y: by, qty: null, qtxt: '', qsuf: '' };
+  const grp = C.groups.find(g => g.includes(b)) || null, det = b.detail ? C.details.find(x => x.letter === b.detail) : null;
+  const rec = d.mli ? recsFor(d.mli, n, d) : { F: [], G: [] };
+  const users = S.p.fjs.filter(f => f.docId === d.id && parsePf2(f.pf2).some(x => +x.n === +n)).sort((p, q) => p.no - q.no);
+  const rows = rec.F.map(r => `<tr><td>${esc(r.cat)}${isFlangeBolt(r) ? ' <span class="pill ok">bu lông mặt bích</span>' : ''}</td><td>${esc(r.pf1 + '-' + r.pf2 + (r.pf3 ? '-' + r.pf3 : ''))}</td><td>${esc(r.partName)}</td><td>${esc(r.size)}</td><td>${esc(r.material)}</td><td class="c">${esc(r.qty)}</td><td class="small">${esc((r.job || '') + (r.module ? '/' + r.module : ''))}</td></tr>`)
+    .concat(rec.G.map(g => `<tr><td>GASKET</td><td>${esc(g.pf1 + '-' + g.pf2 + (g.pf3 ? '-' + g.pf3 : ''))}</td><td>${esc(g.partName)}</td><td colspan="2">${esc(g.full)}</td><td class="c">${esc(g.qty)}</td><td class="small">${esc(g.module || '')}</td></tr>`));
+  const body = `<p>Bóng số <b style="font-size:16px">${esc(pad4(n))}</b>${b.qty ? ` × <b>${b.qty}</b>` : ''} – ${esc(d.drawingNo || d.name)} tờ ${pn}${d.mli ? ` · MLI ${esc(d.mli)}` : ' · <span class="pill warn">bản vẽ chưa có MLI</span>'}${det ? ` · thuộc <b>${esc(detailLabel(det))}</b>` : grp ? ` · cụm bóng số: <b>${esc(groupLabel(grp))}</b>` : ''}</p>
+    ${rows.length ? `<table class="grid"><tr><th>Loại</th><th>PF</th><th>Tên</th><th>Cỡ</th><th>Vật liệu</th><th>Qty</th><th>JEN / module</th></tr>${rows.join('')}</table>` : `<p class="pill warn">Không có PF2 ${esc(pad4(n))} trong Fasteners list / Gasket MTO${d.mli ? ' của MLI ' + esc(d.mli) : ''}.</p>`}
+    <p style="margin-top:10px"><b>FJ đang dùng bóng số này:</b> ${users.length ? users.map(f => `<a href="#" class="fjlink" data-fj="${f.id}">${esc(fjLabel(f))}</a>`).join(', ') : '<span class="muted">chưa có</span>'}</p>
+    <p class="small muted">Muốn gán bóng số cho một FJ có sẵn: bấm chọn nhãn FJ trước, rồi bấm bóng số. Nút "Tạo FJ từ bóng số này" đặt FJ ở đầu đường dẫn của bóng số (nếu tìm thấy) và điền vật tư theo cả cụm bóng số.</p>`;
+  const p = openModal('Nhận diện bóng số ' + pad4(n), body, [{ label: 'Đóng', value: null }, ...(rec.F.some(isFlangeBolt) || rec.G.length ? [{ label: '✚ Tạo FJ từ bóng số này', value: 'new', cls: 'primary' }] : [])]);
+  $$('#mBody [data-fj]').forEach(a => a.onclick = ev => { ev.preventDefault(); closeModal(null); gotoFj(a.dataset.fj); });
+  if ((await p) !== 'new') return;
+  const B = det ? det.balloons : grp || [b];
+  let pt = null;
+  try { const pdf = await getPdf(d.id); const G = await pageGeometry(await pdf.getPage(pn)); const tips = leaderTips(G, B).filter(t => B[t.bi] === b || !B.includes(b)); const t = tips.sort((p2, q) => q.len - p2.len)[0]; if (t) pt = { x: t.x, y: t.y }; } catch (e) { console.warn(e); }
+  if (!pt) { const pg = d.pages[pn - 1]; pt = { x: Math.max(10, b.x - 60), y: Math.min(pg ? pg.h - 10 : b.y + 60, b.y + 60) }; }
+  const f = newFj({ docId: d.id, page: pn, description: 'Tạo từ bóng số ' + pad4(n), remarks: 'Tạo từ bóng số ' + pad4(n) + ' (bấm trên bản vẽ) – kiểm tra vị trí' });
+  placeDefaults(f, pt); S.p.fjs.push(f); S.view.sel = f.id;
+  const r = d.mli ? resolveBalloons(f, d.mli, B, 'bóng số (bấm trên bản vẽ)', true) : { ok: false, why: 'bản vẽ chưa có MLI' };
+  markDirty(); refreshAll(); drawMarkers(); renderViewerSide();
+  toast(`Đã tạo ${fjLabel(f)} từ bóng số ${pad4(n)}${r.ok ? ' → bu lông ' + f.boltSize : ' – ' + r.why}. Kéo chấm tròn nếu vị trí chưa đúng.`, r.ok ? 'ok' : 'warn');
+}
+$('#vSvg').addEventListener('contextmenu', e => { const bal = e.target.closest('.bal'); if (!bal) return; e.preventDefault(); balloonInfo(bal.dataset.n, +bal.dataset.cx, +bal.dataset.cy); });
+
+/* ---------- cert cần lực: pool giấy hiệu chuẩn ---------- */
+// mỗi dụng cụ: giấy hiện hành (cert, calDate, recal) + các giấy cũ trong t.certs
+function certsOf(t) {
+  const L = []; if (t.cert || t.calDate || t.recal) L.push({ cert: t.cert || '', calDate: t.calDate || '', recal: t.recal || '', cur: true });
+  (t.certs || []).forEach(c => { if (c && !L.some(x => x.cert === c.cert && x.calDate === c.calDate)) L.push(c); });
+  return L.sort((a, b) => String(b.calDate || '').localeCompare(String(a.calDate || '')));
+}
+// giấy dùng cho ngày siết iso: giấy có hiệu lực vào ngày đó; không có thì giấy gần nhất trước đó; không ngày thì giấy mới nhất
+function certFor(t, iso) {
+  const L = certsOf(t); if (!L.length) return null; if (!iso) return L[0];
+  return L.find(c => (!c.calDate || c.calDate <= iso) && (!c.recal || iso <= c.recal)) || L.find(c => c.calDate && c.calDate <= iso) || L[L.length - 1];
+}
+function addYear(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${+m[1] + 1}-${m[2]}-${m[3]}` : ''; }
+function setCert(t, c) {
+  if (!c.cert && !c.calDate) return false;
+  if (c.cert === t.cert && c.calDate === t.calDate && c.recal === t.recal) return false;
+  if (t.cert || t.calDate) { t.certs = (t.certs || []).filter(x => !(x.cert === t.cert && x.calDate === t.calDate)); t.certs.push({ cert: t.cert || '', calDate: t.calDate || '', recal: t.recal || '' }); }
+  if (c.calDate && t.calDate && c.calDate < t.calDate) { t.certs.push({ cert: c.cert, calDate: c.calDate, recal: c.recal }); const k = t.certs.findIndex(x => x.cert === t.cert && x.calDate === t.calDate); if (k >= 0) t.certs.splice(k, 1); return true; } // giấy cũ hơn: chỉ thêm vào pool
+  t.cert = c.cert; t.calDate = c.calDate; t.recal = c.recal || addYear(c.calDate);
+  t.certs = (t.certs || []).filter(x => !(x.cert === t.cert && x.calDate === t.calDate));
+  return true;
+}
+const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+function certDates(s) {
+  const out = []; let m; const p = (y, mo, d) => { y = +y; mo = +mo; d = +d; if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return; out.push({ iso: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`, i: m.index }); };
+  const r1 = /\b(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{4})\b/g; while ((m = r1.exec(s))) p(m[3], m[2], m[1]);
+  const r2 = /\b(\d{4})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\b/g; while ((m = r2.exec(s))) p(m[1], m[2], m[3]);
+  const r3 = /\b(\d{1,2})(?:st|nd|rd|th)?[\s\-]+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?[\s,\-]+(\d{4})\b/gi; while ((m = r3.exec(s))) p(m[3], MON[m[2].toLowerCase().slice(0, 3)], m[1]);
+  const r4 = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/gi; while ((m = r4.exec(s))) p(m[3], MON[m[1].toLowerCase().slice(0, 3)], m[2]);
+  const r5 = /ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})/gi; while ((m = r5.exec(s))) p(m[3], m[2], m[1]);
+  return out.sort((a, b) => a.i - b.i);
+}
+// đọc chữ của một giấy hiệu chuẩn → { cert, calDate, recal, ti (dụng cụ khớp), serial }
+function parseCertText(txt) {
+  const s = String(txt || '').replace(/\s+/g, ' '), D = certDates(s), flat = s.replace(/\s/g, '');
+  const after = re => { const m = re.exec(s); if (!m) return null; return D.find(x => x.i >= m.index && x.i - m.index < 140) || null; };
+  const recal = after(/(due\s*date|next\s*(cal|calibration|due)|recommended\s*(re)?\s*calibration|re-?\s*calibration\s*date|valid\s*(until|to)|expir|hiệu\s*chuẩn\s*lại|hạn\s*hiệu\s*chuẩn|ngày\s*hết\s*hạn|có\s*giá\s*trị\s*đến)/i);
+  const cal = after(/(date\s*of\s*calibration|calibration\s*date|calibrated\s*(on|date)|date\s*calibrated|ngày\s*hiệu\s*chuẩn(?!\s*lại)|thời\s*gian\s*hiệu\s*chuẩn)/i);
+  let calDate = cal ? cal.iso : '', rec = recal ? recal.iso : '';
+  if (!calDate && D.length) { const c = D.map(x => x.iso).filter(x => !rec || x < rec).sort(); calDate = c[c.length - 1] || D[0].iso; }
+  if (!rec && calDate) { const later = D.map(x => x.iso).filter(x => x > calDate).sort(); rec = later.find(x => x.slice(5) === calDate.slice(5) || x.slice(5, 7) === calDate.slice(5, 7)) || addYear(calDate); }
+  let cert = '';
+  const mc = /(certificate\s*(no|number|n°)|cert\.?\s*no|report\s*no|số\s*(giấy\s*chứng\s*nhận|chứng\s*chỉ|giấy|GCN)|số\s*:)\s*[.:#]?\s*(?<v>[A-Z0-9][A-Z0-9\-\/.]*(?:\s[A-Z0-9][A-Z0-9\-\/.]*)?)/i.exec(s);
+  if (mc) cert = mc.groups.v.trim().replace(/[.,;]+$/, '');
+  const known = /\b(\d{2}[A-Z]\s?\d{3,5}|\d{3,6}\/[A-Z]{2,5}\/\d{2})\b/.exec(s); if (known && (!cert || !/\d/.test(cert))) cert = known[1];
+  if (/^(date|ngày|issued?|page)$/i.test(cert)) cert = known ? known[1] : '';
+  let ti = -1, serial = '';
+  S.p.tools.forEach((t, i) => { if (ti >= 0) return; const sr = String(t.serial || '').replace(/\s/g, ''); if (sr.length >= 4 && flat.includes(sr)) { ti = i; serial = t.serial; } });
+  if (ti < 0) S.p.tools.forEach((t, i) => { if (ti < 0 && t.id && flat.toUpperCase().includes(String(t.id).replace(/\s/g, '').toUpperCase())) ti = i; });
+  if (ti < 0) { const ms = /(serial\s*(no|number)?|s\/n|số\s*(máy|sê-?ri|seri))\s*[.:#]?\s*([A-Z0-9\-]{4,20})/i.exec(s); if (ms) serial = ms[4]; }
+  return { cert, calDate, recal: rec, ti, serial };
+}
+async function pdfText(u8) {
+  if (!window.pdfjsLib && typeof pdfjsLib === 'undefined') await loadPdfJs();
+  const pdf = await pdfjsLib.getDocument({ data: u8, isEvalSupported: false, verbosity: 0 }).promise; let t = '';
+  for (let p = 1; p <= Math.min(3, pdf.numPages); p++) { const tc = await (await pdf.getPage(p)).getTextContent(); t += tc.items.map(i => i.str).join(' ') + '\n'; }
+  return t;
+}
+async function certDialog() {
+  const today = new Date().toISOString().slice(0, 10);
+  const R = S.p.tools.map((t, i) => ({ i, cert: '', calDate: '', recal: '', src: '' })); const extra = [];
+  const draw = () => `<p class="small">Nhập giấy hiệu chuẩn mới cho từng cờ lê: bấm <b>📄 Đọc file PDF giấy hiệu chuẩn…</b> (chọn được nhiều file, máy tự tìm số serial / số giấy / ngày) hoặc gõ trực tiếp. Giấy cũ <b>vẫn giữ trong pool</b> để FJ siết trước ngày hiệu chuẩn mới vẫn dùng đúng giấy cũ. Ô "Hiệu chuẩn lại" để trống = ngày hiệu chuẩn + 1 năm.</p>
+    <div class="row gap" style="margin:6px 0"><button class="btn sm acc" id="ctPdf">📄 Đọc file PDF giấy hiệu chuẩn…</button><span id="ctMsg" class="small muted"></span></div>
+    <div class="tscroll" style="max-height:52vh"><table class="grid"><tr><th>Mã dụng cụ</th><th>Serial</th><th>Dải đo</th><th>Giấy hiện tại</th><th>Số giấy mới</th><th>Ngày hiệu chuẩn</th><th>Hiệu chuẩn lại</th><th>Nguồn</th></tr>
+    ${R.map(r => { const t = S.p.tools[r.i], exp = t.recal && t.recal < today; return `<tr><td><b>${esc(t.id)}</b></td><td>${esc(t.serial)}</td><td class="small">${esc(t.min)}–${esc(t.max)} Nm</td><td class="small">${esc(t.cert || '—')}<br>${esc(t.calDate || '')} → <span style="${exp ? 'color:var(--err)' : ''}">${esc(t.recal || '')}</span>${(t.certs || []).length ? `<br><span class="muted">+${t.certs.length} giấy cũ</span>` : ''}</td>
+      <td class="edit"><input data-ct="${r.i}" data-k="cert" value="${esc(r.cert)}" style="width:110px"></td><td class="edit"><input type="date" data-ct="${r.i}" data-k="calDate" value="${esc(r.calDate)}"></td><td class="edit"><input type="date" data-ct="${r.i}" data-k="recal" value="${esc(r.recal)}"></td><td class="small muted">${esc(r.src)}</td></tr>`; }).join('')}</table></div>
+    ${extra.length ? `<p class="small" style="color:var(--warn);margin-top:6px">Không khớp được với cờ lê nào (thêm dụng cụ ở bảng cờ lê nếu là cờ lê mới): ${extra.map(x => esc(`${x.file}: serial ${x.serial || '?'}, giấy ${x.cert || '?'}, ${x.calDate || '?'} → ${x.recal || '?'}`)).join('; ')}</p>` : ''}`;
+  const read = () => $$('#mBody [data-ct]').forEach(inp => { R[+inp.dataset.ct][inp.dataset.k] = inp.value.trim(); });
+  const bind = () => {
+    $('#ctPdf').onclick = () => { const fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.pdf'; fi.multiple = true; fi.onchange = async () => {
+      read(); let ok = 0; $('#ctMsg').textContent = 'Đang đọc…';
+      for (const file of fi.files) { try { const c = parseCertText(await pdfText(new Uint8Array(await file.arrayBuffer())));
+        if (c.ti >= 0) { Object.assign(R[c.ti], { cert: c.cert, calDate: c.calDate, recal: c.recal, src: file.name }); ok++; } else extra.push(Object.assign(c, { file: file.name })); }
+        catch (e) { extra.push({ file: file.name, cert: 'lỗi đọc: ' + (e.message || e) }); } }
+      const sc = $('#mBody').scrollTop; $('#mBody').innerHTML = draw(); bind(); $('#mBody').scrollTop = sc;
+      $('#ctMsg').textContent = `Đã đọc ${fi.files.length} file, khớp ${ok} cờ lê – kiểm tra lại số giấy và ngày trước khi bấm Cập nhật.`; };
+      fi.click(); };
+  };
+  const res = openModal('📄 Cập nhật giấy hiệu chuẩn (cert) cần lực', draw(), [{ label: 'Huỷ', value: null }, { label: 'Cập nhật pool', value: 'go', cls: 'primary', onClick: () => { read(); const bad = R.filter(r => r.cert && !r.calDate); if (bad.length) { toast('Thiếu ngày hiệu chuẩn cho: ' + bad.map(r => S.p.tools[r.i].id).join(', '), 'err'); return false; } } }]);
+  bind();
+  if ((await res) !== 'go') return;
+  let n = 0; R.forEach(r => { if (r.cert || r.calDate) { if (setCert(S.p.tools[r.i], { cert: r.cert, calDate: r.calDate, recal: r.recal || addYear(r.calDate) })) n++; } });
+  markDirty(); renderTools(); fillToolList();
+  if (!n) return toast('Không có giấy mới nào.', 'warn');
+  toast(`Đã cập nhật ${n} giấy hiệu chuẩn vào pool.`, 'ok');
+  if (reportFjs(false).length && (await confirmBox('Chọn lại cert cho FJ', `<p>Chọn lại cờ lê / giấy hiệu chuẩn phù hợp cho các FJ trong báo cáo theo pool mới (theo ngày siết của từng FJ)?</p>`, 'Chọn lại'))) reapplyCerts();
+}
+function certPlan() {
+  const out = [];
+  reportFjs(false).forEach(f => {
+    const before = { toolId: f.toolId || '', calCert: f.calCert || '', recal: f.recal || '' }; let toolId = before.toolId;
+    const tq = torqueFor(f); const cur = toolById(toolId);
+    const keep = cur && f.toolAuto === false && toolValidOn(cur, f.date || new Date().toISOString().slice(0, 10));
+    if (!keep && tq.ok) { const p = pickTool(tq, f.date); if (p.tool) toolId = p.tool.id; }
+    const t = toolById(toolId); if (!t) return;
+    const c = certFor(t, f.date) || t; const after = { toolId: t.id, calCert: c.cert || '', recal: c.recal || '' };
+    if (after.toolId !== before.toolId || after.calCert !== before.calCert || after.recal !== before.recal) out.push({ f, before, after, auto: !keep });
+  });
+  return out;
+}
+async function reapplyCerts() {
+  const P = certPlan(); if (!P.length) return toast('Cert của các FJ trong báo cáo đã đúng theo pool.', 'ok');
+  if (!(await confirmBox('Chọn lại cert cho FJ', `<p>${P.length} FJ đổi cờ lê / giấy hiệu chuẩn (giấy có hiệu lực vào ngày siết; FJ chưa có ngày siết dùng giấy mới nhất; cờ lê nhập tay còn hạn được giữ, chỉ cập nhật số giấy):</p>
+    <div class="tscroll" style="max-height:46vh"><table class="grid"><tr><th>FJ</th><th>Ngày siết</th><th>Trước</th><th>Sau</th></tr>${P.slice(0, 200).map(x => `<tr><td>${esc(fjModule(x.f) + ' ' + fjLabel(x.f))}</td><td>${esc(x.f.date || '—')}</td><td class="small">${esc(x.before.toolId || '—')} · ${esc(x.before.calCert || '—')} · ${esc(x.before.recal || '')}</td><td class="small"><b>${esc(x.after.toolId)}</b> · ${esc(x.after.calCert || '—')} · ${esc(x.after.recal || '')}</td></tr>`).join('')}</table></div>`, 'Áp dụng'))) return;
+  P.forEach(x => { x.f.toolId = x.after.toolId; x.f.calCert = x.after.calCert; x.f.recal = x.after.recal; if (x.auto) x.f.toolAuto = true; x.f.updated = nowIso(); });
+  markDirty(); refreshAll(); toast(`Đã cập nhật cert cho ${P.length} FJ (Ctrl+Z để hoàn tác).`, 'ok');
+}
+if ($('#tlCert')) $('#tlCert').onclick = () => certDialog();
+if ($('#tlReapply')) $('#tlReapply').onclick = () => reapplyCerts();
+// bảng cờ lê: hiện các giấy cũ trong pool
+renderTools = (orig => function () { orig.apply(this, arguments); try {
+  const L = S.p.tools.filter(t => (t.certs || []).length); const el = $('#tlTable'); if (!el) return;
+  const old = document.getElementById('tlPool'); if (old) old.remove();
+  if (!L.length) return; const d = document.createElement('div'); d.id = 'tlPool'; d.className = 'small muted'; d.style.marginTop = '6px';
+  d.innerHTML = '<b>Giấy cũ trong pool</b> (dùng cho FJ có ngày siết trước giấy hiện tại): ' + L.map(t => `${esc(t.id)}: ${t.certs.map(c => `${esc(c.cert || '?')} (${esc(c.calDate || '?')} → ${esc(c.recal || '?')}) <a href="#" data-rmc="${esc(t.id)}|${esc(c.cert)}|${esc(c.calDate)}" title="Bỏ giấy này khỏi pool">✕</a>`).join(', ')}`).join(' · ');
+  el.insertAdjacentElement('afterend', d);
+  d.querySelectorAll('[data-rmc]').forEach(a => a.onclick = ev => { ev.preventDefault(); const [id, c, dt] = a.dataset.rmc.split('|'); const t = toolById(id); if (t) { t.certs = (t.certs || []).filter(x => !(x.cert === c && x.calDate === dt)); markDirty(); renderTools(); } });
+} catch (e) { console.warn(e); } })(renderTools);
 
 </script>
 
@@ -3690,7 +3926,7 @@ footer{background:#20252e}
 
   /* ---------- bắt file công cụ lưu ra / đưa file vào công cụ ---------- */
   var origClick = HTMLAnchorElement.prototype.click, origInClick = HTMLInputElement.prototype.click, origURL = URL.createObjectURL;
-  var nativeSave = window.showSaveFilePicker, nativeOpen = window.showOpenFilePicker;
+  var nativeSave = window.showSaveFilePicker, nativeOpen = window.showOpenFilePicker, rawSave = nativeSave ? nativeSave.bind(window) : null;
   var cap = null, opn = null, blobs = new Map();
 
   function fakeHandle(rec) {
@@ -3719,15 +3955,16 @@ footer{background:#20252e}
     refresh();
     cloudSave(rec).then(refresh);
   }
-  async function recFor(job, name) {
-    var ex = (await filesOf(job)).filter(function (f) { return f.tool === T.id && f.name === name; })[0];
-    return ex || { id: uid(), job: job, tool: T.id, name: name, size: 0, saved: Date.now(), data: new Blob([]) };
+  async function recFor(job, name, folder) {
+    if (folder == null) folder = curFolder(job);
+    var ex = (await filesOf(job)).filter(function (f) { return f.tool === T.id && f.name === name && (f.folder || '') === folder; })[0];
+    return ex || { id: uid(), job: job, tool: T.id, name: name, folder: folder, size: 0, saved: Date.now(), data: new Blob([]) };
   }
   function fixName(n) { n = String(n || '').trim().replace(/[\\/:*?"<>|]+/g, '_'); if (n && !/\.json$/i.test(n)) n += '.json'; return n; }
 
-  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if (o instanceof Blob && (cap || (T && isPdfBlob(o)))) { blobs.set(u, o); setTimeout(function () { blobs.delete(u); }, 120000); } return u; };
+  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if (o instanceof Blob && (cap || T)) { blobs.set(u, o); setTimeout(function () { blobs.delete(u); }, isPdfBlob(o) || cap ? 120000 : 20000); } return u; };
   HTMLAnchorElement.prototype.click = function () {
-    if (T && this.download && /\.pdf$/i.test(this.download) && blobs.has(this.href)) onPdfExport(blobs.get(this.href), this.download);
+    if (T && this.download && /\.pdf$/i.test(this.download) && blobs.has(this.href)) { var pb = blobs.get(this.href); onPdfExport(pb, this.download); if (pdfAsk() && rawSave && !cap) { savePdfAs(pb, this.download); return; } }
     if (cap && this.download && /\.json$/i.test(this.download) && blobs.has(this.href)) {
       var b = blobs.get(this.href), self = this, c = cap;
       recFor(c.job, c.name || self.download).then(function (rec) { c.rec = rec; return storeRec(rec, b); }).then(function () { if (cap === c) disarmSave(); }).catch(function (e) { toast('Không lưu được vào Job: ' + e.message, true); disarmSave(); });
@@ -3791,7 +4028,7 @@ footer{background:#20252e}
   async function saveNow() {
     var job = curJob(); if (!job || !(await get('jobs', job))) return toast('Chọn hoặc tạo Job trước', true);
     var name = fixName(($('fjxName') || {}).value);
-    if (name) { var ex = (await filesOf(job)).some(function (f) { return f.tool === T.id && f.name === name; }); if (ex && !confirm('Job này đã có "' + name + '". Ghi đè?')) return; }
+    if (name) { var fo = curFolder(job), ex = (await filesOf(job)).some(function (f) { return f.tool === T.id && f.name === name && (f.folder || '') === fo; }); if (ex && !confirm('Job này đã có "' + name + '"' + (fo ? ' trong thư mục "' + fo + '"' : '') + '. Ghi đè?')) return; }
     armSave(job, name); hide();
     toast('Đang lưu vào Job… nếu công cụ hỏi thì trả lời hộp thoại của công cụ');
     try { await T.save(); } catch (e) { disarmSave(); toast('Công cụ không lưu được: ' + e.message, true); }
@@ -3819,8 +4056,8 @@ footer{background:#20252e}
   function isPdf(r) { return r && r.tool === 'pdf'; }
   function mime(r) { return isPdf(r) ? 'application/pdf' : 'application/json'; }
   function fpath(rec) { return 'jobs/' + rec.job + '/' + rec.tool + '/' + rec.id + (isPdf(rec) ? '.pdf' : '.json'); }
-  function jmeta(j) { return { id: j.id, name: j.name, created: j.created, updated: j.updated, by: j.by || who() }; }
-  function fmeta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, size: r.size, saved: r.saved, sha: r.sha, path: fpath(r), by: r.by || who() }; }
+  function jmeta(j) { return { id: j.id, name: j.name, created: j.created, updated: j.updated, folders: j.folders || [], by: j.by || who() }; }
+  function fmeta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, folder: r.folder || '', mod: r.mod || 0, size: r.size, saved: r.saved, sha: r.sha, path: fpath(r), by: r.by || who() }; }
   function setSync(m, bad) { syncMsg = m; syncBad = !!bad; document.querySelectorAll('.fjx-sync').forEach(function (e) { e.textContent = m; e.classList.toggle('bad', !!bad); }); }
   async function getIndex() {
     if (!ghCfg()) {
@@ -3922,7 +4159,8 @@ footer{background:#20252e}
         }
         for (id in ix.files) {
           var cf = ix.files[id], lf2 = await get('files', id);
-          if (!lf2 || (!lf2.dirty && (cf.saved || 0) > (lf2.saved || 0))) { await put('files', { id: cf.id, job: cf.job, tool: cf.tool, name: cf.name, size: cf.size, saved: cf.saved, sha: cf.sha, by: cf.by, remote: true, data: null }); changed = true; }
+          if (!lf2 || (!lf2.dirty && (cf.saved || 0) > (lf2.saved || 0))) { await put('files', { id: cf.id, job: cf.job, tool: cf.tool, name: cf.name, folder: cf.folder || '', mod: cf.mod || 0, size: cf.size, saved: cf.saved, sha: cf.sha, by: cf.by, remote: true, data: null }); changed = true; }
+          else if (!lf2.dirty && (cf.mod || 0) > (lf2.mod || 0) && (cf.name !== lf2.name || (cf.folder || '') !== (lf2.folder || ''))) { lf2.name = cf.name; lf2.folder = cf.folder || ''; lf2.mod = cf.mod; await put('files', lf2); changed = true; }
         }
         // đẩy những gì chỉ có trên máy này (Job tạo trước khi nối GitHub, file chưa đẩy được)
         if (!ghCfg()) { lastPull = Date.now(); setSync('✔ Cập nhật lúc ' + dt(lastPull).slice(11)); return changed; }
@@ -3987,7 +4225,7 @@ footer{background:#20252e}
   /* ---------- sao lưu / nhập ---------- */
   async function backup(jobId) {
     var js = jobId ? [await get('jobs', jobId)] : await jobs(), fs = [];
-    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) { await ensureData(f[k]); var e = { id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, size: f[k].size, saved: f[k].saved }; if (isPdf(f[k])) e.b64 = await blobB64(f[k].data); else e.text = await f[k].data.text(); fs.push(e); } }
+    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) { await ensureData(f[k]); var e = { id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, folder: f[k].folder || '', mod: f[k].mod || 0, size: f[k].size, saved: f[k].saved }; if (isPdf(f[k])) e.b64 = await blobB64(f[k].data); else e.text = await f[k].data.text(); fs.push(e); } }
     var o = { format: 'FABTOOLS-JOBS', version: 1, exported: new Date().toISOString(), jobs: js, files: fs };
     var d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     dl(new Blob([JSON.stringify(o)], { type: 'application/json' }), (jobId ? 'JOB_' + js[0].name.replace(/[\\/:*?"<>|]+/g, '_') : 'TAT_CA_JOB') + '_saoluu_' + stamp + '.json');
@@ -3999,7 +4237,7 @@ footer{background:#20252e}
     for (var i = 0; i < o.jobs.length; i++) { var j = o.jobs[i], ex = await get('jobs', j.id); if (!ex) { await put('jobs', j); nj++; } }
     for (var k = 0; k < o.files.length; k++) {
       var f = o.files[k], cur = await get('files', f.id);
-      if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, size: f.size, saved: f.saved, data: f.b64 != null ? new Blob([Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); })], { type: 'application/pdf' }) : new Blob([f.text], { type: 'application/json' }) }); nf++; }
+      if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, folder: f.folder || '', mod: f.mod || 0, size: f.size, saved: f.saved, data: f.b64 != null ? new Blob([Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); })], { type: 'application/pdf' }) : new Blob([f.text], { type: 'application/json' }) }); nf++; }
     }
     toast('Đã nhập: ' + nj + ' Job mới, ' + nf + ' file mới / mới hơn'); refresh();
     if (ghCfg()) { lastPull = 0; pull(true).then(refresh); }
@@ -4011,10 +4249,10 @@ footer{background:#20252e}
     if (!job || !(await get('jobs', job))) { var js = await jobs(); job = js.length ? js[0].id : (await newJob('Nhập từ máy')).id; setCur(job); }
     return job;
   }
-  async function addPdf(blob, name, job) {
-    job = job || await ensureJob();
-    var ex = (await filesOf(job)).filter(function (f) { return f.tool === 'pdf' && f.name === name; })[0];
-    var rec = ex || { id: uid(), job: job, tool: 'pdf', name: name };
+  async function addPdf(blob, name, job, folder) {
+    job = job || await ensureJob(); if (folder == null) folder = curFolder(job);
+    var ex = (await filesOf(job)).filter(function (f) { return f.tool === 'pdf' && f.name === name && (f.folder || '') === folder; })[0];
+    var rec = ex || { id: uid(), job: job, tool: 'pdf', name: name, folder: folder };
     rec.data = new Blob([blob], { type: 'application/pdf' }); rec.size = rec.data.size; rec.saved = Date.now(); rec.remote = false;
     await put('files', rec); await touchJob(job);
     var j = await get('jobs', job); toast('📎 Đã thêm PDF vào Job "' + (j ? j.name : '') + '": ' + name);
@@ -4048,11 +4286,147 @@ footer{background:#20252e}
       try { if (jid) setCur(jid); await addPdf(blob, name, jid || null); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); }
     };
   }
+  /* ---------- xuất PDF: cho chọn nơi lưu (Chrome / Edge) ---------- */
+  var PASK = 'fabtools-pdfask', pdfQ = [];
+  function pdfAsk() { return localStorage.getItem(PASK) !== '0'; }
+  function plainDl(blob, name) { var a = document.createElement('a'); a.href = origURL.call(URL, blob); a.download = name; document.body.appendChild(a); origClick.call(a); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
+  async function pickSave(blob, name) {
+    var h = await rawSave({ suggestedName: name, id: 'fabtools-pdf', startIn: 'downloads', types: [{ description: 'File PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    var w = await h.createWritable(); await w.write(blob); await w.close();
+    toast('Đã lưu PDF: ' + h.name);
+  }
+  function savePdfAs(blob, name) {
+    var act = navigator.userActivation ? navigator.userActivation.isActive : false;
+    if (act && !pdfQ.length) { pickSave(blob, name).catch(function (e) { if (e && e.name === 'AbortError') return toast('Đã hủy lưu ' + name); pdfQ.push({ blob: blob, name: name }); pdfBar(); }); return; }
+    pdfQ.push({ blob: blob, name: name }); pdfBar();
+  }
+  function pdfBar() {
+    var d = $('fjxPdfQ'); if (!pdfQ.length) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.id = 'fjxPdfQ'; document.body.appendChild(d); }
+    var it = pdfQ[0], more = pdfQ.length - 1;
+    d.innerHTML = '<span>📄 PDF xong: <b>' + esc(it.name) + '</b>' + (more ? ' <span class="mu">(+' + more + ' file nữa)</span>' : '') + '</span><button class="p" data-q="pick">💾 Chọn nơi lưu…</button>' +
+      (more && window.showDirectoryPicker ? '<button data-q="dir" title="Lưu ' + pdfQ.length + ' file PDF vào cùng một thư mục">📁 Lưu cả ' + pdfQ.length + ' file vào thư mục…</button>' : '') +
+      '<button data-q="dl" title="Tải về thư mục tải xuống mặc định của trình duyệt">⬇ Tải về mặc định</button><label title="Tắt: PDF tải thẳng về thư mục tải xuống như trước"><input type="checkbox" data-q="ask" checked> Luôn hỏi nơi lưu</label><button data-q="x" title="Bỏ qua file này">✕</button>';
+    d.querySelectorAll('[data-q]').forEach(function (b) {
+      var a = b.getAttribute('data-q');
+      if (a === 'ask') { b.onchange = function () { localStorage.setItem(PASK, b.checked ? '1' : '0'); toast(b.checked ? 'Xuất PDF sẽ hỏi nơi lưu' : 'Xuất PDF sẽ tải thẳng về thư mục tải xuống'); }; return; }
+      b.onclick = async function () {
+        if (a === 'x') { pdfQ.shift(); return pdfBar(); }
+        if (a === 'dl') { var x = pdfQ.shift(); plainDl(x.blob, x.name); return pdfBar(); }
+        if (a === 'pick') { var y = pdfQ[0]; try { await pickSave(y.blob, y.name); pdfQ.shift(); } catch (e) { if (!e || e.name !== 'AbortError') { toast('Không mở được hộp thoại lưu (' + ((e && e.message) || e) + '), tải về thư mục mặc định', true); pdfQ.shift(); plainDl(y.blob, y.name); } } return pdfBar(); }
+        if (a === 'dir') {
+          try {
+            var dh = await window.showDirectoryPicker({ id: 'fabtools-pdf', mode: 'readwrite', startIn: 'downloads' }), n = 0;
+            while (pdfQ.length) { var z = pdfQ[0], fh = await dh.getFileHandle(z.name.replace(/[\\/:*?"<>|]+/g, '_'), { create: true }), w = await fh.createWritable(); await w.write(z.blob); await w.close(); pdfQ.shift(); n++; }
+            toast('Đã lưu ' + n + ' file PDF vào thư mục ' + dh.name);
+          } catch (e) { if (!e || e.name !== 'AbortError') toast('Không lưu được vào thư mục: ' + ((e && e.message) || e), true); }
+          return pdfBar();
+        }
+      };
+    });
+  }
+
+  /* ---------- thư mục con trong Job ---------- */
+  var CURF = 'fabtools-curfolder', openF = {};
+  try { openF = JSON.parse(localStorage.getItem('fabtools-openfolders') || '{}'); } catch (e) {}
+  function saveOpenF() { try { localStorage.setItem('fabtools-openfolders', JSON.stringify(openF)); } catch (e) {} }
+  function cleanPath(p) { return String(p || '').split('/').map(function (s) { return s.trim().replace(/[\\:*?"<>|]+/g, '_'); }).filter(Boolean).join('/'); }
+  function parentOf(p) { var i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); }
+  function baseOf(p) { return p.slice(p.lastIndexOf('/') + 1); }
+  function inFolder(f, p) { var x = f.folder || ''; return x === p || x.indexOf(p + '/') === 0; }
+  function jobFolders(j, files) {
+    var s = {}; var add = function (p) { p = cleanPath(p); while (p) { s[p] = 1; p = parentOf(p); } };
+    ((j && j.folders) || []).forEach(add); (files || []).forEach(function (f) { add(f.folder); });
+    return Object.keys(s).sort(function (a, b) { return a.localeCompare(b, 'vi', { numeric: true }); });
+  }
+  function curFolder(job) { var m = {}; try { m = JSON.parse(localStorage.getItem(CURF) || '{}'); } catch (e) {} return (job && m[job]) || ''; }
+  function setCurFolder(job, p) { var m = {}; try { m = JSON.parse(localStorage.getItem(CURF) || '{}'); } catch (e) {} m[job] = p || ''; localStorage.setItem(CURF, JSON.stringify(m)); }
+  async function cloudMeta(recs) {
+    if (!ghCfg() || !recs.length) return;
+    try { await mutIndex(function (ix) { recs.forEach(function (r) { if (ix.files[r.id]) ix.files[r.id] = fmeta(r); }); }, 'Đổi tên / di chuyển ' + recs.length + ' file'); setSync('✔ Đã đồng bộ ' + dt(Date.now()).slice(11)); }
+    catch (e) { setSync('⚠ ' + e.message, true); toast('Chưa cập nhật GitHub: ' + e.message, true); }
+  }
+  async function addFolder(jid, parent) {
+    var j = await get('jobs', jid); if (!j) return;
+    var n = prompt('Tên thư mục mới' + (parent ? ' trong "' + parent + '"' : ' trong Job "' + j.name + '"') + ':', ''); n = cleanPath(n); if (!n) return;
+    var p = cleanPath((parent ? parent + '/' : '') + n);
+    if (jobFolders(j, await filesOf(jid)).indexOf(p) >= 0) return toast('Đã có thư mục "' + p + '"', true);
+    j.folders = (j.folders || []).concat([p]); j.updated = Date.now(); await put('jobs', j);
+    openJobs[jid] = true; try { localStorage.setItem('fabtools-openjobs', JSON.stringify(openJobs)); } catch (e) {}
+    openF[jid + '|' + p] = true; if (parent) openF[jid + '|' + parent] = true; saveOpenF();
+    toast('Đã tạo thư mục "' + p + '"'); refresh(); cloudJob(j);
+    return p;
+  }
+  async function renFolder(jid, p) {
+    var j = await get('jobs', jid); if (!j) return;
+    var n = prompt('Đổi tên thư mục "' + baseOf(p) + '":', baseOf(p)); if (n == null) return; n = cleanPath(n);
+    if (!n || n === baseOf(p)) return; if (n.indexOf('/') >= 0) return toast('Tên thư mục không được có dấu /', true);
+    var np = (parentOf(p) ? parentOf(p) + '/' : '') + n, fs = await filesOf(jid);
+    if (jobFolders(j, fs).indexOf(np) >= 0) return toast('Đã có thư mục "' + np + '"', true);
+    var re = function (x) { x = x || ''; return x === p ? np : x.indexOf(p + '/') === 0 ? np + x.slice(p.length) : x; };
+    j.folders = jobFolders(j, fs).map(re); j.updated = Date.now(); await put('jobs', j);
+    var ch = fs.filter(function (f) { return inFolder(f, p); });
+    for (var i = 0; i < ch.length; i++) { ch[i].folder = re(ch[i].folder); ch[i].mod = Date.now(); await put('files', ch[i]); }
+    if (openF[jid + '|' + p]) { openF[jid + '|' + np] = true; saveOpenF(); }
+    if (curFolder(jid) && (curFolder(jid) === p || curFolder(jid).indexOf(p + '/') === 0)) setCurFolder(jid, re(curFolder(jid)));
+    refresh(); cloudJob(j); cloudMeta(ch);
+  }
+  async function delFolder(jid, p) {
+    var j = await get('jobs', jid); if (!j) return; var fs = await filesOf(jid), ch = fs.filter(function (f) { return inFolder(f, p); }), up = parentOf(p);
+    if (!confirm('Xóa thư mục "' + p + '"?' + (ch.length ? ' ' + ch.length + ' file trong đó sẽ được chuyển ra ' + (up ? 'thư mục "' + up + '"' : 'ngoài (gốc của Job)') + ', không bị xóa.' : ''))) return;
+    j.folders = jobFolders(j, fs).filter(function (x) { return x !== p && x.indexOf(p + '/') !== 0; }); j.updated = Date.now(); await put('jobs', j);
+    for (var i = 0; i < ch.length; i++) { ch[i].folder = up; ch[i].mod = Date.now(); await put('files', ch[i]); }
+    if (curFolder(jid) && (curFolder(jid) === p || curFolder(jid).indexOf(p + '/') === 0)) setCurFolder(jid, up);
+    refresh(); cloudJob(j); cloudMeta(ch);
+  }
+  async function renFile(id) {
+    var r = await get('files', id); if (!r) return; var ext = isPdf(r) ? '.pdf' : '.json';
+    var n = prompt('Đổi tên file:', r.name); if (n == null) return; n = String(n).trim().replace(/[\\/:*?"<>|]+/g, '_'); if (!n) return;
+    if (n.toLowerCase().slice(-ext.length) !== ext) n += ext; if (n === r.name) return;
+    var dup = (await filesOf(r.job)).some(function (f) { return f.id !== r.id && f.tool === r.tool && f.name === n && (f.folder || '') === (r.folder || ''); });
+    if (dup) return toast('Trong thư mục này đã có file "' + n + '"', true);
+    r.name = n; r.mod = Date.now(); await put('files', r); toast('Đã đổi tên thành ' + n); refresh(); cloudMeta([r]);
+  }
+  async function moveFiles(ids, jid, folder) {
+    folder = cleanPath(folder); var meta = [], n = 0, tj = await get('jobs', jid); if (!tj) return toast('Không tìm thấy Job đích', true);
+    for (var i = 0; i < ids.length; i++) {
+      var r = await get('files', ids[i]); if (!r) continue;
+      var clash = (await filesOf(jid)).some(function (f) { return f.id !== r.id && f.tool === r.tool && f.name === r.name && (f.folder || '') === folder; });
+      if (clash && !confirm('Nơi đến đã có "' + r.name + '". Vẫn chuyển (sẽ có 2 file cùng tên)?')) continue;
+      if (r.job === jid) { if ((r.folder || '') === folder) continue; r.folder = folder; r.mod = Date.now(); await put('files', r); meta.push(r); n++; continue; }
+      await ensureData(r);
+      var nr = { id: uid(), job: jid, tool: r.tool, name: r.name, folder: folder, data: r.data, size: r.size, saved: Date.now(), mod: Date.now(), remote: false };
+      await put('files', nr); await touchJob(jid); await del('files', r.id); n++;
+      (function (o, x) { cloudSave(x).then(function () { if (!x.dirty) return cloudDelFile(o); }).then(refresh); })(r, nr);
+    }
+    if (folder) { openF[jid + '|' + folder] = true; saveOpenF(); }
+    if (n) toast('Đã chuyển ' + n + ' file tới ' + (tj.name) + (folder ? ' / ' + folder : ''));
+    refresh(); cloudMeta(meta);
+  }
+  async function moveDialog(ids) {
+    var r0 = await get('files', ids[0]); if (!r0) return; var js = await jobs();
+    var w = document.createElement('div'); w.id = 'fjxSetBg';
+    w.innerHTML = '<div id="fjx" class="set"><div class="hd"><b>↪ Di chuyển "' + esc(r0.name) + '"' + (ids.length > 1 ? ' và ' + (ids.length - 1) + ' file khác' : '') + '</b><button data-x>✕</button></div><div class="bd">' +
+      '<div class="frm"><label>Tới Job</label><select id="mvJob">' + js.map(function (j) { return '<option value="' + j.id + '"' + (j.id === r0.job ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select>' +
+      '<label>Thư mục</label><div class="row" style="margin:0"><select id="mvFold" style="flex:1"></select><button data-nf type="button">+ Thư mục mới</button></div></div>' +
+      '<div class="mu" style="margin-top:8px">Hiện ở: ' + esc((js.filter(function (j) { return j.id === r0.job; })[0] || {}).name || '?') + (r0.folder ? ' / ' + esc(r0.folder) : '') + '. Có thể kéo thả file vào thư mục ở trang chủ.</div></div>' +
+      '<div class="ft"><button class="p" data-ok>Di chuyển</button><button data-x>Hủy</button></div></div>';
+    document.body.appendChild(w);
+    var close = function () { w.remove(); }, sj = w.querySelector('#mvJob'), sf = w.querySelector('#mvFold');
+    var fill = async function (sel) { var j = await get('jobs', sj.value), L = jobFolders(j, await filesOf(sj.value)); sf.innerHTML = '<option value="">(gốc của Job)</option>' + L.map(function (p) { return '<option value="' + esc(p) + '"' + (p === sel ? ' selected' : '') + '>' + esc(p.replace(/\//g, ' / ')) + '</option>'; }).join(''); };
+    await fill(r0.folder || '');
+    sj.onchange = function () { fill(''); };
+    w.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = close; });
+    w.addEventListener('mousedown', function (e) { if (e.target === w) close(); });
+    w.querySelector('[data-nf]').onclick = async function () { var p = await addFolder(sj.value, sf.value); if (p) fill(p); };
+    w.querySelector('[data-ok]').onclick = async function () { var jid = sj.value, fo = sf.value; close(); await moveFiles(ids, jid, fo); };
+  }
+
   var PDFX = /PDF/i, PDFNO = /(Chọn|Mở|Browse|Nhập|Thêm|Xem|Sang bước|Bỏ bản|Spec|📎|Job|Import|Open)/i;
   function scanPdfBtns() {
     if (!T) return;
     document.querySelectorAll('button').forEach(function (b) {
-      if (b.__fjxPj || b.classList.contains('fjx-pj') || b.closest('#fjx,#fjxOffer,#fjxBg,#fjxSetBg,#jobsHub')) return;
+      if (b.__fjxPj || b.classList.contains('fjx-pj') || b.closest('#fjx,#fjxOffer,#fjxBg,#fjxSetBg,#jobsHub,#fjxPdfQ')) return;
       var tx = (b.textContent || '').replace(/\s+/g, ' ').trim();
       if (!PDFX.test(tx) || PDFNO.test(tx) || /^[A-Z]\.\s/.test(tx) || tx.length > 90 || b.closest('nav')) return;
       b.__fjxPj = true;
@@ -4161,6 +4535,9 @@ footer{background:#20252e}
     '#jobsHub .tg{font-size:10px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:3px;padding:0 4px;flex:none}#jobsHub .sm2{font-size:11px;white-space:nowrap}#jobsHub .jh-e{padding:3px 10px 6px 26px}' +
     '#jobsHub .ic{display:flex;gap:2px;opacity:0;transition:opacity .1s}#jobsHub .jh-jh:hover .ic,#jobsHub .jh-f:hover .ic{opacity:1}#jobsHub button.ib{background:none;border:none;padding:0 4px;color:#8d98aa;font-size:13px}#jobsHub button.ib:hover{color:#d6dce5}#jobsHub button.ib.r:hover{color:#ff7b72}' +
     '#jobsHub .jh-note{padding:8px 12px;border-top:1px solid #353d4a;font-size:11.5px;color:#8d98aa}' +
+    '#fjxPdfQ{position:fixed;left:14px;bottom:52px;z-index:2147483002;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:min(760px,92vw);background:#1d2735;border:1px solid #3f7fd1;color:#d6dce5;border-radius:8px;padding:8px 12px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6)}#fjxPdfQ button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:4px 10px;font:inherit;cursor:pointer}#fjxPdfQ button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#fjxPdfQ label{display:flex;align-items:center;gap:4px;font-size:12px;color:#a9b4c6}#fjxPdfQ .mu{color:#8d98aa}' +
+    '#jobsHub .jh-d{display:flex;align-items:center;gap:6px;padding:3px 10px;font-size:12.5px;cursor:pointer;color:#e3c27a}#jobsHub .jh-d:hover{background:#262d39}#jobsHub .jh-d b{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobsHub .jh-d:hover .ic{opacity:1}' +
+    '#jobsHub .drop{outline:2px dashed #3f7fd1;outline-offset:-2px;background:#22344d!important}#jobsHub .jh-f[draggable]{cursor:grab}#fjx .fo{color:#e3c27a;font-size:12px}#fjx td .ib{background:none;border:none;color:#8d98aa;cursor:pointer;padding:0 3px}#fjx td .ib:hover{color:#fff}' +
     '.fjx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:2147483002;background:#1d3326;border:1px solid #2f5a3e;color:#cfe9d6;padding:8px 16px;border-radius:6px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)}.fjx-toast.bad{background:#3b1f1d;border-color:#6e3430;color:#f3c4bf}';
   function $(id) { return document.getElementById(id); }
   var bg, box, btn, inline = null;
@@ -4202,19 +4579,24 @@ footer{background:#20252e}
     var mine = [], others = [];
     if (cur) (await filesOf(cur.id)).forEach(function (f) { if (f.tool === T.id) mine.push(f); else others.push(f); });
     others.sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
-    mine.sort(function (a, b) { return b.saved - a.saved; });
+    mine.sort(function (a, b) { return (a.folder || '').localeCompare(b.folder || '', 'vi') || b.saved - a.saved; });
+    var jfold = cur ? jobFolders(cur, mine.concat(others)) : [], cf = cur ? curFolder(cur.id) : '';
+    if (cf && jfold.indexOf(cf) < 0) { cf = ''; if (cur) setCurFolder(cur.id, ''); }
+    var fo = function (f) { return f.folder ? '<span class="fo">📁 ' + esc(f.folder) + ' / </span>' : ''; };
+    var ed = function (f) { return '<button class="ib" data-a="renf" data-id="' + f.id + '" title="Đổi tên">✎</button><button class="ib" data-a="mv" data-id="' + f.id + '" title="Di chuyển sang thư mục / Job khác">↪</button>'; };
     box.innerHTML = '<div class="hd"><b>📁 Job – ' + esc(T.name) + '</b><button data-a="x">✕</button></div><div class="bd">' + syncBar() + (ghCfg() ? '' : NOTE) + jobBar(js, cur) +
       (cur ? '<h4>Lưu dự án đang làm vào Job "' + esc(cur.name) + '"</h4><div class="row"><input id="fjxName" placeholder="Tên file (để trống = tên công cụ tự đặt)"><button class="p" data-a="save">💾 Lưu vào Job</button></div>' +
+        '<div class="row"><span class="mu">Thư mục lưu file / PDF mới:</span><select id="fjxFold" style="min-width:180px;flex:0 1 auto"><option value="">(gốc của Job)</option>' + jfold.map(function (p) { return '<option value="' + esc(p) + '"' + (p === cf ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select><button class="sm" data-a="newf" data-p="' + esc(cf) + '" title="Tạo thư mục con trong thư mục đang chọn">+ Thư mục</button><label class="mu" style="display:flex;align-items:center;gap:5px" title="Tắt: PDF tải thẳng về thư mục tải xuống như trước"><input type="checkbox" id="fjxAsk"' + (pdfAsk() ? ' checked' : '') + '> Hỏi nơi lưu khi xuất PDF</label></div>' +
         (T.hint ? '<div class="mu">' + T.hint + '</div>' : '') +
         (cap ? '<div class="wait">⏳ Đang chờ công cụ lưu. Nếu công cụ hiện hộp thoại thì trả lời hộp thoại đó.<button class="sm" data-a="cancel">Hủy</button></div>' : '') +
         '<h4>Dự án ' + esc(T.name) + ' trong Job (' + mine.length + ')</h4>' +
         (mine.length ? '<table><tr><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + mine.map(function (f) {
-          return '<tr><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + (f.by ? ' · ' + esc(f.by) : '') + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
+          return '<tr><td>' + fo(f) + '<a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a> ' + ed(f) + '</td><td class="mu">' + dt(f.saved) + (f.by ? ' · ' + esc(f.by) : '') + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
         }).join('') + '</table>' : '<div class="mu">Chưa có file nào của công cụ này trong Job.</div>') +
         '<h4>📎 PDF của Job (' + others.filter(isPdf).length + ')</h4><div class="row"><button data-a="addpdf">📎 Thêm PDF từ máy…</button><label class="mu" style="display:flex;align-items:center;gap:5px" title="Bật: mọi PDF công cụ xuất ra tự lưu thêm 1 bản vào Job đang chọn. Tắt: sau khi xuất PDF sẽ hỏi có lưu vào Job không"><input type="checkbox" id="fjxAuto"' + (pdfAuto() ? ' checked' : '') + '> Tự lưu mọi PDF xuất ra vào Job này</label></div>' +
-        (others.filter(isPdf).length ? '<table>' + others.filter(isPdf).map(function (f) { return '<tr><td><a href="#" data-a="viewpdf" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm p" data-a="signpdf" data-id="' + f.id + '" title="Mở PDF này trong công cụ Ký duyệt bản vẽ PDF">✍ Ký duyệt</button> <button class="sm" data-a="viewpdf" data-id="' + f.id + '">Xem</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>'; }).join('') + '</table>' : '') +
+        (others.filter(isPdf).length ? '<table>' + others.filter(isPdf).map(function (f) { return '<tr><td>' + fo(f) + '<a href="#" data-a="viewpdf" data-id="' + f.id + '">' + esc(f.name) + '</a> ' + ed(f) + '</td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm p" data-a="signpdf" data-id="' + f.id + '" title="Mở PDF này trong công cụ Ký duyệt bản vẽ PDF">✍ Ký duyệt</button> <button class="sm" data-a="viewpdf" data-id="' + f.id + '">Xem</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>'; }).join('') + '</table>' : '') +
         (others.filter(function (f) { return !isPdf(f); }).length ? '<h4>File của công cụ khác trong Job (' + others.filter(function (f) { return !isPdf(f); }).length + ')</h4><table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th></th></tr>' + others.filter(function (f) { return !isPdf(f); }).map(function (f) {
-          return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
+          return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td>' + fo(f) + '<a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a> ' + ed(f) + '</td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
         }).join('') + '</table>' : '')
         : '<div class="mu" style="margin-top:8px">Bấm <b>+ Job mới</b> để tạo thư mục cho job đầu tiên.</div>') +
       '</div><div class="ft"><button data-a="bk1"' + (cur ? '' : ' disabled') + '>Sao lưu Job này</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button><span class="mu" style="flex:1;text-align:right"><a href="' + BASE + '">← Trang chính</a></span></div>';
@@ -4235,15 +4617,31 @@ footer{background:#20252e}
       var j = js[i], f = (await filesOf(j.id)).sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
       var jm = !ql || j.name.toLowerCase().indexOf(ql) >= 0;
       var ff = jm ? f : f.filter(function (x) { return x.name.toLowerCase().indexOf(ql) >= 0; });
-      if (!jm && !ff.length) continue;
+      if (!jm && !ff.length && !jobFolders(j, []).some(function (p) { return baseOf(p).toLowerCase().indexOf(ql) >= 0; })) continue;
       var open = ql ? true : (openJobs[j.id] !== undefined ? openJobs[j.id] : j.id === cj);
-      h += '<div class="jh-job' + (j.id === cj ? ' cur' : '') + '"><div class="jh-jh" data-a="tog" data-j="' + j.id + '"><span class="car">' + (open ? '▾' : '▸') + '</span><b>' + esc(j.name) + '</b><span class="mu">' + f.length + '</span>' +
-        '<span class="ic"><button class="ib" data-a="ren" data-j="' + j.id + '" title="Đổi tên">✎</button><button class="ib" data-a="bk1" data-j="' + j.id + '" title="Sao lưu Job này">⬇</button><button class="ib r" data-a="deljob" data-j="' + j.id + '" title="Xóa Job">✕</button></span></div>';
-      if (open) h += ff.length ? ff.map(function (x) {
-        return '<div class="jh-f"><span class="tg' + (isPdf(x) ? ' pdf' : '') + '">' + esc(TSHORT[x.tool] || x.tool) + '</span><a href="' + (isPdf(x) ? signUrl(x) : fileUrl(x)) + '" title="' + esc(x.name) + ' – mở trong ' + esc(isPdf(x) ? 'Ký duyệt bản vẽ PDF' : (TOOLS[x.tool] || x.tool)) + '">' + esc(x.name.replace(/\.json$/i, '')) + '</a>' +
-          '<span class="mu sm2" title="' + (x.by ? 'Lưu bởi ' + esc(x.by) + ' · ' : '') + dt(x.saved) + (x.remote ? ' · chưa tải về máy này' : '') + '">' + (x.remote ? '☁ ' : '') + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic">' + (isPdf(x) ? '<button class="ib" data-a="viewpdf" data-id="' + x.id + '" title="Xem PDF ở tab mới">👁</button>' : '') + '<button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
-      }).join('') : '<div class="mu jh-e">Job trống</div>';
+      h += '<div class="jh-job' + (j.id === cj ? ' cur' : '') + '"><div class="jh-jh" data-a="tog" data-j="' + j.id + '" data-drop="' + j.id + '|"><span class="car">' + (open ? '▾' : '▸') + '</span><b>' + esc(j.name) + '</b><span class="mu">' + f.length + '</span>' +
+        '<span class="ic"><button class="ib" data-a="newf" data-j="' + j.id + '" data-p="" title="Tạo thư mục con">📁+</button><button class="ib" data-a="ren" data-j="' + j.id + '" title="Đổi tên">✎</button><button class="ib" data-a="bk1" data-j="' + j.id + '" title="Sao lưu Job này">⬇</button><button class="ib r" data-a="deljob" data-j="' + j.id + '" title="Xóa Job">✕</button></span></div>';
+      if (open) h += (ff.length || jobFolders(j, []).length) ? treeHtml(j, f, ff, ql) : '<div class="mu jh-e">Job trống</div>';
       h += '</div>';
+    }
+    function treeHtml(j, all, ff, ql) {
+      var folders = jobFolders(j, all).filter(function (p) { return !ql || baseOf(p).toLowerCase().indexOf(ql) >= 0 || ff.some(function (x) { return inFolder(x, p); }); });
+      var row = function (x, dep) {
+        return '<div class="jh-f" draggable="true" data-id="' + x.id + '" style="padding-left:' + (26 + dep * 16) + 'px"><span class="tg' + (isPdf(x) ? ' pdf' : '') + '">' + esc(TSHORT[x.tool] || x.tool) + '</span><a href="' + (isPdf(x) ? signUrl(x) : fileUrl(x)) + '" title="' + esc(x.name) + ' – mở trong ' + esc(isPdf(x) ? 'Ký duyệt bản vẽ PDF' : (TOOLS[x.tool] || x.tool)) + '">' + esc(x.name.replace(/\.json$/i, '')) + '</a>' +
+          '<span class="mu sm2" title="' + (x.by ? 'Lưu bởi ' + esc(x.by) + ' · ' : '') + dt(x.saved) + (x.remote ? ' · chưa tải về máy này' : '') + '">' + (x.remote ? '☁ ' : '') + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic">' + (isPdf(x) ? '<button class="ib" data-a="viewpdf" data-id="' + x.id + '" title="Xem PDF ở tab mới">👁</button>' : '') + '<button class="ib" data-a="renf" data-id="' + x.id + '" title="Đổi tên">✎</button><button class="ib" data-a="mv" data-id="' + x.id + '" title="Di chuyển sang thư mục / Job khác">↪</button><button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
+      };
+      var at = function (path, dep) {
+        var o = '';
+        folders.filter(function (p) { return parentOf(p) === path; }).forEach(function (p) {
+          var n = all.filter(function (x) { return inFolder(x, p); }).length, op = ql ? true : !!openF[j.id + '|' + p];
+          o += '<div class="jh-d" data-a="ftog" data-j="' + j.id + '" data-p="' + esc(p) + '" data-drop="' + j.id + '|' + esc(p) + '" style="padding-left:' + (26 + dep * 16) + 'px"><span class="car">' + (op ? '▾' : '▸') + '</span>📁<b>' + esc(baseOf(p)) + '</b><span class="mu">' + n + '</span>' +
+            '<span class="ic"><button class="ib" data-a="newf" data-j="' + j.id + '" data-p="' + esc(p) + '" title="Tạo thư mục con">📁+</button><button class="ib" data-a="renfo" data-j="' + j.id + '" data-p="' + esc(p) + '" title="Đổi tên thư mục">✎</button><button class="ib r" data-a="delfo" data-j="' + j.id + '" data-p="' + esc(p) + '" title="Xóa thư mục (file bên trong chuyển ra ngoài)">✕</button></span></div>';
+          if (op) o += at(p, dep + 1);
+        });
+        ff.filter(function (x) { return (x.folder || '') === path; }).forEach(function (x) { o += row(x, dep); });
+        return o;
+      };
+      return at('', 0);
     }
     el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này lưu lên được, mọi người mở link đều xem được.' : rdCfg() ? 'Đang <b>xem</b> Kho Job chung (ai có link đều xem được). Job tạo trên máy này chỉ lưu ở máy này; muốn lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json (mở đúng công cụ) hoặc PDF (thêm vào Job) vào trang.</div>';
     var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
@@ -4251,6 +4649,16 @@ footer{background:#20252e}
   }
   function wire(root, cur) {
     var sel = root.querySelector('#fjxSel'); if (sel) sel.onchange = function () { setCur(sel.value); refresh(); };
+    var fsel = root.querySelector('#fjxFold'); if (fsel && cur) fsel.onchange = function () { setCurFolder(cur.id, fsel.value); refresh(); };
+    var ak = root.querySelector('#fjxAsk'); if (ak) ak.onchange = function () { localStorage.setItem(PASK, ak.checked ? '1' : '0'); toast(ak.checked ? 'Xuất PDF sẽ hỏi nơi lưu' : 'Xuất PDF sẽ tải thẳng về thư mục tải xuống'); };
+    /* kéo thả file vào thư mục / Job ở trang chủ */
+    root.querySelectorAll('.jh-f[draggable]').forEach(function (r) { r.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/x-fjx-file', r.getAttribute('data-id')); e.dataTransfer.effectAllowed = 'move'; }); });
+    root.querySelectorAll('[data-drop]').forEach(function (t) {
+      var ok = function (e) { return [].indexOf.call(e.dataTransfer.types || [], 'text/x-fjx-file') >= 0; };
+      t.addEventListener('dragover', function (e) { if (!ok(e)) return; e.preventDefault(); t.classList.add('drop'); });
+      t.addEventListener('dragleave', function () { t.classList.remove('drop'); });
+      t.addEventListener('drop', function (e) { if (!ok(e)) return; e.preventDefault(); e.stopPropagation(); t.classList.remove('drop'); var v = t.getAttribute('data-drop'), k = v.indexOf('|'); moveFiles([e.dataTransfer.getData('text/x-fjx-file')], v.slice(0, k), v.slice(k + 1)); });
+    });
     var au = root.querySelector('#fjxAuto'); if (au) au.onchange = function () { localStorage.setItem(PAUTO, au.checked ? '1' : '0'); toast(au.checked ? 'Mọi PDF xuất ra sẽ tự lưu vào Job đang chọn' : 'Sau khi xuất PDF sẽ hỏi có lưu vào Job không'); };
     root.querySelectorAll('[data-a]').forEach(function (b) {
       b.onclick = async function (e) {
@@ -4260,6 +4668,12 @@ footer{background:#20252e}
           else if (a === 'new') { var n = prompt('Tên Job mới (vd số job / dự án):', ''); if (n && n.trim()) { var j = await newJob(n.trim()); setCur(j.id); refresh(); } }
           else if (a === 'ren') { var jj = await get('jobs', jid); var nn = jj && prompt('Đổi tên Job:', jj.name); if (nn && nn.trim()) { jj.name = nn.trim(); jj.updated = Date.now(); await put('jobs', jj); refresh(); cloudJob(jj); } }
           else if (a === 'deljob') { var jd = await get('jobs', jid); var c = (await filesOf(jid)).length; if (jd && confirm('Xóa Job "' + jd.name + '" và ' + c + ' file trong đó? Không hoàn tác được (nên Sao lưu trước).')) { await delJob(jid); refresh(); } }
+          else if (a === 'ftog') { if (e.target.closest('.ib')) return; var kf = jid + '|' + b.getAttribute('data-p'); openF[kf] = !openF[kf]; saveOpenF(); refresh(); }
+          else if (a === 'newf') { e.stopPropagation(); var np = await addFolder(jid, b.getAttribute('data-p') || ''); if (np && T && cur) { setCurFolder(cur.id, np); refresh(); } }
+          else if (a === 'renfo') { e.stopPropagation(); await renFolder(jid, b.getAttribute('data-p')); }
+          else if (a === 'delfo') { e.stopPropagation(); await delFolder(jid, b.getAttribute('data-p')); }
+          else if (a === 'renf') { e.stopPropagation(); await renFile(id); }
+          else if (a === 'mv') { e.stopPropagation(); await moveDialog([id]); }
           else if (a === 'tog') { if (e.target.closest('.ib')) return; openJobs[jid] = !(b.querySelector('.car').textContent === '▾'); localStorage.setItem('fabtools-openjobs', JSON.stringify(openJobs)); setCur(jid); refresh(); }
           else if (a === 'save') await saveNow();
           else if (a === 'cancel') disarmSave();

@@ -138,6 +138,13 @@ async function cadConvert(sheet,opt){
         const pts=e.t==='C'?[e.x-e.r,e.y,e.x+e.r,e.y,e.x,e.y-e.r,e.x,e.y+e.r]:e.p;let inside=true,la=[1e9,-1e9,1e9,-1e9];
         for(let k=0;k<pts.length;k+=2){const dx=pts[k]-t.x,dy=pts[k+1]-t.y,a=dx*cs+dy*sn,b=-dx*sn+dy*cs;if(a<a0||a>a1||b<b0||b>b1){inside=false;break}la[0]=Math.min(la[0],a);la[1]=Math.max(la[1],a);la[2]=Math.min(la[2],b);la[3]=Math.max(la[3],b)}
         if(!inside)continue;hit.push(e);amin=Math.min(amin,la[0]);amax=Math.max(amax,la[1]);bmin=Math.min(bmin,la[2]);bmax=Math.max(bmax,la[3])}
+      /* v2.51: SHX ( ) [ ] { } and descenders (g j p q y , ;) reach below the baseline / above the cap height:
+         pick up the narrow strokes that stick out of the box, otherwise they stay as lines next to the text (doubled brackets) */
+      if(hit.length&&/[()\[\]{}|gjpqy,;]/.test(s)){const c0=-0.55*h,c1=1.6*h,e0=a0-0.1*h;
+        const xs=[[e0,c0],[a1,c0],[a1,c1],[e0,c1]].map(([a,b])=>[t.x+a*cs-b*sn,t.y+a*sn+b*cs]),bx2=[Math.min(...xs.map(c=>c[0])),Math.min(...xs.map(c=>c[1])),Math.max(...xs.map(c=>c[0])),Math.max(...xs.map(c=>c[1]))];
+        for(const e of ents){if(gone.has(e)||e.t!=='L'||hit.includes(e))continue;const b=e.bb;if(b[0]<bx2[0]||b[1]<bx2[1]||b[2]>bx2[2]||b[3]>bx2[3])continue;
+          let inside=true,la=[1e9,-1e9,1e9,-1e9];for(let k=0;k<e.p.length;k+=2){const dx=e.p[k]-t.x,dy=e.p[k+1]-t.y,a=dx*cs+dy*sn,bb=-dx*sn+dy*cs;if(a<e0||a>a1||bb<c0||bb>c1){inside=false;break}la[0]=Math.min(la[0],a);la[1]=Math.max(la[1],a);la[2]=Math.min(la[2],bb);la[3]=Math.max(la[3],bb)}
+          if(!inside||la[1]-la[0]>0.6*h||la[3]<0.1*h||la[2]>0.9*h)continue;hit.push(e);amin=Math.min(amin,la[0]);amax=Math.max(amax,la[1])}}
       if(!hit.length)continue;
       hit.forEach(e=>gone.add(e));nGlyph+=hit.length;nShx++;
       const lead=s.length-s.trimStart().length,st2=s.trim();

@@ -2893,7 +2893,7 @@ footer{background:#20252e}
 
   /* ---------- bắt file công cụ lưu ra / đưa file vào công cụ ---------- */
   var origClick = HTMLAnchorElement.prototype.click, origInClick = HTMLInputElement.prototype.click, origURL = URL.createObjectURL;
-  var nativeSave = window.showSaveFilePicker, nativeOpen = window.showOpenFilePicker;
+  var nativeSave = window.showSaveFilePicker, nativeOpen = window.showOpenFilePicker, rawSave = nativeSave ? nativeSave.bind(window) : null;
   var cap = null, opn = null, blobs = new Map();
 
   function fakeHandle(rec) {
@@ -2922,15 +2922,16 @@ footer{background:#20252e}
     refresh();
     cloudSave(rec).then(refresh);
   }
-  async function recFor(job, name) {
-    var ex = (await filesOf(job)).filter(function (f) { return f.tool === T.id && f.name === name; })[0];
-    return ex || { id: uid(), job: job, tool: T.id, name: name, size: 0, saved: Date.now(), data: new Blob([]) };
+  async function recFor(job, name, folder) {
+    if (folder == null) folder = curFolder(job);
+    var ex = (await filesOf(job)).filter(function (f) { return f.tool === T.id && f.name === name && (f.folder || '') === folder; })[0];
+    return ex || { id: uid(), job: job, tool: T.id, name: name, folder: folder, size: 0, saved: Date.now(), data: new Blob([]) };
   }
   function fixName(n) { n = String(n || '').trim().replace(/[\\/:*?"<>|]+/g, '_'); if (n && !/\.json$/i.test(n)) n += '.json'; return n; }
 
-  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if (o instanceof Blob && (cap || (T && isPdfBlob(o)))) { blobs.set(u, o); setTimeout(function () { blobs.delete(u); }, 120000); } return u; };
+  URL.createObjectURL = function (o) { var u = origURL.apply(URL, arguments); if (o instanceof Blob && (cap || T)) { blobs.set(u, o); setTimeout(function () { blobs.delete(u); }, isPdfBlob(o) || cap ? 120000 : 20000); } return u; };
   HTMLAnchorElement.prototype.click = function () {
-    if (T && this.download && /\.pdf$/i.test(this.download) && blobs.has(this.href)) onPdfExport(blobs.get(this.href), this.download);
+    if (T && this.download && /\.pdf$/i.test(this.download) && blobs.has(this.href)) { var pb = blobs.get(this.href); onPdfExport(pb, this.download); if (pdfAsk() && rawSave && !cap) { savePdfAs(pb, this.download); return; } }
     if (cap && this.download && /\.json$/i.test(this.download) && blobs.has(this.href)) {
       var b = blobs.get(this.href), self = this, c = cap;
       recFor(c.job, c.name || self.download).then(function (rec) { c.rec = rec; return storeRec(rec, b); }).then(function () { if (cap === c) disarmSave(); }).catch(function (e) { toast('Không lưu được vào Job: ' + e.message, true); disarmSave(); });
@@ -2994,7 +2995,7 @@ footer{background:#20252e}
   async function saveNow() {
     var job = curJob(); if (!job || !(await get('jobs', job))) return toast('Chọn hoặc tạo Job trước', true);
     var name = fixName(($('fjxName') || {}).value);
-    if (name) { var ex = (await filesOf(job)).some(function (f) { return f.tool === T.id && f.name === name; }); if (ex && !confirm('Job này đã có "' + name + '". Ghi đè?')) return; }
+    if (name) { var fo = curFolder(job), ex = (await filesOf(job)).some(function (f) { return f.tool === T.id && f.name === name && (f.folder || '') === fo; }); if (ex && !confirm('Job này đã có "' + name + '"' + (fo ? ' trong thư mục "' + fo + '"' : '') + '. Ghi đè?')) return; }
     armSave(job, name); hide();
     toast('Đang lưu vào Job… nếu công cụ hỏi thì trả lời hộp thoại của công cụ');
     try { await T.save(); } catch (e) { disarmSave(); toast('Công cụ không lưu được: ' + e.message, true); }
@@ -3022,8 +3023,8 @@ footer{background:#20252e}
   function isPdf(r) { return r && r.tool === 'pdf'; }
   function mime(r) { return isPdf(r) ? 'application/pdf' : 'application/json'; }
   function fpath(rec) { return 'jobs/' + rec.job + '/' + rec.tool + '/' + rec.id + (isPdf(rec) ? '.pdf' : '.json'); }
-  function jmeta(j) { return { id: j.id, name: j.name, created: j.created, updated: j.updated, by: j.by || who() }; }
-  function fmeta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, size: r.size, saved: r.saved, sha: r.sha, path: fpath(r), by: r.by || who() }; }
+  function jmeta(j) { return { id: j.id, name: j.name, created: j.created, updated: j.updated, folders: j.folders || [], by: j.by || who() }; }
+  function fmeta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, folder: r.folder || '', mod: r.mod || 0, size: r.size, saved: r.saved, sha: r.sha, path: fpath(r), by: r.by || who() }; }
   function setSync(m, bad) { syncMsg = m; syncBad = !!bad; document.querySelectorAll('.fjx-sync').forEach(function (e) { e.textContent = m; e.classList.toggle('bad', !!bad); }); }
   async function getIndex() {
     if (!ghCfg()) {
@@ -3125,7 +3126,8 @@ footer{background:#20252e}
         }
         for (id in ix.files) {
           var cf = ix.files[id], lf2 = await get('files', id);
-          if (!lf2 || (!lf2.dirty && (cf.saved || 0) > (lf2.saved || 0))) { await put('files', { id: cf.id, job: cf.job, tool: cf.tool, name: cf.name, size: cf.size, saved: cf.saved, sha: cf.sha, by: cf.by, remote: true, data: null }); changed = true; }
+          if (!lf2 || (!lf2.dirty && (cf.saved || 0) > (lf2.saved || 0))) { await put('files', { id: cf.id, job: cf.job, tool: cf.tool, name: cf.name, folder: cf.folder || '', mod: cf.mod || 0, size: cf.size, saved: cf.saved, sha: cf.sha, by: cf.by, remote: true, data: null }); changed = true; }
+          else if (!lf2.dirty && (cf.mod || 0) > (lf2.mod || 0) && (cf.name !== lf2.name || (cf.folder || '') !== (lf2.folder || ''))) { lf2.name = cf.name; lf2.folder = cf.folder || ''; lf2.mod = cf.mod; await put('files', lf2); changed = true; }
         }
         // đẩy những gì chỉ có trên máy này (Job tạo trước khi nối GitHub, file chưa đẩy được)
         if (!ghCfg()) { lastPull = Date.now(); setSync('✔ Cập nhật lúc ' + dt(lastPull).slice(11)); return changed; }
@@ -3190,7 +3192,7 @@ footer{background:#20252e}
   /* ---------- sao lưu / nhập ---------- */
   async function backup(jobId) {
     var js = jobId ? [await get('jobs', jobId)] : await jobs(), fs = [];
-    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) { await ensureData(f[k]); var e = { id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, size: f[k].size, saved: f[k].saved }; if (isPdf(f[k])) e.b64 = await blobB64(f[k].data); else e.text = await f[k].data.text(); fs.push(e); } }
+    for (var i = 0; i < js.length; i++) { var f = await filesOf(js[i].id); for (var k = 0; k < f.length; k++) { await ensureData(f[k]); var e = { id: f[k].id, job: f[k].job, tool: f[k].tool, name: f[k].name, folder: f[k].folder || '', mod: f[k].mod || 0, size: f[k].size, saved: f[k].saved }; if (isPdf(f[k])) e.b64 = await blobB64(f[k].data); else e.text = await f[k].data.text(); fs.push(e); } }
     var o = { format: 'FABTOOLS-JOBS', version: 1, exported: new Date().toISOString(), jobs: js, files: fs };
     var d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     dl(new Blob([JSON.stringify(o)], { type: 'application/json' }), (jobId ? 'JOB_' + js[0].name.replace(/[\\/:*?"<>|]+/g, '_') : 'TAT_CA_JOB') + '_saoluu_' + stamp + '.json');
@@ -3202,7 +3204,7 @@ footer{background:#20252e}
     for (var i = 0; i < o.jobs.length; i++) { var j = o.jobs[i], ex = await get('jobs', j.id); if (!ex) { await put('jobs', j); nj++; } }
     for (var k = 0; k < o.files.length; k++) {
       var f = o.files[k], cur = await get('files', f.id);
-      if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, size: f.size, saved: f.saved, data: f.b64 != null ? new Blob([Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); })], { type: 'application/pdf' }) : new Blob([f.text], { type: 'application/json' }) }); nf++; }
+      if (!cur || (cur.saved || 0) < (f.saved || 0)) { await put('files', { id: f.id, job: f.job, tool: f.tool, name: f.name, folder: f.folder || '', mod: f.mod || 0, size: f.size, saved: f.saved, data: f.b64 != null ? new Blob([Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); })], { type: 'application/pdf' }) : new Blob([f.text], { type: 'application/json' }) }); nf++; }
     }
     toast('Đã nhập: ' + nj + ' Job mới, ' + nf + ' file mới / mới hơn'); refresh();
     if (ghCfg()) { lastPull = 0; pull(true).then(refresh); }
@@ -3214,10 +3216,10 @@ footer{background:#20252e}
     if (!job || !(await get('jobs', job))) { var js = await jobs(); job = js.length ? js[0].id : (await newJob('Nhập từ máy')).id; setCur(job); }
     return job;
   }
-  async function addPdf(blob, name, job) {
-    job = job || await ensureJob();
-    var ex = (await filesOf(job)).filter(function (f) { return f.tool === 'pdf' && f.name === name; })[0];
-    var rec = ex || { id: uid(), job: job, tool: 'pdf', name: name };
+  async function addPdf(blob, name, job, folder) {
+    job = job || await ensureJob(); if (folder == null) folder = curFolder(job);
+    var ex = (await filesOf(job)).filter(function (f) { return f.tool === 'pdf' && f.name === name && (f.folder || '') === folder; })[0];
+    var rec = ex || { id: uid(), job: job, tool: 'pdf', name: name, folder: folder };
     rec.data = new Blob([blob], { type: 'application/pdf' }); rec.size = rec.data.size; rec.saved = Date.now(); rec.remote = false;
     await put('files', rec); await touchJob(job);
     var j = await get('jobs', job); toast('📎 Đã thêm PDF vào Job "' + (j ? j.name : '') + '": ' + name);
@@ -3251,11 +3253,147 @@ footer{background:#20252e}
       try { if (jid) setCur(jid); await addPdf(blob, name, jid || null); } catch (e) { toast('Không lưu PDF vào Job: ' + e.message, true); }
     };
   }
+  /* ---------- xuất PDF: cho chọn nơi lưu (Chrome / Edge) ---------- */
+  var PASK = 'fabtools-pdfask', pdfQ = [];
+  function pdfAsk() { return localStorage.getItem(PASK) !== '0'; }
+  function plainDl(blob, name) { var a = document.createElement('a'); a.href = origURL.call(URL, blob); a.download = name; document.body.appendChild(a); origClick.call(a); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 3000); }
+  async function pickSave(blob, name) {
+    var h = await rawSave({ suggestedName: name, id: 'fabtools-pdf', startIn: 'downloads', types: [{ description: 'File PDF', accept: { 'application/pdf': ['.pdf'] } }] });
+    var w = await h.createWritable(); await w.write(blob); await w.close();
+    toast('Đã lưu PDF: ' + h.name);
+  }
+  function savePdfAs(blob, name) {
+    var act = navigator.userActivation ? navigator.userActivation.isActive : false;
+    if (act && !pdfQ.length) { pickSave(blob, name).catch(function (e) { if (e && e.name === 'AbortError') return toast('Đã hủy lưu ' + name); pdfQ.push({ blob: blob, name: name }); pdfBar(); }); return; }
+    pdfQ.push({ blob: blob, name: name }); pdfBar();
+  }
+  function pdfBar() {
+    var d = $('fjxPdfQ'); if (!pdfQ.length) { if (d) d.remove(); return; }
+    if (!d) { d = document.createElement('div'); d.id = 'fjxPdfQ'; document.body.appendChild(d); }
+    var it = pdfQ[0], more = pdfQ.length - 1;
+    d.innerHTML = '<span>📄 PDF xong: <b>' + esc(it.name) + '</b>' + (more ? ' <span class="mu">(+' + more + ' file nữa)</span>' : '') + '</span><button class="p" data-q="pick">💾 Chọn nơi lưu…</button>' +
+      (more && window.showDirectoryPicker ? '<button data-q="dir" title="Lưu ' + pdfQ.length + ' file PDF vào cùng một thư mục">📁 Lưu cả ' + pdfQ.length + ' file vào thư mục…</button>' : '') +
+      '<button data-q="dl" title="Tải về thư mục tải xuống mặc định của trình duyệt">⬇ Tải về mặc định</button><label title="Tắt: PDF tải thẳng về thư mục tải xuống như trước"><input type="checkbox" data-q="ask" checked> Luôn hỏi nơi lưu</label><button data-q="x" title="Bỏ qua file này">✕</button>';
+    d.querySelectorAll('[data-q]').forEach(function (b) {
+      var a = b.getAttribute('data-q');
+      if (a === 'ask') { b.onchange = function () { localStorage.setItem(PASK, b.checked ? '1' : '0'); toast(b.checked ? 'Xuất PDF sẽ hỏi nơi lưu' : 'Xuất PDF sẽ tải thẳng về thư mục tải xuống'); }; return; }
+      b.onclick = async function () {
+        if (a === 'x') { pdfQ.shift(); return pdfBar(); }
+        if (a === 'dl') { var x = pdfQ.shift(); plainDl(x.blob, x.name); return pdfBar(); }
+        if (a === 'pick') { var y = pdfQ[0]; try { await pickSave(y.blob, y.name); pdfQ.shift(); } catch (e) { if (!e || e.name !== 'AbortError') { toast('Không mở được hộp thoại lưu (' + ((e && e.message) || e) + '), tải về thư mục mặc định', true); pdfQ.shift(); plainDl(y.blob, y.name); } } return pdfBar(); }
+        if (a === 'dir') {
+          try {
+            var dh = await window.showDirectoryPicker({ id: 'fabtools-pdf', mode: 'readwrite', startIn: 'downloads' }), n = 0;
+            while (pdfQ.length) { var z = pdfQ[0], fh = await dh.getFileHandle(z.name.replace(/[\\/:*?"<>|]+/g, '_'), { create: true }), w = await fh.createWritable(); await w.write(z.blob); await w.close(); pdfQ.shift(); n++; }
+            toast('Đã lưu ' + n + ' file PDF vào thư mục ' + dh.name);
+          } catch (e) { if (!e || e.name !== 'AbortError') toast('Không lưu được vào thư mục: ' + ((e && e.message) || e), true); }
+          return pdfBar();
+        }
+      };
+    });
+  }
+
+  /* ---------- thư mục con trong Job ---------- */
+  var CURF = 'fabtools-curfolder', openF = {};
+  try { openF = JSON.parse(localStorage.getItem('fabtools-openfolders') || '{}'); } catch (e) {}
+  function saveOpenF() { try { localStorage.setItem('fabtools-openfolders', JSON.stringify(openF)); } catch (e) {} }
+  function cleanPath(p) { return String(p || '').split('/').map(function (s) { return s.trim().replace(/[\\:*?"<>|]+/g, '_'); }).filter(Boolean).join('/'); }
+  function parentOf(p) { var i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); }
+  function baseOf(p) { return p.slice(p.lastIndexOf('/') + 1); }
+  function inFolder(f, p) { var x = f.folder || ''; return x === p || x.indexOf(p + '/') === 0; }
+  function jobFolders(j, files) {
+    var s = {}; var add = function (p) { p = cleanPath(p); while (p) { s[p] = 1; p = parentOf(p); } };
+    ((j && j.folders) || []).forEach(add); (files || []).forEach(function (f) { add(f.folder); });
+    return Object.keys(s).sort(function (a, b) { return a.localeCompare(b, 'vi', { numeric: true }); });
+  }
+  function curFolder(job) { var m = {}; try { m = JSON.parse(localStorage.getItem(CURF) || '{}'); } catch (e) {} return (job && m[job]) || ''; }
+  function setCurFolder(job, p) { var m = {}; try { m = JSON.parse(localStorage.getItem(CURF) || '{}'); } catch (e) {} m[job] = p || ''; localStorage.setItem(CURF, JSON.stringify(m)); }
+  async function cloudMeta(recs) {
+    if (!ghCfg() || !recs.length) return;
+    try { await mutIndex(function (ix) { recs.forEach(function (r) { if (ix.files[r.id]) ix.files[r.id] = fmeta(r); }); }, 'Đổi tên / di chuyển ' + recs.length + ' file'); setSync('✔ Đã đồng bộ ' + dt(Date.now()).slice(11)); }
+    catch (e) { setSync('⚠ ' + e.message, true); toast('Chưa cập nhật GitHub: ' + e.message, true); }
+  }
+  async function addFolder(jid, parent) {
+    var j = await get('jobs', jid); if (!j) return;
+    var n = prompt('Tên thư mục mới' + (parent ? ' trong "' + parent + '"' : ' trong Job "' + j.name + '"') + ':', ''); n = cleanPath(n); if (!n) return;
+    var p = cleanPath((parent ? parent + '/' : '') + n);
+    if (jobFolders(j, await filesOf(jid)).indexOf(p) >= 0) return toast('Đã có thư mục "' + p + '"', true);
+    j.folders = (j.folders || []).concat([p]); j.updated = Date.now(); await put('jobs', j);
+    openJobs[jid] = true; try { localStorage.setItem('fabtools-openjobs', JSON.stringify(openJobs)); } catch (e) {}
+    openF[jid + '|' + p] = true; if (parent) openF[jid + '|' + parent] = true; saveOpenF();
+    toast('Đã tạo thư mục "' + p + '"'); refresh(); cloudJob(j);
+    return p;
+  }
+  async function renFolder(jid, p) {
+    var j = await get('jobs', jid); if (!j) return;
+    var n = prompt('Đổi tên thư mục "' + baseOf(p) + '":', baseOf(p)); if (n == null) return; n = cleanPath(n);
+    if (!n || n === baseOf(p)) return; if (n.indexOf('/') >= 0) return toast('Tên thư mục không được có dấu /', true);
+    var np = (parentOf(p) ? parentOf(p) + '/' : '') + n, fs = await filesOf(jid);
+    if (jobFolders(j, fs).indexOf(np) >= 0) return toast('Đã có thư mục "' + np + '"', true);
+    var re = function (x) { x = x || ''; return x === p ? np : x.indexOf(p + '/') === 0 ? np + x.slice(p.length) : x; };
+    j.folders = jobFolders(j, fs).map(re); j.updated = Date.now(); await put('jobs', j);
+    var ch = fs.filter(function (f) { return inFolder(f, p); });
+    for (var i = 0; i < ch.length; i++) { ch[i].folder = re(ch[i].folder); ch[i].mod = Date.now(); await put('files', ch[i]); }
+    if (openF[jid + '|' + p]) { openF[jid + '|' + np] = true; saveOpenF(); }
+    if (curFolder(jid) && (curFolder(jid) === p || curFolder(jid).indexOf(p + '/') === 0)) setCurFolder(jid, re(curFolder(jid)));
+    refresh(); cloudJob(j); cloudMeta(ch);
+  }
+  async function delFolder(jid, p) {
+    var j = await get('jobs', jid); if (!j) return; var fs = await filesOf(jid), ch = fs.filter(function (f) { return inFolder(f, p); }), up = parentOf(p);
+    if (!confirm('Xóa thư mục "' + p + '"?' + (ch.length ? ' ' + ch.length + ' file trong đó sẽ được chuyển ra ' + (up ? 'thư mục "' + up + '"' : 'ngoài (gốc của Job)') + ', không bị xóa.' : ''))) return;
+    j.folders = jobFolders(j, fs).filter(function (x) { return x !== p && x.indexOf(p + '/') !== 0; }); j.updated = Date.now(); await put('jobs', j);
+    for (var i = 0; i < ch.length; i++) { ch[i].folder = up; ch[i].mod = Date.now(); await put('files', ch[i]); }
+    if (curFolder(jid) && (curFolder(jid) === p || curFolder(jid).indexOf(p + '/') === 0)) setCurFolder(jid, up);
+    refresh(); cloudJob(j); cloudMeta(ch);
+  }
+  async function renFile(id) {
+    var r = await get('files', id); if (!r) return; var ext = isPdf(r) ? '.pdf' : '.json';
+    var n = prompt('Đổi tên file:', r.name); if (n == null) return; n = String(n).trim().replace(/[\\/:*?"<>|]+/g, '_'); if (!n) return;
+    if (n.toLowerCase().slice(-ext.length) !== ext) n += ext; if (n === r.name) return;
+    var dup = (await filesOf(r.job)).some(function (f) { return f.id !== r.id && f.tool === r.tool && f.name === n && (f.folder || '') === (r.folder || ''); });
+    if (dup) return toast('Trong thư mục này đã có file "' + n + '"', true);
+    r.name = n; r.mod = Date.now(); await put('files', r); toast('Đã đổi tên thành ' + n); refresh(); cloudMeta([r]);
+  }
+  async function moveFiles(ids, jid, folder) {
+    folder = cleanPath(folder); var meta = [], n = 0, tj = await get('jobs', jid); if (!tj) return toast('Không tìm thấy Job đích', true);
+    for (var i = 0; i < ids.length; i++) {
+      var r = await get('files', ids[i]); if (!r) continue;
+      var clash = (await filesOf(jid)).some(function (f) { return f.id !== r.id && f.tool === r.tool && f.name === r.name && (f.folder || '') === folder; });
+      if (clash && !confirm('Nơi đến đã có "' + r.name + '". Vẫn chuyển (sẽ có 2 file cùng tên)?')) continue;
+      if (r.job === jid) { if ((r.folder || '') === folder) continue; r.folder = folder; r.mod = Date.now(); await put('files', r); meta.push(r); n++; continue; }
+      await ensureData(r);
+      var nr = { id: uid(), job: jid, tool: r.tool, name: r.name, folder: folder, data: r.data, size: r.size, saved: Date.now(), mod: Date.now(), remote: false };
+      await put('files', nr); await touchJob(jid); await del('files', r.id); n++;
+      (function (o, x) { cloudSave(x).then(function () { if (!x.dirty) return cloudDelFile(o); }).then(refresh); })(r, nr);
+    }
+    if (folder) { openF[jid + '|' + folder] = true; saveOpenF(); }
+    if (n) toast('Đã chuyển ' + n + ' file tới ' + (tj.name) + (folder ? ' / ' + folder : ''));
+    refresh(); cloudMeta(meta);
+  }
+  async function moveDialog(ids) {
+    var r0 = await get('files', ids[0]); if (!r0) return; var js = await jobs();
+    var w = document.createElement('div'); w.id = 'fjxSetBg';
+    w.innerHTML = '<div id="fjx" class="set"><div class="hd"><b>↪ Di chuyển "' + esc(r0.name) + '"' + (ids.length > 1 ? ' và ' + (ids.length - 1) + ' file khác' : '') + '</b><button data-x>✕</button></div><div class="bd">' +
+      '<div class="frm"><label>Tới Job</label><select id="mvJob">' + js.map(function (j) { return '<option value="' + j.id + '"' + (j.id === r0.job ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select>' +
+      '<label>Thư mục</label><div class="row" style="margin:0"><select id="mvFold" style="flex:1"></select><button data-nf type="button">+ Thư mục mới</button></div></div>' +
+      '<div class="mu" style="margin-top:8px">Hiện ở: ' + esc((js.filter(function (j) { return j.id === r0.job; })[0] || {}).name || '?') + (r0.folder ? ' / ' + esc(r0.folder) : '') + '. Có thể kéo thả file vào thư mục ở trang chủ.</div></div>' +
+      '<div class="ft"><button class="p" data-ok>Di chuyển</button><button data-x>Hủy</button></div></div>';
+    document.body.appendChild(w);
+    var close = function () { w.remove(); }, sj = w.querySelector('#mvJob'), sf = w.querySelector('#mvFold');
+    var fill = async function (sel) { var j = await get('jobs', sj.value), L = jobFolders(j, await filesOf(sj.value)); sf.innerHTML = '<option value="">(gốc của Job)</option>' + L.map(function (p) { return '<option value="' + esc(p) + '"' + (p === sel ? ' selected' : '') + '>' + esc(p.replace(/\//g, ' / ')) + '</option>'; }).join(''); };
+    await fill(r0.folder || '');
+    sj.onchange = function () { fill(''); };
+    w.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = close; });
+    w.addEventListener('mousedown', function (e) { if (e.target === w) close(); });
+    w.querySelector('[data-nf]').onclick = async function () { var p = await addFolder(sj.value, sf.value); if (p) fill(p); };
+    w.querySelector('[data-ok]').onclick = async function () { var jid = sj.value, fo = sf.value; close(); await moveFiles(ids, jid, fo); };
+  }
+
   var PDFX = /PDF/i, PDFNO = /(Chọn|Mở|Browse|Nhập|Thêm|Xem|Sang bước|Bỏ bản|Spec|📎|Job|Import|Open)/i;
   function scanPdfBtns() {
     if (!T) return;
     document.querySelectorAll('button').forEach(function (b) {
-      if (b.__fjxPj || b.classList.contains('fjx-pj') || b.closest('#fjx,#fjxOffer,#fjxBg,#fjxSetBg,#jobsHub')) return;
+      if (b.__fjxPj || b.classList.contains('fjx-pj') || b.closest('#fjx,#fjxOffer,#fjxBg,#fjxSetBg,#jobsHub,#fjxPdfQ')) return;
       var tx = (b.textContent || '').replace(/\s+/g, ' ').trim();
       if (!PDFX.test(tx) || PDFNO.test(tx) || /^[A-Z]\.\s/.test(tx) || tx.length > 90 || b.closest('nav')) return;
       b.__fjxPj = true;
@@ -3364,6 +3502,9 @@ footer{background:#20252e}
     '#jobsHub .tg{font-size:10px;font-weight:600;color:#7fb0ff;border:1px solid #3f7fd1;border-radius:3px;padding:0 4px;flex:none}#jobsHub .sm2{font-size:11px;white-space:nowrap}#jobsHub .jh-e{padding:3px 10px 6px 26px}' +
     '#jobsHub .ic{display:flex;gap:2px;opacity:0;transition:opacity .1s}#jobsHub .jh-jh:hover .ic,#jobsHub .jh-f:hover .ic{opacity:1}#jobsHub button.ib{background:none;border:none;padding:0 4px;color:#8d98aa;font-size:13px}#jobsHub button.ib:hover{color:#d6dce5}#jobsHub button.ib.r:hover{color:#ff7b72}' +
     '#jobsHub .jh-note{padding:8px 12px;border-top:1px solid #353d4a;font-size:11.5px;color:#8d98aa}' +
+    '#fjxPdfQ{position:fixed;left:14px;bottom:52px;z-index:2147483002;display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:min(760px,92vw);background:#1d2735;border:1px solid #3f7fd1;color:#d6dce5;border-radius:8px;padding:8px 12px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.6)}#fjxPdfQ button{background:#2a313c;color:#d6dce5;border:1px solid #404a59;border-radius:5px;padding:4px 10px;font:inherit;cursor:pointer}#fjxPdfQ button.p{background:#2f6db8;border-color:#2f6db8;color:#fff}#fjxPdfQ label{display:flex;align-items:center;gap:4px;font-size:12px;color:#a9b4c6}#fjxPdfQ .mu{color:#8d98aa}' +
+    '#jobsHub .jh-d{display:flex;align-items:center;gap:6px;padding:3px 10px;font-size:12.5px;cursor:pointer;color:#e3c27a}#jobsHub .jh-d:hover{background:#262d39}#jobsHub .jh-d b{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#jobsHub .jh-d:hover .ic{opacity:1}' +
+    '#jobsHub .drop{outline:2px dashed #3f7fd1;outline-offset:-2px;background:#22344d!important}#jobsHub .jh-f[draggable]{cursor:grab}#fjx .fo{color:#e3c27a;font-size:12px}#fjx td .ib{background:none;border:none;color:#8d98aa;cursor:pointer;padding:0 3px}#fjx td .ib:hover{color:#fff}' +
     '.fjx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:2147483002;background:#1d3326;border:1px solid #2f5a3e;color:#cfe9d6;padding:8px 16px;border-radius:6px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.5)}.fjx-toast.bad{background:#3b1f1d;border-color:#6e3430;color:#f3c4bf}';
   function $(id) { return document.getElementById(id); }
   var bg, box, btn, inline = null;
@@ -3405,19 +3546,24 @@ footer{background:#20252e}
     var mine = [], others = [];
     if (cur) (await filesOf(cur.id)).forEach(function (f) { if (f.tool === T.id) mine.push(f); else others.push(f); });
     others.sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
-    mine.sort(function (a, b) { return b.saved - a.saved; });
+    mine.sort(function (a, b) { return (a.folder || '').localeCompare(b.folder || '', 'vi') || b.saved - a.saved; });
+    var jfold = cur ? jobFolders(cur, mine.concat(others)) : [], cf = cur ? curFolder(cur.id) : '';
+    if (cf && jfold.indexOf(cf) < 0) { cf = ''; if (cur) setCurFolder(cur.id, ''); }
+    var fo = function (f) { return f.folder ? '<span class="fo">📁 ' + esc(f.folder) + ' / </span>' : ''; };
+    var ed = function (f) { return '<button class="ib" data-a="renf" data-id="' + f.id + '" title="Đổi tên">✎</button><button class="ib" data-a="mv" data-id="' + f.id + '" title="Di chuyển sang thư mục / Job khác">↪</button>'; };
     box.innerHTML = '<div class="hd"><b>📁 Job – ' + esc(T.name) + '</b><button data-a="x">✕</button></div><div class="bd">' + syncBar() + (ghCfg() ? '' : NOTE) + jobBar(js, cur) +
       (cur ? '<h4>Lưu dự án đang làm vào Job "' + esc(cur.name) + '"</h4><div class="row"><input id="fjxName" placeholder="Tên file (để trống = tên công cụ tự đặt)"><button class="p" data-a="save">💾 Lưu vào Job</button></div>' +
+        '<div class="row"><span class="mu">Thư mục lưu file / PDF mới:</span><select id="fjxFold" style="min-width:180px;flex:0 1 auto"><option value="">(gốc của Job)</option>' + jfold.map(function (p) { return '<option value="' + esc(p) + '"' + (p === cf ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select><button class="sm" data-a="newf" data-p="' + esc(cf) + '" title="Tạo thư mục con trong thư mục đang chọn">+ Thư mục</button><label class="mu" style="display:flex;align-items:center;gap:5px" title="Tắt: PDF tải thẳng về thư mục tải xuống như trước"><input type="checkbox" id="fjxAsk"' + (pdfAsk() ? ' checked' : '') + '> Hỏi nơi lưu khi xuất PDF</label></div>' +
         (T.hint ? '<div class="mu">' + T.hint + '</div>' : '') +
         (cap ? '<div class="wait">⏳ Đang chờ công cụ lưu. Nếu công cụ hiện hộp thoại thì trả lời hộp thoại đó.<button class="sm" data-a="cancel">Hủy</button></div>' : '') +
         '<h4>Dự án ' + esc(T.name) + ' trong Job (' + mine.length + ')</h4>' +
         (mine.length ? '<table><tr><th>File</th><th>Lưu lúc</th><th>Cỡ</th><th></th></tr>' + mine.map(function (f) {
-          return '<tr><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + (f.by ? ' · ' + esc(f.by) : '') + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
+          return '<tr><td>' + fo(f) + '<a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a> ' + ed(f) + '</td><td class="mu">' + dt(f.saved) + (f.by ? ' · ' + esc(f.by) : '') + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm g" data-a="open" data-id="' + f.id + '">Mở</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>';
         }).join('') + '</table>' : '<div class="mu">Chưa có file nào của công cụ này trong Job.</div>') +
         '<h4>📎 PDF của Job (' + others.filter(isPdf).length + ')</h4><div class="row"><button data-a="addpdf">📎 Thêm PDF từ máy…</button><label class="mu" style="display:flex;align-items:center;gap:5px" title="Bật: mọi PDF công cụ xuất ra tự lưu thêm 1 bản vào Job đang chọn. Tắt: sau khi xuất PDF sẽ hỏi có lưu vào Job không"><input type="checkbox" id="fjxAuto"' + (pdfAuto() ? ' checked' : '') + '> Tự lưu mọi PDF xuất ra vào Job này</label></div>' +
-        (others.filter(isPdf).length ? '<table>' + others.filter(isPdf).map(function (f) { return '<tr><td><a href="#" data-a="viewpdf" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm p" data-a="signpdf" data-id="' + f.id + '" title="Mở PDF này trong công cụ Ký duyệt bản vẽ PDF">✍ Ký duyệt</button> <button class="sm" data-a="viewpdf" data-id="' + f.id + '">Xem</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>'; }).join('') + '</table>' : '') +
+        (others.filter(isPdf).length ? '<table>' + others.filter(isPdf).map(function (f) { return '<tr><td>' + fo(f) + '<a href="#" data-a="viewpdf" data-id="' + f.id + '">' + esc(f.name) + '</a> ' + ed(f) + '</td><td class="mu">' + dt(f.saved) + '</td><td class="mu">' + (f.remote ? '☁ ' : '') + sz(f.size) + '</td><td class="a"><button class="sm p" data-a="signpdf" data-id="' + f.id + '" title="Mở PDF này trong công cụ Ký duyệt bản vẽ PDF">✍ Ký duyệt</button> <button class="sm" data-a="viewpdf" data-id="' + f.id + '">Xem</button> <button class="sm" data-a="dl" data-id="' + f.id + '">Tải về</button> <button class="sm r" data-a="delf" data-id="' + f.id + '">Xóa</button></td></tr>'; }).join('') + '</table>' : '') +
         (others.filter(function (f) { return !isPdf(f); }).length ? '<h4>File của công cụ khác trong Job (' + others.filter(function (f) { return !isPdf(f); }).length + ')</h4><table><tr><th>Công cụ</th><th>File</th><th>Lưu lúc</th><th></th></tr>' + others.filter(function (f) { return !isPdf(f); }).map(function (f) {
-          return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td><a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a></td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
+          return '<tr><td><span class="tg">' + esc(TOOLS[f.tool] || f.tool) + '</span></td><td>' + fo(f) + '<a href="#" data-a="go" data-id="' + f.id + '">' + esc(f.name) + '</a> ' + ed(f) + '</td><td class="mu">' + dt(f.saved) + '</td><td class="a"><button class="sm g" data-a="go" data-id="' + f.id + '">Mở trong ' + esc(TOOLS[f.tool] || f.tool) + '</button></td></tr>';
         }).join('') + '</table>' : '')
         : '<div class="mu" style="margin-top:8px">Bấm <b>+ Job mới</b> để tạo thư mục cho job đầu tiên.</div>') +
       '</div><div class="ft"><button data-a="bk1"' + (cur ? '' : ' disabled') + '>Sao lưu Job này</button><button data-a="bkall">Sao lưu tất cả Job</button><button data-a="imp">Nhập bản sao lưu…</button><span class="mu" style="flex:1;text-align:right"><a href="' + BASE + '">← Trang chính</a></span></div>';
@@ -3438,15 +3584,31 @@ footer{background:#20252e}
       var j = js[i], f = (await filesOf(j.id)).sort(function (a, b) { return a.tool.localeCompare(b.tool) || b.saved - a.saved; });
       var jm = !ql || j.name.toLowerCase().indexOf(ql) >= 0;
       var ff = jm ? f : f.filter(function (x) { return x.name.toLowerCase().indexOf(ql) >= 0; });
-      if (!jm && !ff.length) continue;
+      if (!jm && !ff.length && !jobFolders(j, []).some(function (p) { return baseOf(p).toLowerCase().indexOf(ql) >= 0; })) continue;
       var open = ql ? true : (openJobs[j.id] !== undefined ? openJobs[j.id] : j.id === cj);
-      h += '<div class="jh-job' + (j.id === cj ? ' cur' : '') + '"><div class="jh-jh" data-a="tog" data-j="' + j.id + '"><span class="car">' + (open ? '▾' : '▸') + '</span><b>' + esc(j.name) + '</b><span class="mu">' + f.length + '</span>' +
-        '<span class="ic"><button class="ib" data-a="ren" data-j="' + j.id + '" title="Đổi tên">✎</button><button class="ib" data-a="bk1" data-j="' + j.id + '" title="Sao lưu Job này">⬇</button><button class="ib r" data-a="deljob" data-j="' + j.id + '" title="Xóa Job">✕</button></span></div>';
-      if (open) h += ff.length ? ff.map(function (x) {
-        return '<div class="jh-f"><span class="tg' + (isPdf(x) ? ' pdf' : '') + '">' + esc(TSHORT[x.tool] || x.tool) + '</span><a href="' + (isPdf(x) ? signUrl(x) : fileUrl(x)) + '" title="' + esc(x.name) + ' – mở trong ' + esc(isPdf(x) ? 'Ký duyệt bản vẽ PDF' : (TOOLS[x.tool] || x.tool)) + '">' + esc(x.name.replace(/\.json$/i, '')) + '</a>' +
-          '<span class="mu sm2" title="' + (x.by ? 'Lưu bởi ' + esc(x.by) + ' · ' : '') + dt(x.saved) + (x.remote ? ' · chưa tải về máy này' : '') + '">' + (x.remote ? '☁ ' : '') + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic">' + (isPdf(x) ? '<button class="ib" data-a="viewpdf" data-id="' + x.id + '" title="Xem PDF ở tab mới">👁</button>' : '') + '<button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
-      }).join('') : '<div class="mu jh-e">Job trống</div>';
+      h += '<div class="jh-job' + (j.id === cj ? ' cur' : '') + '"><div class="jh-jh" data-a="tog" data-j="' + j.id + '" data-drop="' + j.id + '|"><span class="car">' + (open ? '▾' : '▸') + '</span><b>' + esc(j.name) + '</b><span class="mu">' + f.length + '</span>' +
+        '<span class="ic"><button class="ib" data-a="newf" data-j="' + j.id + '" data-p="" title="Tạo thư mục con">📁+</button><button class="ib" data-a="ren" data-j="' + j.id + '" title="Đổi tên">✎</button><button class="ib" data-a="bk1" data-j="' + j.id + '" title="Sao lưu Job này">⬇</button><button class="ib r" data-a="deljob" data-j="' + j.id + '" title="Xóa Job">✕</button></span></div>';
+      if (open) h += (ff.length || jobFolders(j, []).length) ? treeHtml(j, f, ff, ql) : '<div class="mu jh-e">Job trống</div>';
       h += '</div>';
+    }
+    function treeHtml(j, all, ff, ql) {
+      var folders = jobFolders(j, all).filter(function (p) { return !ql || baseOf(p).toLowerCase().indexOf(ql) >= 0 || ff.some(function (x) { return inFolder(x, p); }); });
+      var row = function (x, dep) {
+        return '<div class="jh-f" draggable="true" data-id="' + x.id + '" style="padding-left:' + (26 + dep * 16) + 'px"><span class="tg' + (isPdf(x) ? ' pdf' : '') + '">' + esc(TSHORT[x.tool] || x.tool) + '</span><a href="' + (isPdf(x) ? signUrl(x) : fileUrl(x)) + '" title="' + esc(x.name) + ' – mở trong ' + esc(isPdf(x) ? 'Ký duyệt bản vẽ PDF' : (TOOLS[x.tool] || x.tool)) + '">' + esc(x.name.replace(/\.json$/i, '')) + '</a>' +
+          '<span class="mu sm2" title="' + (x.by ? 'Lưu bởi ' + esc(x.by) + ' · ' : '') + dt(x.saved) + (x.remote ? ' · chưa tải về máy này' : '') + '">' + (x.remote ? '☁ ' : '') + dt(x.saved).slice(0, 5) + ' · ' + sz(x.size) + '</span><span class="ic">' + (isPdf(x) ? '<button class="ib" data-a="viewpdf" data-id="' + x.id + '" title="Xem PDF ở tab mới">👁</button>' : '') + '<button class="ib" data-a="renf" data-id="' + x.id + '" title="Đổi tên">✎</button><button class="ib" data-a="mv" data-id="' + x.id + '" title="Di chuyển sang thư mục / Job khác">↪</button><button class="ib" data-a="dl" data-id="' + x.id + '" title="Tải về">⬇</button><button class="ib r" data-a="delf" data-id="' + x.id + '" title="Xóa">✕</button></span></div>';
+      };
+      var at = function (path, dep) {
+        var o = '';
+        folders.filter(function (p) { return parentOf(p) === path; }).forEach(function (p) {
+          var n = all.filter(function (x) { return inFolder(x, p); }).length, op = ql ? true : !!openF[j.id + '|' + p];
+          o += '<div class="jh-d" data-a="ftog" data-j="' + j.id + '" data-p="' + esc(p) + '" data-drop="' + j.id + '|' + esc(p) + '" style="padding-left:' + (26 + dep * 16) + 'px"><span class="car">' + (op ? '▾' : '▸') + '</span>📁<b>' + esc(baseOf(p)) + '</b><span class="mu">' + n + '</span>' +
+            '<span class="ic"><button class="ib" data-a="newf" data-j="' + j.id + '" data-p="' + esc(p) + '" title="Tạo thư mục con">📁+</button><button class="ib" data-a="renfo" data-j="' + j.id + '" data-p="' + esc(p) + '" title="Đổi tên thư mục">✎</button><button class="ib r" data-a="delfo" data-j="' + j.id + '" data-p="' + esc(p) + '" title="Xóa thư mục (file bên trong chuyển ra ngoài)">✕</button></span></div>';
+          if (op) o += at(p, dep + 1);
+        });
+        ff.filter(function (x) { return (x.folder || '') === path; }).forEach(function (x) { o += row(x, dep); });
+        return o;
+      };
+      return at('', 0);
     }
     el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này lưu lên được, mọi người mở link đều xem được.' : rdCfg() ? 'Đang <b>xem</b> Kho Job chung (ai có link đều xem được). Job tạo trên máy này chỉ lưu ở máy này; muốn lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json (mở đúng công cụ) hoặc PDF (thêm vào Job) vào trang.</div>';
     var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
@@ -3454,6 +3616,16 @@ footer{background:#20252e}
   }
   function wire(root, cur) {
     var sel = root.querySelector('#fjxSel'); if (sel) sel.onchange = function () { setCur(sel.value); refresh(); };
+    var fsel = root.querySelector('#fjxFold'); if (fsel && cur) fsel.onchange = function () { setCurFolder(cur.id, fsel.value); refresh(); };
+    var ak = root.querySelector('#fjxAsk'); if (ak) ak.onchange = function () { localStorage.setItem(PASK, ak.checked ? '1' : '0'); toast(ak.checked ? 'Xuất PDF sẽ hỏi nơi lưu' : 'Xuất PDF sẽ tải thẳng về thư mục tải xuống'); };
+    /* kéo thả file vào thư mục / Job ở trang chủ */
+    root.querySelectorAll('.jh-f[draggable]').forEach(function (r) { r.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/x-fjx-file', r.getAttribute('data-id')); e.dataTransfer.effectAllowed = 'move'; }); });
+    root.querySelectorAll('[data-drop]').forEach(function (t) {
+      var ok = function (e) { return [].indexOf.call(e.dataTransfer.types || [], 'text/x-fjx-file') >= 0; };
+      t.addEventListener('dragover', function (e) { if (!ok(e)) return; e.preventDefault(); t.classList.add('drop'); });
+      t.addEventListener('dragleave', function () { t.classList.remove('drop'); });
+      t.addEventListener('drop', function (e) { if (!ok(e)) return; e.preventDefault(); e.stopPropagation(); t.classList.remove('drop'); var v = t.getAttribute('data-drop'), k = v.indexOf('|'); moveFiles([e.dataTransfer.getData('text/x-fjx-file')], v.slice(0, k), v.slice(k + 1)); });
+    });
     var au = root.querySelector('#fjxAuto'); if (au) au.onchange = function () { localStorage.setItem(PAUTO, au.checked ? '1' : '0'); toast(au.checked ? 'Mọi PDF xuất ra sẽ tự lưu vào Job đang chọn' : 'Sau khi xuất PDF sẽ hỏi có lưu vào Job không'); };
     root.querySelectorAll('[data-a]').forEach(function (b) {
       b.onclick = async function (e) {
@@ -3463,6 +3635,12 @@ footer{background:#20252e}
           else if (a === 'new') { var n = prompt('Tên Job mới (vd số job / dự án):', ''); if (n && n.trim()) { var j = await newJob(n.trim()); setCur(j.id); refresh(); } }
           else if (a === 'ren') { var jj = await get('jobs', jid); var nn = jj && prompt('Đổi tên Job:', jj.name); if (nn && nn.trim()) { jj.name = nn.trim(); jj.updated = Date.now(); await put('jobs', jj); refresh(); cloudJob(jj); } }
           else if (a === 'deljob') { var jd = await get('jobs', jid); var c = (await filesOf(jid)).length; if (jd && confirm('Xóa Job "' + jd.name + '" và ' + c + ' file trong đó? Không hoàn tác được (nên Sao lưu trước).')) { await delJob(jid); refresh(); } }
+          else if (a === 'ftog') { if (e.target.closest('.ib')) return; var kf = jid + '|' + b.getAttribute('data-p'); openF[kf] = !openF[kf]; saveOpenF(); refresh(); }
+          else if (a === 'newf') { e.stopPropagation(); var np = await addFolder(jid, b.getAttribute('data-p') || ''); if (np && T && cur) { setCurFolder(cur.id, np); refresh(); } }
+          else if (a === 'renfo') { e.stopPropagation(); await renFolder(jid, b.getAttribute('data-p')); }
+          else if (a === 'delfo') { e.stopPropagation(); await delFolder(jid, b.getAttribute('data-p')); }
+          else if (a === 'renf') { e.stopPropagation(); await renFile(id); }
+          else if (a === 'mv') { e.stopPropagation(); await moveDialog([id]); }
           else if (a === 'tog') { if (e.target.closest('.ib')) return; openJobs[jid] = !(b.querySelector('.car').textContent === '▾'); localStorage.setItem('fabtools-openjobs', JSON.stringify(openJobs)); setCur(jid); refresh(); }
           else if (a === 'save') await saveNow();
           else if (a === 'cancel') disarmSave();
