@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn – Phần mềm phí T3 Alaric v3.0</title>
+<style>
+body{font:15px/1.6 "Segoe UI",Roboto,Arial,sans-serif;color:#1d2733;max-width:900px;margin:0 auto;padding:18px 18px 60px;background:#fff}
+h1{font-size:22px;color:#0f3d66;margin-bottom:4px}h2{font-size:18px;color:#0f3d66;border-bottom:2px solid #e3e9f0;padding-bottom:4px;margin-top:34px}h3{font-size:16px;margin:20px 0 6px}
+ol li,ul li{margin:5px 0}code,kbd{background:#f0f3f7;border:1px solid #d9dee5;border-radius:4px;padding:0 5px;font-size:13.5px}
+.note{background:#fff7e0;border:1px solid #f0d58a;border-radius:7px;padding:8px 12px;margin:10px 0}.ok{background:#eef8f0;border:1px solid #bfe3c8;border-radius:7px;padding:8px 12px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #d9dee5;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f0f3f7}
+.toc a{display:block}a{color:#0f5fa8}
+@media print{body{max-width:none}}
+</style></head><body>
+<h1>Hướng dẫn cài đặt và quản trị – Phần mềm phí T3 Alaric v3.0</h1>
+<p>Phần mềm mở tại: <a href="./">https://ducgra98-web.github.io/weld-map/phi-t3-alaric/</a>. Giao diện nằm ở link này; dữ liệu nằm trong một file Google Sheets của đơn vị. Mỗi người đăng nhập bằng tài khoản Google của mình, quản trị viên cấp quyền cho từng người.</p>
+<div class="toc"><b>Nội dung</b><a href="#a">A. Cài đặt máy chủ (quản trị viên, làm một lần)</a><a href="#b">B. Dùng hằng ngày</a><a href="#c">C. Bàn giao quản trị viên</a><a href="#d">D. Khi gặp sự cố</a></div>
+
+<h2 id="a">A. Cài đặt máy chủ (quản trị viên, làm một lần, khoảng 20 phút)</h2>
+<p>Nên dùng một tài khoản Google của đơn vị (không phải tài khoản cá nhân) để làm các bước này, vì dữ liệu, bản sao lưu và máy chủ sẽ thuộc tài khoản đó.</p>
+<h3>Bước 1. Tạo file Google Sheets chứa dữ liệu</h3>
+<ol><li>Vào Google Drive, tạo một <b>Google Trang tính</b> mới, đặt tên ví dụ <i>Dữ liệu phí T3 Alaric</i>.</li>
+<li><b>Không chia sẻ</b> file này cho nhân viên. Nhân viên làm việc qua phần mềm; nếu ai có quyền sửa file thì có thể sửa thẳng vào dữ liệu và nhật ký.</li></ol>
+<h3>Bước 2. Dán mã máy chủ</h3>
+<ol><li>Trong file vừa tạo: menu <b>Tiện ích mở rộng → Apps Script</b>.</li>
+<li>Xóa hết đoạn mã mẫu trong <code>Code.gs</code>, dán toàn bộ mã máy chủ. Lấy mã ở: phần mềm → <b>Thiết lập → Tải mã Apps Script (Code.gs)</b>, hoặc mở <a href="apps-script/Code.gs">apps-script/Code.gs</a> rồi chép.</li>
+<li>Bấm biểu tượng <b>Lưu</b> (đĩa mềm).</li></ol>
+<h3>Bước 3. Tạo mã đăng nhập Google (Client ID)</h3>
+<ol><li>Mở <a href="https://console.cloud.google.com/" target="_blank">console.cloud.google.com</a> bằng cùng tài khoản Google, tạo dự án mới, ví dụ <i>Phi T3 Alaric</i>.</li>
+<li>Vào <b>APIs &amp; Services → OAuth consent screen</b> (có nơi gọi là <b>Google Auth Platform</b>):
+<ul><li>Loại người dùng: <b>External</b>. Tên ứng dụng: <i>Phần mềm phí T3 Alaric</i>. Email hỗ trợ và email liên hệ: email của bạn. Lưu.</li>
+<li>Ở mục <b>Audience</b> (hoặc <b>Publishing status</b>): bấm <b>Publish app</b> để chuyển sang <i>In production</i>. Phần mềm chỉ xin tên và email nên không cần Google duyệt. Nếu để <i>Testing</i>, chỉ những email bạn thêm vào "Test users" mới đăng nhập được.</li></ul></li>
+<li>Vào <b>Credentials</b> (hoặc <b>Clients</b>) → <b>Create credentials → OAuth client ID</b> → loại <b>Web application</b>.</li>
+<li>Ở <b>Authorized JavaScript origins</b>, thêm đúng dòng: <code>https://ducgra98-web.github.io</code> (không có dấu / ở cuối). Bấm <b>Create</b>.</li>
+<li>Chép <b>Client ID</b> (dạng <code>123…apps.googleusercontent.com</code>).</li>
+<li>Quay lại Apps Script, dán vào dòng đầu: <code>const CLIENT_ID = 'dán-client-id-ở-đây';</code> rồi <b>Lưu</b>.</li></ol>
+<h3>Bước 4. Chạy cài đặt lần đầu</h3>
+<ol><li>Trong Apps Script, ở ô chọn hàm phía trên chọn <b>caiDat</b>, bấm <b>Run</b>.</li>
+<li>Google hỏi quyền: chọn tài khoản → nếu hiện "Google chưa xác minh ứng dụng này" thì bấm <b>Nâng cao → Đi tới … (không an toàn)</b> → <b>Cho phép</b>. Cảnh báo này xuất hiện vì đây là mã của chính bạn, chưa gửi Google duyệt.</li>
+<li>Xong sẽ có các sheet: <code>CAN_HO</code> (danh sách căn), <code>CAI_DAT</code> (đơn giá, kỳ, ngưỡng cảnh báo), <code>NGUOI_DUNG</code> (bạn đã là quản trị viên), <code>NHAT_KY</code> (lịch sử), <code>SAO_LUU</code>. Máy chủ tự sao lưu mỗi ngày lúc 1 giờ sáng.</li></ol>
+<h3>Bước 5. Triển khai thành Web app</h3>
+<ol><li>Bấm <b>Deploy → New deployment</b>, chọn loại <b>Web app</b>.</li>
+<li><b>Execute as: Me</b>. <b>Who has access: Anyone</b>. Bấm <b>Deploy</b>, cho phép quyền nếu được hỏi.</li>
+<li>Chép <b>Web app URL</b> (kết thúc bằng <code>/exec</code>).</li></ol>
+<div class="note"><b>Vì sao chọn "Anyone"?</b> Để phần mềm trên link weld-map gọi được máy chủ. Máy chủ vẫn kiểm tra từng yêu cầu: phải đăng nhập Google, đúng Client ID ở bước 3, và email phải có trong sheet NGUOI_DUNG và đang hoạt động. Không đăng nhập thì không đọc được gì.</div>
+<h3>Bước 6. Nối phần mềm với máy chủ và nạp dữ liệu</h3>
+<ol><li>Mở phần mềm → tab <b>Thiết lập</b> → mục <b>Máy chủ dùng chung</b> → dán Web app URL → <b>Kết nối</b> → <b>Đăng nhập</b> bằng tài khoản Google ở trên.</li>
+<li>Màn hình "Máy chủ chưa có dữ liệu" hiện ra: kéo file phí Excel vào (ví dụ file phí final 19/12/2026), hoặc bấm <b>Đưa … căn đang có trên trình duyệt này lên máy chủ</b> nếu trước đây bạn đã làm việc trên phần mềm bản máy.</li>
+<li>Tab <b>Quản trị</b> → <b>Thêm người dùng</b>: nhập email Google của từng nhân viên, chọn quyền, bấm <b>Lưu danh sách người dùng</b>.</li>
+<li>Tab <b>Quản trị → Link gửi nhân viên</b>: chép link này gửi cho nhân viên. Mở link một lần là phần mềm tự nối máy chủ, sau đó chỉ cần đăng nhập Google. (Cách khác: Thiết lập → Máy chủ dùng chung → dán Web app URL → Kết nối.)</li></ol>
+<div class="note"><b>Khi sửa mã máy chủ sau này</b> (ví dụ đổi số bản sao lưu giữ lại): sửa xong bấm <b>Deploy → Manage deployments → biểu tượng bút → Version: New version → Deploy</b>. Làm như vậy link /exec giữ nguyên, không phải gửi lại cho nhân viên.</div>
+
+<h2 id="b">B. Dùng hằng ngày</h2>
+<ul>
+<li><b>Đăng nhập:</b> bằng tài khoản Google. Phiên đăng nhập của Google kéo dài khoảng 1 giờ; hết hạn thì phần mềm tự hỏi đăng nhập lại, việc đang làm không mất.</li>
+<li><b>Sửa ngày nhận chìa khóa:</b> gõ ngay trong cột ngày, dạng dd/mm/yyyy, rồi nhập lý do. Bấm mã căn để sửa đủ thông tin (tên, diện tích, ngày bàn giao, ngày nhận chìa khóa, ủy thác, ghi chú, điện nước từng tháng) và nhập <b>Lý do thay đổi</b>, bắt buộc.</li>
+<li><b>Lưu:</b> mỗi lần bấm Lưu là ghi ngay lên máy chủ. Tắt trình duyệt, mất điện hay đăng xuất không làm mất những gì đã lưu.</li>
+<li><b>Đồng bộ:</b> phần mềm tự lấy dữ liệu mới mỗi 20 giây, và mỗi khi bạn quay lại tab. Muốn ngay thì Thiết lập → Đồng bộ ngay.</li>
+<li><b>Hai người cùng sửa một căn:</b> khi mở căn đang có người khác mở, phần mềm báo tên người đó. Nếu người kia lưu trước, lần lưu của bạn bị từ chối, phần mềm báo ai sửa lúc nào và tải số mới về, để không ghi đè lên nhau.</li>
+<li><b>Cập nhật từ file:</b> tab Cập nhật từ file, nạp DS giao chìa khóa hoặc file điện nước của chị Yến, chọn cách xử lý các căn lạ, bấm Áp dụng và nhập lý do.</li>
+<li><b>XUẤT EXCEL:</b> tab XUẤT EXCEL có các nút: toàn bộ căn, đã nhận chìa khóa, chưa nhận chìa khóa, có ngày bàn giao nhưng chưa nhận chìa khóa, theo tòa/tầng, theo khoảng ngày, lịch sử thêm/sửa/xóa, lịch sử xóa căn, báo cáo theo người cập nhật, và file phí đủ các sheet có công thức. Ngày trong file Excel là ô ngày thật, hiển thị dd/mm/yyyy.</li>
+</ul>
+<table><tr><th>Quyền</th><th>Được làm</th></tr>
+<tr><td>Quản trị</td><td>Mọi việc: nạp file phí, đổi đơn giá/kỳ/ngưỡng cảnh báo, xóa căn, quản lý người dùng, sao lưu và phục hồi.</td></tr>
+<tr><td>Nhập liệu</td><td>Sửa căn, sửa ngày, cập nhật từ file, thêm căn, xuất Excel.</td></tr>
+<tr><td>Chỉ xem</td><td>Xem, lọc, xuất Excel.</td></tr></table>
+
+<h2 id="c">C. Bàn giao quản trị viên</h2>
+<h3>Lịch sử thay đổi và lịch sử xóa</h3>
+<ul>
+<li>Mỗi lần lưu, máy chủ ghi vào sheet <code>NHAT_KY</code>: thời gian, email, họ tên, mã căn, nội dung, dữ liệu trước, dữ liệu sau, lý do, nguồn.</li>
+<li><b>Xem trong phần mềm:</b> tab <b>Thay đổi &amp; nhật ký</b>, lọc theo ngày, mã căn, người sửa, loại thay đổi.</li>
+<li><b>Lịch sử xóa căn:</b> tab Thay đổi &amp; nhật ký → nút <b>🗑 Xem lịch sử xóa căn</b>; hoặc XUẤT EXCEL → <b>Lịch sử xóa căn</b>. Mỗi dòng có người xóa, thời gian, lý do và toàn bộ thông tin căn trước khi xóa (tên, diện tích, ngày nhận chìa khóa, ngày bàn giao, ủy thác, ghi chú, điện nước). Căn bị xóa vẫn nằm trong sheet CAN_HO, cột "Đã xóa" = 1, nên lấy lại được.</li>
+<li>Phần mềm không có nút xóa nhật ký cho bất kỳ ai. Chỉ chủ file Google Sheets mới sửa được thẳng vào sheet; vì vậy đừng chia sẻ quyền sửa file cho người khác.</li></ul>
+<h3>Sao lưu và phục hồi</h3>
+<ul><li>Tự động mỗi ngày lúc 1 giờ sáng, giữ 30 bản mới nhất trong thư mục Drive <i>Sao lưu phí T3 Alaric</i>. Trước khi nạp file phí hoặc phục hồi, máy chủ tự sao lưu thêm một bản.</li>
+<li>Sao lưu tay: tab <b>Quản trị → Sao lưu ngay</b>.</li>
+<li>Phục hồi: tab <b>Quản trị</b> → chọn bản → <b>Phục hồi bản này</b> → nhập lý do. Danh sách căn và thiết lập trở về như lúc sao lưu; nhật ký và người dùng giữ nguyên. Mọi người tự tải lại dữ liệu.</li>
+<li>Ngoài ra Google Sheets có <b>Tệp → Nhật ký phiên bản</b> để xem lại các phiên bản cũ của file.</li></ul>
+<h3>Người dùng</h3>
+<ul><li>Thêm, đổi quyền, khóa (bỏ dấu "Hoạt động") ở tab Quản trị. Nhân viên nghỉ việc: khóa hoặc bỏ email; họ không vào được nữa dù còn link.</li>
+<li>Bạn không thể tự bỏ quyền quản trị của mình. Muốn giao lại: thêm người mới làm Quản trị, người đó vào bỏ quyền của bạn.</li></ul>
+<h3>Chuyển chủ sở hữu máy chủ</h3>
+<p>Máy chủ chạy dưới tài khoản đã triển khai ở bước 5. Nếu đổi sang tài khoản khác: chuyển quyền sở hữu file Sheets cho tài khoản mới (Chia sẻ → Chuyển quyền sở hữu), tài khoản mới mở Apps Script, chạy lại <b>caiDat</b> (không mất dữ liệu), triển khai Web app mới theo bước 5 và gửi link /exec mới cho mọi người. Client ID ở bước 3 cũng nên tạo lại trong tài khoản mới.</p>
+
+<h2 id="d">D. Khi gặp sự cố</h2>
+<table><tr><th>Báo lỗi</th><th>Cách xử lý</th></tr>
+<tr><td>"Tài khoản … chưa được cấp quyền"</td><td>Quản trị viên thêm email đó ở tab Quản trị (hoặc vào sheet NGUOI_DUNG, quyền <code>editor</code>, Hoạt động <code>Có</code>).</td></tr>
+<tr><td>"Máy chủ chưa có CLIENT_ID"</td><td>Làm lại bước 3, dán Client ID, lưu, rồi Deploy → Manage deployments → New version.</td></tr>
+<tr><td>Nút Google báo lỗi origin / "not allowed"</td><td>Kiểm tra Authorized JavaScript origins có đúng <code>https://ducgra98-web.github.io</code>. Thay đổi có thể mất vài phút mới có hiệu lực.</td></tr>
+<tr><td>"Máy chủ trả về dữ liệu lạ"</td><td>Link phải là Web app URL kết thúc bằng <code>/exec</code>, và Who has access = Anyone.</td></tr>
+<tr><td>"Mất kết nối máy chủ"</td><td>Kiểm tra mạng. Thay đổi chưa lưu thì chưa được ghi; bấm Thử lại khi có mạng.</td></tr>
+<tr><td>Căn báo "vừa được … sửa"</td><td>Có người khác sửa trước. Mở lại căn để thấy số mới, sửa lại nếu cần.</td></tr></table>
+<div class="ok">Giới hạn cần biết: mỗi lần lưu mất khoảng 1–3 giây vì đi qua máy chủ Google. Google Apps Script miễn phí đủ cho vài chục người dùng cùng lúc; nếu thấy chậm thì báo để chỉnh.</div>
+</body></html>

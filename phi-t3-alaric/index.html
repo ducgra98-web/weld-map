@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Phần mềm phí T3 Alaric v2.2</title>
+<title>Phần mềm phí T3 Alaric v3.0</title>
 <style>
 :root{--bg:#f3f5f8;--card:#fff;--line:#d9dee5;--txt:#1d2733;--mut:#6b7785;--pri:#0f5fa8;--ok:#1d7d3e;--bad:#b3261e;--warn:#9a6200;--hl:#fff7e0}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
@@ -55,15 +55,23 @@ table.grid{border-collapse:separate;border-spacing:0;font-size:12.5px;white-spac
 .fsbar{background:#fff4e0;border:1px solid #f0c987;border-radius:7px;padding:6px 10px;margin:0 0 8px;font-size:13px}.fsbox{background:#f4f8fc;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 .wb{display:inline-block;background:#fff0d6;color:#9a5a00;border-radius:4px;padding:0 4px;font-size:11px;font-weight:600}.chips2{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chipb{border:1px solid var(--line);background:#fff;border-radius:16px;padding:4px 11px;cursor:pointer;font:inherit;font-size:13px}.chipb.on{background:#0f5fa8;color:#fff;border-color:#0f5fa8}.chipb.on .muted{color:#dbe8f5}
 
+.xgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}.xcard{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}.xcard .fbar{margin:0;width:100%}
+.signbox{max-width:460px;text-align:center}.signbox #gsiBtn{display:flex;justify-content:center;margin:14px 0}
+label.reason{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:2px;margin-top:8px}label.reason input{font:inherit;font-size:13px;padding:5px 7px;border:1px solid var(--line);border-radius:5px}
+a.btn{text-decoration:none;color:inherit;display:inline-block}a.btn.light{color:#fff}
+#userTbl input{font:inherit;font-size:13px;padding:3px 5px;border:1px solid var(--line);border-radius:4px}
+@media (max-width:760px){.top{padding:10px 12px}.top h1{font-size:16px}.acts .btn{padding:5px 8px;font-size:12px}.tabs{flex-wrap:nowrap;overflow-x:auto;padding:6px 6px 0}.tab{white-space:nowrap;padding:6px 9px}main{padding:8px}.mgrid{grid-template-columns:1fr 1fr}.mgrid label.wide{grid-column:span 2}.fbar .q{min-width:0;width:100%}.fbar .grp{flex-wrap:wrap}.twrap{max-height:calc(100vh - 230px)}.cards .kpi{min-width:44%}.modal{padding:8px}.mbox{padding:10px}.xgrid{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
 <header class="top">
   <div><h1>Phí dịch vụ Tòa T3 Alaric (The Maris)</h1>
-  <div class="sub">Phần mềm v2.2 · chạy trên máy, không cần mạng, không gửi dữ liệu đi đâu · <span id="fsState"></span> · <span id="saveState" class="small2"></span></div></div>
+  <div class="sub">Phần mềm v3.0 · <span id="tagline">chạy trên máy, không cần mạng, không gửi dữ liệu đi đâu</span> · <span id="fsState"></span> · <span id="saveState" class="small2"></span></div></div>
   <div id="topActions" class="acts">
     <button class="btn light" id="undoBtn">↶ Hoàn tác</button>
     <button class="btn light" id="fsBtn">Chọn file để tự lưu…</button>
+    <a class="btn light" href="huong-dan.html" target="_blank">Hướng dẫn</a>
     <button class="btn primary" id="btnExportFull">Xuất Excel đủ các sheet</button>
   </div>
 </header>
@@ -1695,6 +1703,10 @@ function planUpdate(db, src, decisions) {
         } else newKey = clean[0];
         if (newKey !== undefined && (newKey || null) !== (cur || null)) edits.push({ id: u.id, code, field: 'key', before: cur, after: newKey || null, reason: !cur ? 'Căn mới nhận chìa khóa' : !newKey ? 'Bỏ ngày nhận chìa khóa' : 'Đổi ngày nhận chìa khóa' });
       }
+      if (roles.has('bg')) {
+        const bgs = [...new Set(list.map(x => C.parseDateVN(x.cells.bg, src.date1904)).filter(d => d.iso && !d.odd).map(d => d.iso))];
+        if (bgs.length === 1 && bgs[0] !== (u.bg || null)) edits.push({ id: u.id, code, field: 'bg', before: u.bg || null, after: bgs[0], reason: u.bg ? 'Đổi ngày bàn giao' : 'Bổ sung ngày bàn giao' });
+      }
       if (roles.has('area')) {
         const a = list.map(x => C.parseNumberVN(x.cells.area)).find(n => n.value != null);
         if (a && a.value > 0 && !C.near(a.value, u.area, 0.005)) {
@@ -1787,11 +1799,13 @@ function applyEdit(u, e) {
 }
 function fieldLabel(db, e) {
   if (e.field === 'inp') { const p = db.settings.periods.find(p => pk(p) === e.pk); return KLABEL[e.kind] + ' ' + (p ? pLabel(p) : e.pk); }
-  return ({ key: 'Ngày nhận chìa khóa', area: 'Diện tích', name: 'Chủ hộ', note: 'Ghi chú', ut: 'Ủy thác', mienTu: 'Miễn PQL từ', mienDen: 'Miễn PQL đến', stt: 'STT' })[e.field] || e.field;
+  if (e.field === '_create') return 'Thêm căn'; if (e.field === '_delete') return 'Xóa căn';
+  return ({ key: 'Ngày nhận chìa khóa', bg: 'Ngày bàn giao', area: 'Diện tích', name: 'Chủ hộ', note: 'Ghi chú', ut: 'Ủy thác', mienTu: 'Miễn PQL từ', mienDen: 'Miễn PQL đến', stt: 'STT' })[e.field] || e.field;
 }
 function fmtVal(field, v) {
   if (v == null || v === '') return '';
-  if (field === 'key' || field === 'mienTu' || field === 'mienDen') return C.isoToVN(v);
+  if (field === 'key' || field === 'bg' || field === 'mienTu' || field === 'mienDen') return C.isoToVN(v);
+  if (typeof v === 'object') return v.code ? v.code + (v.area ? ', ' + v.area + ' m²' : '') : '';
   if (field === 'ut') return v ? 'Ủy thác' : 'Không';
   if (typeof v === 'number') return C.fmtMoney(v);
   return String(v);
@@ -1802,6 +1816,7 @@ root.FeeModel = { WARN_TYPES, warnSettings, warnings, pk, pLabel, pShort, KINDS,
   makeBaseline, diffBaseline, planUpdate, applyEdit, fieldLabel, fmtVal };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script>window.GS_CODE = "/**\n * PHẦN MỀM PHÍ T3 ALARIC – MÁY CHỦ GOOGLE APPS SCRIPT (v3.0)\n * Dữ liệu nằm trong chính file Google Sheets chứa đoạn mã này.\n * Cài đặt: xem \"Hướng dẫn cài đặt\" trong phần mềm.\n *   1. Dán Client ID (OAuth, loại Web application) vào dòng CLIENT_ID bên dưới.\n *   2. Chạy hàm caiDat một lần (chọn caiDat → Run), cho phép quyền.\n *   3. Deploy → New deployment → Web app; Execute as: Me; Who has access: Anyone.\n */\nconst CLIENT_ID = 'DAN_CLIENT_ID_VAO_DAY.apps.googleusercontent.com';\nconst APP_VERSION = '3.0';\nconst SO_BAN_SAO_LUU_GIU_LAI = 30;          // giữ 30 bản sao lưu mới nhất\nconst GIO_SAO_LUU_HANG_NGAY = 1;            // 1 giờ sáng\nconst TEN_THU_MUC_SAO_LUU = 'Sao lưu phí T3 Alaric';\n\nconst SH = { CAN: 'CAN_HO', CD: 'CAI_DAT', ND: 'NGUOI_DUNG', NK: 'NHAT_KY', SL: 'SAO_LUU' };\nconst CAN_COLS = ['id', 'code', 'name', 'area', 'key', 'bg', 'ut', 'note', 'mienTu', 'mienDen', 'stt', 'inp', 'version', 'updatedAt', 'updatedBy', 'rev', 'deleted'];\nconst CAN_HDR = ['ID', 'Căn hộ', 'Họ tên chủ hộ', 'Diện tích (m²)', 'Ngày nhận chìa khóa', 'Ngày bàn giao', 'Ủy thác', 'Ghi chú', 'Miễn PQL từ', 'Miễn PQL đến', 'STT', 'Điện, nước, internet, rác theo kỳ (JSON)', 'Phiên bản', 'Sửa lúc', 'Người sửa', 'Rev', 'Đã xóa'];\nconst NK_HDR = ['Thời gian', 'Email', 'Họ tên', 'Căn hộ', 'Nội dung', 'Trước', 'Sau', 'Lý do', 'Nguồn', 'Mã thời gian'];\nconst ND_HDR = ['Email', 'Họ tên', 'Quyền (admin / editor / viewer)', 'Hoạt động (Có / Không)', 'Ghi chú'];\nconst SL_HDR = ['Thời gian', 'Tên file', 'File ID', 'Người tạo', 'Ghi chú'];\nconst CD_KEYS = [['price', 'Đơn giá PQL (đ/m²/tháng)'], ['exempt', 'Áp dụng miễn PQL (Có/Không)'], ['periods', 'Các kỳ tính (JSON)'], ['warn', 'Ngưỡng cảnh báo (JSON)'], ['version', 'Phiên bản thiết lập']];\nconst DATE_FIELDS = { key: 1, bg: 1, mienTu: 1, mienDen: 1 };\nconst ROLES = { viewer: 1, editor: 2, admin: 3 };\nconst ROLE_LABEL = { viewer: 'Chỉ xem', editor: 'Nhập liệu', admin: 'Quản trị' };\n\n/* ================= tiện ích ================= */\nfunction ss_() {\n  const id = PropertiesService.getScriptProperties().getProperty('SS_ID');\n  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();\n}\nfunction sh_(name) { const s = ss_().getSheetByName(name); if (!s) throw err_('SETUP', 'Chưa có sheet ' + name + '. Hãy chạy hàm caiDat trong Apps Script.'); return s; }\nfunction err_(code, msg) { const e = new Error(msg); e.code = code; return e; }\nfunction props_() { return PropertiesService.getScriptProperties(); }\nfunction num_(k, d) { const v = props_().getProperty(k); return v == null ? d : +v; }\nfunction nextRev_() { const r = num_('REV', 0) + 1; props_().setProperty('REV', String(r)); return r; }\nfunction tz_() { return Session.getScriptTimeZone() || 'Asia/Ho_Chi_Minh'; }\nfunction nowText_() { return Utilities.formatDate(new Date(), tz_(), 'dd/MM/yyyy HH:mm:ss'); }\nfunction nowIso_() { return Utilities.formatDate(new Date(), tz_(), \"yyyy-MM-dd'T'HH:mm:ss\"); }\nfunction pad_(n) { return (n < 10 ? '0' : '') + n; }\n/* ngày: sheet giữ dạng chữ dd/mm/yyyy; gửi về phần mềm dạng yyyy-mm-dd */\nfunction toIso_(v) {\n  if (v == null || v === '') return null;\n  if (Object.prototype.toString.call(v) === '[object Date]') return Utilities.formatDate(v, tz_(), 'yyyy-MM-dd');\n  const s = String(v).trim(); let m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(s); if (m) return s;\n  m = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(s); if (m) return m[3] + '-' + pad_(+m[2]) + '-' + pad_(+m[1]);\n  return null;\n}\nfunction toVn_(iso) { if (!iso) return ''; const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(iso); }\nfunction json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }\nfunction fmtVal_(f, v) {\n  if (v == null || v === '') return '';\n  if (DATE_FIELDS[f]) return toVn_(v);\n  if (f === 'ut') return v ? 'Ủy thác' : 'Không';\n  return String(v);\n}\n\n/* ================= cài đặt lần đầu ================= */\nfunction caiDat() {\n  const ss = SpreadsheetApp.getActiveSpreadsheet();\n  props_().setProperty('SS_ID', ss.getId());\n  const mk = (name, hdr, textCols) => {\n    let s = ss.getSheetByName(name);\n    if (!s) s = ss.insertSheet(name);\n    if (s.getLastRow() === 0) { s.getRange(1, 1, 1, hdr.length).setValues([hdr]); s.setFrozenRows(1); }\n    if (textCols) textCols.forEach(c => s.getRange(1, c, Math.max(s.getMaxRows(), 1000), 1).setNumberFormat('@'));\n    return s;\n  };\n  mk(SH.CAN, CAN_HDR, [1, 2, 3, 5, 6, 8, 9, 10, 11, 12, 15]);\n  const cd = mk(SH.CD, ['Khóa', 'Giá trị', 'Ý nghĩa'], [2]);\n  if (cd.getLastRow() < 2) {\n    const def = defaultSettings_();\n    cd.getRange(2, 1, CD_KEYS.length, 3).setValues(CD_KEYS.map(([k, l]) => [k, k === 'version' ? '1' : settingCell_(k, def[k]), l]));\n  }\n  const nd = mk(SH.ND, ND_HDR, [1]);\n  const me = Session.getEffectiveUser().getEmail();\n  if (nd.getLastRow() < 2 && me) nd.appendRow([me, 'Quản trị viên', 'admin', 'Có', 'Người cài đặt']);\n  mk(SH.NK, NK_HDR, [1, 2, 4, 6, 7]);\n  mk(SH.SL, SL_HDR, [1, 3]);\n  // xóa sheet trống mặc định nếu có\n  ['Sheet1', 'Trang tính1'].forEach(n => { const s = ss.getSheetByName(n); if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s); });\n  if (props_().getProperty('REV') == null) props_().setProperty('REV', '0');\n  if (props_().getProperty('EPOCH') == null) props_().setProperty('EPOCH', '1');\n  // sao lưu hằng ngày\n  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'saoLuuHangNgay').forEach(t => ScriptApp.deleteTrigger(t));\n  ScriptApp.newTrigger('saoLuuHangNgay').timeBased().everyDays(1).atHour(GIO_SAO_LUU_HANG_NGAY).create();\n  const msg = 'Đã cài đặt. Quản trị viên: ' + me + '. Sao lưu tự động mỗi ngày lúc ' + GIO_SAO_LUU_HANG_NGAY + ' giờ.' + (CLIENT_ID.indexOf('DAN_CLIENT_ID') === 0 ? ' CHÚ Ý: chưa dán CLIENT_ID ở dòng đầu mã.' : '');\n  Logger.log(msg); return msg;\n}\nfunction defaultSettings_() {\n  return { price: 22000, exempt: false, periods: [{ y: 2026, m: 8, util: false }, { y: 2026, m: 9, util: false }, { y: 2026, m: 10, util: true }, { y: 2026, m: 11, util: true }, { y: 2026, m: 12, util: true }], warn: { pct: 100, min: 100000 } };\n}\nfunction settingCell_(k, v) { if (k === 'exempt') return v ? 'Có' : 'Không'; if (k === 'price') return String(v); return JSON.stringify(v); }\n\n/* ================= xác thực ================= */\nfunction auth_(token, minRole) {\n  if (!token) throw err_('AUTH', 'Chưa đăng nhập.');\n  if (CLIENT_ID.indexOf('DAN_CLIENT_ID') === 0) throw err_('SETUP', 'Máy chủ chưa có CLIENT_ID. Quản trị viên cần dán Client ID vào dòng đầu mã Apps Script rồi triển khai lại.');\n  const cache = CacheService.getScriptCache();\n  const ck = 'tk_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token)).slice(0, 40);\n  let info = null; const c = cache.get(ck);\n  if (c) info = JSON.parse(c);\n  else {\n    const res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token), { muteHttpExceptions: true });\n    if (res.getResponseCode() !== 200) throw err_('AUTH', 'Phiên đăng nhập hết hạn, hãy đăng nhập lại.');\n    info = JSON.parse(res.getContentText());\n    if (info.aud !== CLIENT_ID) throw err_('AUTH', 'Mã đăng nhập không dành cho phần mềm này.');\n    if (String(info.email_verified) !== 'true') throw err_('AUTH', 'Email Google chưa được xác minh.');\n    const left = +info.exp - Math.floor(Date.now() / 1000);\n    if (left <= 0) throw err_('AUTH', 'Phiên đăng nhập hết hạn, hãy đăng nhập lại.');\n    cache.put(ck, JSON.stringify({ email: info.email, name: info.name || '', exp: +info.exp }), Math.min(600, left));\n  }\n  if (+info.exp <= Math.floor(Date.now() / 1000)) throw err_('AUTH', 'Phiên đăng nhập hết hạn, hãy đăng nhập lại.');\n  const email = String(info.email).toLowerCase();\n  const u = users_().find(x => x.email === email && x.active);\n  if (!u) throw err_('NOUSER', 'Tài khoản ' + email + ' chưa được cấp quyền dùng phần mềm. Hãy nhờ quản trị viên thêm vào danh sách người dùng.');\n  if (minRole && ROLES[u.role] < ROLES[minRole]) throw err_('ROLE', 'Tài khoản ' + email + ' (' + ROLE_LABEL[u.role] + ') không được làm thao tác này.');\n  return { email, name: u.name || info.name || email, role: u.role };\n}\nfunction users_() {\n  const s = sh_(SH.ND); const n = s.getLastRow(); if (n < 2) return [];\n  return s.getRange(2, 1, n - 1, 5).getValues().filter(r => r[0]).map(r => ({\n    email: String(r[0]).trim().toLowerCase(), name: String(r[1] || '').trim(),\n    role: ROLES[String(r[2]).trim().toLowerCase()] ? String(r[2]).trim().toLowerCase() : 'viewer',\n    active: !/^(khong|không|no|0|false)$/i.test(String(r[3]).trim()), note: String(r[4] || '')\n  }));\n}\n\n/* ================= đọc / ghi căn hộ ================= */\nfunction readUnits_() {\n  const s = sh_(SH.CAN); const n = s.getLastRow(); if (n < 2) return [];\n  return s.getRange(2, 1, n - 1, CAN_COLS.length).getValues().map((r, i) => rowToUnit_(r, i + 2)).filter(u => u.id);\n}\nfunction rowToUnit_(r, row) {\n  const u = { _row: row };\n  CAN_COLS.forEach((c, i) => u[c] = r[i]);\n  u.id = String(u.id || ''); u.code = String(u.code || ''); u.name = String(u.name || '');\n  u.area = +u.area || 0; u.ut = u.ut === true || /^(1|có|co|true|ủy thác|uy thac|x)$/i.test(String(u.ut).trim());\n  u.note = String(u.note || ''); u.stt = String(u.stt || '');\n  for (const f in DATE_FIELDS) u[f] = toIso_(u[f]);\n  try { u.inp = u.inp ? JSON.parse(u.inp) : {}; } catch (e) { u.inp = {}; }\n  u.version = +u.version || 1; u.rev = +u.rev || 0; u.deleted = u.deleted === true || String(u.deleted) === '1';\n  u.updatedAt = String(u.updatedAt || ''); u.updatedBy = String(u.updatedBy || '');\n  return u;\n}\nfunction unitToRow_(u) {\n  return CAN_COLS.map(c => {\n    const v = u[c];\n    if (DATE_FIELDS[c]) return toVn_(v);\n    if (c === 'inp') return JSON.stringify(v || {});\n    if (c === 'ut') return v ? 'Ủy thác' : '';\n    if (c === 'deleted') return v ? '1' : '';\n    if (c === 'area' || c === 'version' || c === 'rev') return +v || 0;\n    return v == null ? '' : String(v);\n  });\n}\nfunction unitSummary_(u) {\n  return [u.code, u.name || '(không tên)', (u.area || 0) + ' m²', 'Nhận CK: ' + (toVn_(u.key) || 'chưa'), 'BG: ' + (toVn_(u.bg) || 'chưa'), u.ut ? 'Ủy thác' : 'Không ủy thác', u.note ? 'Ghi chú: ' + u.note : ''].filter(Boolean).join(' | ') + ' | Điện nước: ' + JSON.stringify(u.inp || {});\n}\nfunction publicUnit_(u) { const o = {}; CAN_COLS.forEach(c => o[c] = u[c]); return o; }\nfunction readSettings_() {\n  const s = sh_(SH.CD); const n = s.getLastRow(); const def = defaultSettings_(); const out = Object.assign({}, def); let version = 1;\n  if (n >= 2) s.getRange(2, 1, n - 1, 2).getValues().forEach(([k, v]) => {\n    k = String(k);\n    if (k === 'version') version = +v || 1;\n    else if (k === 'price') out.price = +String(v).replace(/[^\\d.]/g, '') || def.price;\n    else if (k === 'exempt') out.exempt = /^(có|co|true|1)$/i.test(String(v).trim());\n    else if (k === 'periods' || k === 'warn') { try { out[k] = JSON.parse(v); } catch (e) { } }\n  });\n  return { settings: out, version };\n}\nfunction writeSettings_(st, version) {\n  const s = sh_(SH.CD);\n  s.getRange(2, 1, CD_KEYS.length, 3).setValues(CD_KEYS.map(([k, l]) => [k, k === 'version' ? String(version) : settingCell_(k, st[k]), l]));\n  props_().setProperty('SETTINGS_REV', String(nextRev_()));\n}\nfunction log_(rows) { if (!rows.length) return; const s = sh_(SH.NK); s.getRange(s.getLastRow() + 1, 1, rows.length, NK_HDR.length).setValues(rows); }\nfunction logRow_(user, code, field, before, after, reason, source) { return [nowText_(), user.email, user.name, code || '', field || '', before == null ? '' : String(before), after == null ? '' : String(after), reason || '', source || '', nowIso_()]; }\n\n/* ================= cổng web ================= */\nfunction doGet() { return json_({ ok: true, app: 'alaric-t3-phi', version: APP_VERSION, note: 'Máy chủ phần mềm phí T3 Alaric đang chạy.' }); }\nfunction doPost(e) {\n  let req = {};\n  try { req = JSON.parse(e.postData.contents || '{}'); } catch (x) { return json_({ ok: false, code: 'BAD', error: 'Yêu cầu không hợp lệ.' }); }\n  try {\n    const fn = ACTIONS[req.action];\n    if (!fn) throw err_('BAD', 'Không có thao tác ' + req.action);\n    const out = fn(req) || {}; out.ok = true; return json_(out);\n  } catch (x) { return json_({ ok: false, code: x.code || 'ERR', error: x.message || String(x) }); }\n}\nfunction withLock_(f) { const l = LockService.getScriptLock(); l.waitLock(30000); try { return f(); } finally { l.releaseLock(); } }\n\nconst ACTIONS = {\n  ping: () => ({ app: 'alaric-t3-phi', version: APP_VERSION, clientId: CLIENT_ID.indexOf('DAN_CLIENT_ID') === 0 ? '' : CLIENT_ID }),\n  me: req => ({ user: auth_(req.token) }),\n  load: req => {\n    const user = auth_(req.token); const st = readSettings_();\n    return { user, settings: st.settings, settingsVersion: st.version, units: readUnits_().filter(u => !u.deleted).map(publicUnit_), rev: num_('REV', 0), epoch: num_('EPOCH', 1), serverTime: nowIso_() };\n  },\n  sync: req => {\n    const user = auth_(req.token); const epoch = num_('EPOCH', 1);\n    if (+req.epoch !== epoch) return { reload: true, epoch };\n    const since = +req.rev || 0; const rev = num_('REV', 0);\n    const out = { user, rev, epoch, units: rev > since ? readUnits_().filter(u => u.rev > since).map(publicUnit_) : [], presence: presence_() };\n    if (num_('SETTINGS_REV', 0) > since) { const st = readSettings_(); out.settings = st.settings; out.settingsVersion = st.version; }\n    return out;\n  },\n  touch: req => {\n    const user = auth_(req.token);\n    return withLock_(() => {\n      const p = presence_(); const now = Date.now();\n      if (req.on) p[req.id] = Object.assign({}, p[req.id] || {}, { [user.email]: { name: user.name, t: now } });\n      else if (p[req.id]) { delete p[req.id][user.email]; if (!Object.keys(p[req.id]).length) delete p[req.id]; }\n      CacheService.getScriptCache().put('presence', JSON.stringify(p), 600);\n      const others = Object.entries(p[req.id] || {}).filter(([em]) => em !== user.email).map(([em, x]) => ({ email: em, name: x.name, t: x.t }));\n      return { others };\n    });\n  },\n  saveUnits: req => {\n    const user = auth_(req.token, 'editor');\n    const reason = String(req.reason || '').trim(); if (!reason) throw err_('BAD', 'Cần nhập lý do thay đổi.');\n    return withLock_(() => {\n      const s = sh_(SH.CAN); const units = readUnits_(); const byId = {}, byCode = {};\n      units.forEach(u => { byId[u.id] = u; if (!u.deleted) byCode[u.code] = u; });\n      const saved = [], conflicts = [], logs = [], dirty = [];\n      for (const ed of (req.edits || [])) {\n        const ch = ed.changes || [];\n        const create = ch.find(c => c.f === '_create'), del = ch.find(c => c.f === '_delete');\n        if (create) {\n          const nu = create.v || {}; const code = String(nu.code || '').trim();\n          if (!code) { conflicts.push({ id: ed.id, code: '', msg: 'Thiếu mã căn.' }); continue; }\n          if (byCode[code]) { conflicts.push({ id: ed.id, code, msg: 'Mã căn ' + code + ' đã có.', unit: publicUnit_(byCode[code]) }); continue; }\n          const u = { id: ed.id || code, code, name: nu.name || '', area: +nu.area || 0, key: toIso_(nu.key), bg: toIso_(nu.bg), ut: !!nu.ut, note: nu.note || '', mienTu: toIso_(nu.mienTu), mienDen: toIso_(nu.mienDen), stt: '', inp: nu.inp || {}, version: 1, updatedAt: nowText_(), updatedBy: user.email, rev: nextRev_(), deleted: false };\n          if (byId[u.id]) u.id = u.id + '#' + Date.now();\n          u._row = null; units.push(u); byId[u.id] = u; byCode[code] = u; dirty.push(u); saved.push(publicUnit_(u));\n          logs.push(logRow_(user, code, 'Thêm căn', '', code + (u.area ? ', ' + u.area + ' m²' : ''), reason, req.source));\n          continue;\n        }\n        const u = byId[ed.id];\n        if (!u || u.deleted) { conflicts.push({ id: ed.id, code: ed.code || '', msg: 'Căn không còn trong dữ liệu (có thể đã bị xóa).' }); continue; }\n        if (+ed.baseVersion !== u.version) { conflicts.push({ id: u.id, code: u.code, msg: 'Căn ' + u.code + ' vừa được ' + (u.updatedBy || 'người khác') + ' sửa lúc ' + u.updatedAt + '. Thay đổi của bạn chưa được lưu để không ghi đè.', by: u.updatedBy, at: u.updatedAt, unit: publicUnit_(u) }); continue; }\n        if (del) {\n          if (ROLES[user.role] < ROLES.admin) { conflicts.push({ id: u.id, code: u.code, msg: 'Chỉ quản trị viên được xóa căn.' }); continue; }\n          u.deleted = true; logs.push(logRow_(user, u.code, 'Xóa căn', unitSummary_(u), '(đã xóa)', reason, req.source));\n        } else {\n          for (const c of ch) {\n            if (c.f === 'inp') {\n              u.inp = u.inp || {}; u.inp[c.pk] = u.inp[c.pk] || { nuoc: 0, dien: 0, internet: 0, rac: 0 };\n              const b = +u.inp[c.pk][c.k] || 0; const a = +c.v || 0; if (b === a) continue;\n              u.inp[c.pk][c.k] = a; logs.push(logRow_(user, u.code, c.label || (c.k + ' ' + c.pk), b, a, reason, req.source));\n            } else if (['name', 'area', 'key', 'bg', 'ut', 'note', 'mienTu', 'mienDen'].indexOf(c.f) >= 0) {\n              let a = c.v; if (DATE_FIELDS[c.f]) a = toIso_(a); else if (c.f === 'area') a = +a || 0; else if (c.f === 'ut') a = !!a; else a = a == null ? '' : String(a);\n              const b = u[c.f]; if ((b == null ? '' : b) === (a == null ? '' : a)) continue;\n              u[c.f] = a; logs.push(logRow_(user, u.code, c.label || c.f, fmtVal_(c.f, b), fmtVal_(c.f, a), reason, req.source));\n            }\n          }\n        }\n        u.version += 1; u.updatedAt = nowText_(); u.updatedBy = user.email; u.rev = nextRev_();\n        dirty.push(u); saved.push(publicUnit_(u));\n      }\n      for (const u of dirty) {\n        if (u._row) s.getRange(u._row, 1, 1, CAN_COLS.length).setValues([unitToRow_(u)]);\n        else { const r = s.getLastRow() + 1; s.getRange(r, 1, 1, CAN_COLS.length).setValues([unitToRow_(u)]); u._row = r; }\n      }\n      log_(logs);\n      return { saved, conflicts, rev: num_('REV', 0) };\n    });\n  },\n  saveSettings: req => {\n    const user = auth_(req.token, 'admin');\n    const reason = String(req.reason || '').trim(); if (!reason) throw err_('BAD', 'Cần nhập lý do thay đổi.');\n    return withLock_(() => {\n      const cur = readSettings_();\n      if (+req.baseVersion !== cur.version) throw err_('CONFLICT', 'Thiết lập vừa được người khác đổi. Hãy tải lại rồi làm lại.');\n      const st = req.settings || {}; const ver = cur.version + 1;\n      writeSettings_({ price: +st.price || cur.settings.price, exempt: !!st.exempt, periods: st.periods || cur.settings.periods, warn: st.warn || cur.settings.warn }, ver);\n      log_([logRow_(user, '', req.label || 'Thiết lập', req.before, req.after, reason, 'Thiết lập')]);\n      const n = readSettings_(); return { settings: n.settings, settingsVersion: n.version, rev: num_('REV', 0) };\n    });\n  },\n  importAll: req => {\n    const user = auth_(req.token, 'admin');\n    const reason = String(req.reason || '').trim(); if (!reason) throw err_('BAD', 'Cần nhập lý do.');\n    const list = req.units || []; if (!list.length) throw err_('BAD', 'Không có căn nào để nạp.');\n    return withLock_(() => {\n      const had = readUnits_().filter(u => !u.deleted).length;\n      let backup = null; if (had) backup = makeBackup_('Trước khi nạp file ' + (req.source || ''), user.email);\n      const s = sh_(SH.CAN); const n = s.getLastRow(); if (n > 1) s.getRange(2, 1, n - 1, CAN_COLS.length).clearContent();\n      const rev = nextRev_(); const t = nowText_();\n      const rows = list.map(x => unitToRow_({ id: x.id || x.code, code: x.code, name: x.name || '', area: +x.area || 0, key: toIso_(x.key), bg: toIso_(x.bg), ut: !!x.ut, note: x.note || '', mienTu: toIso_(x.mienTu), mienDen: toIso_(x.mienDen), stt: x.stt || '', inp: x.inp || {}, version: 1, updatedAt: t, updatedBy: user.email, rev, deleted: false }));\n      s.getRange(2, 1, rows.length, CAN_COLS.length).setValues(rows);\n      if (req.settings) { const cur = readSettings_(); writeSettings_(Object.assign({}, cur.settings, req.settings), cur.version + 1); }\n      props_().setProperty('EPOCH', String(num_('EPOCH', 1) + 1));\n      log_([logRow_(user, '', 'Nạp toàn bộ dữ liệu', had ? had + ' căn' : '', list.length + ' căn', reason, req.source || '')]);\n      return { count: rows.length, backup, epoch: num_('EPOCH', 1) };\n    });\n  },\n  log: req => {\n    auth_(req.token);\n    const s = sh_(SH.NK); const n = s.getLastRow(); if (n < 2) return { log: [], total: 0 };\n    const rows = s.getRange(2, 1, n - 1, NK_HDR.length).getValues();\n    const from = req.from || '', to = req.to ? req.to + 'T99' : '', code = String(req.code || '').trim().toUpperCase(), em = String(req.email || '').trim().toLowerCase(), kind = String(req.kind || '');\n    let out = rows.map(r => ({ t: String(r[9] || ''), time: String(r[0]), email: String(r[1]), name: String(r[2]), code: String(r[3]), field: String(r[4]), before: String(r[5]), after: String(r[6]), reason: String(r[7]), src: String(r[8]) }))\n      .filter(x => (!from || x.t >= from) && (!to || x.t <= to) && (!code || x.code.toUpperCase().indexOf(code) >= 0) && (!em || x.email.indexOf(em) >= 0) && (!kind || (kind === 'delete' ? /^Xóa căn/.test(x.field) : kind === 'add' ? /^Thêm căn/.test(x.field) : kind === 'key' ? /chìa khóa/.test(x.field) : true)));\n    const total = out.length; out.reverse(); const lim = +req.limit || 5000; if (out.length > lim) out = out.slice(0, lim);\n    return { log: out, total };\n  },\n  users: req => { auth_(req.token, 'admin'); return { users: users_() }; },\n  saveUsers: req => {\n    const user = auth_(req.token, 'admin');\n    const list = (req.users || []).map(u => ({ email: String(u.email || '').trim().toLowerCase(), name: String(u.name || '').trim(), role: ROLES[u.role] ? u.role : 'viewer', active: u.active !== false, note: String(u.note || '') })).filter(u => /@/.test(u.email));\n    if (!list.some(u => u.email === user.email && u.role === 'admin' && u.active)) throw err_('BAD', 'Không thể bỏ quyền quản trị của chính bạn.');\n    const seen = {}; for (const u of list) { if (seen[u.email]) throw err_('BAD', 'Email ' + u.email + ' bị trùng.'); seen[u.email] = 1; }\n    return withLock_(() => {\n      const old = users_(); const s = sh_(SH.ND); const n = s.getLastRow(); if (n > 1) s.getRange(2, 1, n - 1, 5).clearContent();\n      if (list.length) s.getRange(2, 1, list.length, 5).setValues(list.map(u => [u.email, u.name, u.role, u.active ? 'Có' : 'Không', u.note]));\n      const desc = x => x.email + ' (' + x.role + (x.active ? '' : ', khóa') + ')';\n      const logs = [];\n      list.forEach(u => { const o = old.find(x => x.email === u.email); if (!o) logs.push(logRow_(user, '', 'Thêm người dùng', '', desc(u), req.reason || 'Quản trị người dùng', 'Quản trị')); else if (o.role !== u.role || o.active !== u.active || o.name !== u.name) logs.push(logRow_(user, '', 'Sửa người dùng', desc(o), desc(u), req.reason || 'Quản trị người dùng', 'Quản trị')); });\n      old.forEach(o => { if (!list.find(u => u.email === o.email)) logs.push(logRow_(user, '', 'Bỏ người dùng', desc(o), '', req.reason || 'Quản trị người dùng', 'Quản trị')); });\n      log_(logs); return { users: users_() };\n    });\n  },\n  backups: req => { auth_(req.token, 'admin'); return { backups: backups_() }; },\n  backupNow: req => { const user = auth_(req.token, 'admin'); return withLock_(() => ({ backup: makeBackup_(req.note || 'Sao lưu thủ công', user.email), backups: backups_() })); },\n  restore: req => {\n    const user = auth_(req.token, 'admin');\n    const reason = String(req.reason || '').trim(); if (!reason) throw err_('BAD', 'Cần nhập lý do phục hồi.');\n    return withLock_(() => {\n      const b = backups_().find(x => x.fileId === req.fileId); if (!b) throw err_('BAD', 'Không tìm thấy bản sao lưu.');\n      const src = SpreadsheetApp.openById(b.fileId);\n      const safety = makeBackup_('Trước khi phục hồi bản ' + b.time, user.email);\n      [SH.CAN, SH.CD].forEach(name => {\n        const from = src.getSheetByName(name); if (!from) throw err_('BAD', 'Bản sao lưu thiếu sheet ' + name);\n        const to = sh_(name); const n = to.getLastRow(); if (n > 1) to.getRange(2, 1, n - 1, to.getLastColumn() || 1).clearContent();\n        const fn = from.getLastRow(), fc = from.getLastColumn(); if (fn > 1) to.getRange(2, 1, fn - 1, fc).setValues(from.getRange(2, 1, fn - 1, fc).getValues());\n      });\n      const rev = nextRev_(); const s = sh_(SH.CAN); const n = s.getLastRow();\n      if (n > 1) { const rc = CAN_COLS.indexOf('rev') + 1; s.getRange(2, rc, n - 1, 1).setValues(Array(n - 1).fill([rev])); }\n      props_().setProperty('SETTINGS_REV', String(rev));\n      props_().setProperty('EPOCH', String(num_('EPOCH', 1) + 1));\n      log_([logRow_(user, '', 'Phục hồi từ bản sao lưu', '', b.name + ' (' + b.time + ')', reason, 'Quản trị')]);\n      return { restored: b, safety, epoch: num_('EPOCH', 1) };\n    });\n  }\n};\n\n/* ================= đang sửa (cảnh báo sửa trùng) ================= */\nfunction presence_() {\n  const raw = CacheService.getScriptCache().get('presence'); let p = {};\n  try { p = raw ? JSON.parse(raw) : {}; } catch (e) { p = {}; }\n  const lim = Date.now() - 3 * 60 * 1000;\n  for (const id in p) { for (const em in p[id]) if (p[id][em].t < lim) delete p[id][em]; if (!Object.keys(p[id]).length) delete p[id]; }\n  return p;\n}\n\n/* ================= sao lưu ================= */\nfunction backups_() {\n  const s = sh_(SH.SL); const n = s.getLastRow(); if (n < 2) return [];\n  return s.getRange(2, 1, n - 1, 5).getValues().filter(r => r[2]).map((r, i) => ({ row: i + 2, time: String(r[0]), name: String(r[1]), fileId: String(r[2]), by: String(r[3]), note: String(r[4]) })).reverse();\n}\nfunction folder_() {\n  const it = DriveApp.getFoldersByName(TEN_THU_MUC_SAO_LUU);\n  return it.hasNext() ? it.next() : DriveApp.createFolder(TEN_THU_MUC_SAO_LUU);\n}\nfunction makeBackup_(note, by) {\n  const src = ss_(); const t = nowText_();\n  const name = 'Sao lưu phí T3 Alaric ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH.mm.ss');\n  const dst = SpreadsheetApp.create(name);\n  [SH.CAN, SH.CD, SH.ND, SH.NK].forEach(n => { const sh = src.getSheetByName(n); if (sh) sh.copyTo(dst).setName(n); });\n  dst.getSheets().forEach(sh => { if ([SH.CAN, SH.CD, SH.ND, SH.NK].indexOf(sh.getName()) < 0 && dst.getSheets().length > 1) dst.deleteSheet(sh); });\n  DriveApp.getFileById(dst.getId()).moveTo(folder_());\n  sh_(SH.SL).appendRow([t, name, dst.getId(), by || 'Hệ thống', note || '']);\n  pruneBackups_();\n  return { time: t, name, fileId: dst.getId(), by: by || 'Hệ thống', note: note || '' };\n}\nfunction pruneBackups_() {\n  const list = backups_(); if (list.length <= SO_BAN_SAO_LUU_GIU_LAI) return;\n  const s = sh_(SH.SL);\n  list.slice(SO_BAN_SAO_LUU_GIU_LAI).sort((a, b) => b.row - a.row).forEach(b => {\n    try { DriveApp.getFileById(b.fileId).setTrashed(true); } catch (e) { }\n    s.deleteRow(b.row);\n  });\n}\n/** Chạy tự động mỗi ngày (đặt bởi caiDat). */\nfunction saoLuuHangNgay() { withLock_(() => makeBackup_('Tự động hằng ngày', 'Hệ thống')); }\n/** Chạy tay trong Apps Script để thử: tạo một bản sao lưu ngay. */\nfunction saoLuuNgay() { return makeBackup_('Chạy tay trong Apps Script', Session.getEffectiveUser().getEmail()); }\n";</script>
 <script>/* ============================================================
    XUẤT EXCEL CÓ CÔNG THỨC – Phần mềm phí T3 Alaric
    ============================================================ */
@@ -2148,6 +2163,7 @@ function load() {
 function upgrade(db) { const d = M.newDB(); for (const k in d) if (db[k] == null) db[k] = d[k]; db.ui = Object.assign({ filters: {}, presets: [] }, db.ui || {}); db.ui.filters = db.ui.filters || {}; db.ui.presets = db.ui.presets || []; return db; }
 function save() {
   if (!app.db) return;
+  if (app.db.cloud) { try { localStorage.setItem(KEY + '_cloudui', JSON.stringify({ ui: app.db.ui, baseline: app.db.baseline })); } catch (e) { } return; }
   app.db.savedAt = M.nowISO(); fsQueue();
   try { localStorage.setItem(KEY, JSON.stringify(app.db)); $('#saveState').textContent = 'Đã lưu trên trình duyệt lúc ' + M.fmtNow(app.db.savedAt).slice(11); $('#saveState').className = 'saved'; }
   catch (e) {
@@ -2184,9 +2200,12 @@ async function fsWriteNow() {
   })();
   return FS.writing;
 }
-function fsQueue() { if (FS.state !== 'ok') return; clearTimeout(FS.timer); FS.timer = setTimeout(fsWriteNow, 600); fsShow(true); }
+function fsQueue() { if (FS.state !== 'ok' || (app.db && app.db.cloud)) return; clearTimeout(FS.timer); FS.timer = setTimeout(fsWriteNow, 600); fsShow(true); }
 function fsShow(pending) {
   const b = $('#fsBtn'), st = $('#fsState'); if (!b || !st) return;
+  const tg = $('#tagline'); if (tg) tg.textContent = cloudOn() ? 'dữ liệu dùng chung trên Google Sheets' : 'chạy trên máy, không cần mạng, không gửi dữ liệu đi đâu';
+  const ub = $('#undoBtn'); if (ub) ub.style.display = cloudOn() ? 'none' : '';
+  if (cloudOn()) { b.textContent = CL.user ? 'Đăng xuất' : 'Đăng nhập'; st.className = CL.online ? 'saved' : 'unsaved'; st.textContent = !CL.online ? 'Mất kết nối máy chủ, thay đổi chưa lưu được' : CL.user ? '☁ ' + (CL.user.name || CL.user.email) + ' (' + ROLE_VN[CL.user.role] + ') · đồng bộ lúc ' + M.fmtNow(CL.syncAt).slice(11) : '☁ Máy chủ chung · chưa đăng nhập'; const ss = $('#saveState'); if (ss) ss.textContent = ''; return; }
   if (!FS.supported) { b.textContent = 'Lưu ra file'; st.textContent = ''; return; }
   if (FS.state === 'ok') { b.textContent = 'File lưu: ' + FS.name; st.className = 'saved'; st.textContent = pending ? 'Đang lưu vào ' + FS.name + '…' : (FS.lastAt ? 'Đã lưu lúc ' + M.fmtNow(FS.lastAt).slice(11) + ' vào ' + FS.name : 'Tự lưu vào ' + FS.name); }
   else if (FS.state === 'needPerm') { b.textContent = 'Bấm để tiếp tục tự lưu vào ' + FS.name; st.className = 'unsaved'; st.textContent = 'Chưa tự lưu vào file (cần bạn cho phép lại)'; }
@@ -2249,7 +2268,7 @@ async function fsInit() {
   } catch (e) { console.warn('fsInit', e); }
   fsShow();
 }
-function fsButton() { if (!FS.supported) return saveToFile(); if (FS.state === 'ok') { app.tab = 'set'; render(); return; } if (FS.state === 'needPerm' || FS.state === 'error') return fsResume(); return fsPickNew(); }
+function fsButton() { if (cloudOn()) { if (CL.user) { if (confirmBox('Đăng xuất khỏi phần mềm?')) signOut(); } else showSignin(); return; } if (!FS.supported) return saveToFile(); if (FS.state === 'ok') { app.tab = 'set'; render(); return; } if (FS.state === 'needPerm' || FS.state === 'error') return fsResume(); return fsPickNew(); }
 function fsPanel() {
   if (!FS.supported) return '<div class="warnbox">Trình duyệt này không cho trang web ghi thẳng vào file trên máy, nên chưa tự lưu vào file được. Hãy mở bằng Chrome hoặc Edge trên máy tính; trong lúc này dùng nút "Lưu ra file".</div>';
   let h = '<div class="fsbox">';
@@ -2259,25 +2278,221 @@ function fsPanel() {
   return h + '</div>';
 }
 
+/* ---------- MÁY CHỦ DÙNG CHUNG (Google Sheets + Apps Script) ---------- */
+const CKEY = 'alaric_t3_phi_cloud';
+const CL = { cfg: (() => { try { return JSON.parse(localStorage.getItem(CKEY) || '{}'); } catch (e) { return {}; } })(), token: null, exp: 0, user: null, clientId: '', rev: 0, epoch: 0, settingsVersion: 0, log: null, logTotal: 0, users: null, backups: null, syncAt: '', online: true, presence: {}, waiters: [], err: '', timer: null, conflicts: [] };
+const cloudOn = () => !!CL.cfg.url;
+const canEdit = () => !cloudOn() || !!(CL.user && (CL.user.role === 'editor' || CL.user.role === 'admin'));
+const isAdmin = () => !cloudOn() || !!(CL.user && CL.user.role === 'admin');
+const ROLE_VN = { admin: 'Quản trị', editor: 'Nhập liệu', viewer: 'Chỉ xem' };
+function cfgSave() { localStorage.setItem(CKEY, JSON.stringify(CL.cfg)); }
+function jwtExp(t) { try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { return 0; } }
+function setNet(ok) { CL.online = ok; fsShow(); }
+async function rawApi(action, data, url) {
+  let res;
+  try { res = await fetch(url || CL.cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: CL.token }, data || {})), redirect: 'follow' }); }
+  catch (e) { const x = new Error('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.'); x.code = 'NET'; throw x; }
+  const txt = await res.text(); let j;
+  try { j = JSON.parse(txt); } catch (e) { const x = new Error('Máy chủ trả về dữ liệu lạ. Kiểm tra đường link Web app (kết thúc bằng /exec) và quyền truy cập "Anyone".'); x.code = 'NET'; throw x; }
+  return j;
+}
+async function api(action, data) {
+  await ensureToken();
+  let j;
+  try { j = await rawApi(action, data); } catch (e) { setNet(false); throw e; }
+  setNet(true);
+  if (!j.ok && j.code === 'AUTH') { CL.token = null; sessionStorage.removeItem(CKEY + '_tk'); await ensureToken(); j = await rawApi(action, data); }
+  if (!j.ok) { const e = new Error(j.error || 'Lỗi máy chủ'); e.code = j.code; if (j.code === 'NOUSER') { CL.err = j.error; signOut(true); } throw e; }
+  return j;
+}
+/* --- đăng nhập Google (Google Identity Services) --- */
+function loadGis() {
+  return new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.id) return res();
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => res(); s.onerror = () => rej(new Error('Không tải được phần đăng nhập Google. Kiểm tra mạng.'));
+    document.head.appendChild(s);
+  });
+}
+let gisInit = false;
+function gisSetup() {
+  if (gisInit || !CL.clientId || !(window.google && google.accounts)) return;
+  google.accounts.id.initialize({ client_id: CL.clientId, callback: r => onCredential(r.credential), auto_select: true, cancel_on_tap_outside: false });
+  gisInit = true;
+}
+function onCredential(tok) {
+  CL.token = tok; CL.exp = jwtExp(tok); CL.err = '';
+  try { sessionStorage.setItem(CKEY + '_tk', tok); } catch (e) { }
+  hideSignin(); const w = CL.waiters; CL.waiters = []; w.forEach(f => f());
+}
+function tokenOk() { return CL.token && CL.exp - Date.now() / 1000 > 120; }
+function ensureToken() {
+  if (tokenOk()) return Promise.resolve();
+  return new Promise(res => { CL.waiters.push(res); showSignin(); });
+}
+function showSignin() {
+  let box = document.getElementById('signin');
+  if (!box) { box = document.createElement('div'); box.id = 'signin'; box.className = 'modal'; document.body.appendChild(box); }
+  box.innerHTML = '<div class="mbox signbox"><h2>Đăng nhập</h2><p>Dùng tài khoản Google đã được quản trị viên cấp quyền để vào phần mềm phí T3 Alaric dùng chung.</p><div id="gsiBtn"></div>' + (CL.err ? '<p class="badtxt">' + esc(CL.err) + '</p>' : '') + '<p class="muted small">Chỉ lấy tên và email để biết ai cập nhật. Không cần mật khẩu riêng cho phần mềm.</p><div class="row"><button class="btn ghost" data-act="cloudOff">Không dùng máy chủ, làm trên máy này</button></div></div>';
+  box.style.display = 'flex';
+  box.onclick = e => { const a = e.target.closest('[data-act="cloudOff"]'); if (a) cloudDisconnect(); };
+  loadGis().then(() => { gisSetup(); const b = document.getElementById('gsiBtn'); if (b && window.google) { google.accounts.id.renderButton(b, { theme: 'filled_blue', size: 'large', text: 'signin_with', locale: 'vi' }); google.accounts.id.prompt(); } })
+    .catch(e => { const b = document.getElementById('gsiBtn'); if (b) b.innerHTML = '<p class="badtxt">' + esc(e.message) + '</p>'; });
+}
+function hideSignin() { const b = document.getElementById('signin'); if (b) b.style.display = 'none'; }
+function signOut(keepErr) {
+  try { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch (e) { }
+  CL.token = null; CL.user = null; CL.exp = 0; sessionStorage.removeItem(CKEY + '_tk'); if (!keepErr) CL.err = '';
+  clearInterval(CL.timer); app.db = null; render(); cloudBoot();
+}
+function cloudDisconnect() {
+  clearInterval(CL.timer); CL.cfg = {}; cfgSave(); CL.token = null; CL.user = null; sessionStorage.removeItem(CKEY + '_tk'); hideSignin();
+  CL.waiters = []; app.db = load(); if (app.db) recompute(); render(); fsShow(); toast('Đã chuyển về dùng trên máy này.', 'ok');
+}
+async function cloudConnect(url) {
+  url = String(url || '').trim();
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('Đường link phải là link Web app của Google Apps Script, bắt đầu bằng https://script.google.com/', 'err'); return; }
+  busy(true, 'Đang kiểm tra máy chủ…');
+  try {
+    const r = await rawApi('ping', {}, url);
+    if (!r.ok || r.app !== 'alaric-t3-phi') throw new Error('Link này không phải máy chủ của phần mềm phí T3 Alaric.');
+    if (!r.clientId) throw new Error('Máy chủ chưa có CLIENT_ID. Dán Client ID vào dòng đầu mã Apps Script rồi triển khai lại (xem Hướng dẫn).');
+    CL.cfg = { url }; cfgSave(); toast('Đã kết nối máy chủ. Hãy đăng nhập bằng tài khoản Google.', 'ok');
+    cloudBoot();
+  } catch (e) { toast(e.message, 'err'); }
+  finally { busy(false); }
+}
+async function cloudBoot() {
+  if (!cloudOn()) return;
+  fsShow(); render();
+  try {
+    const r = await rawApi('ping', {});
+    CL.clientId = r.clientId || '';
+    if (!CL.clientId) { CL.err = 'Máy chủ chưa có CLIENT_ID. Quản trị viên cần làm bước 3 trong Hướng dẫn cài đặt.'; }
+    setNet(true);
+  } catch (e) { setNet(false); CL.err = e.message; }
+  const saved = sessionStorage.getItem(CKEY + '_tk'); if (saved && jwtExp(saved) - Date.now() / 1000 > 120) { CL.token = saved; CL.exp = jwtExp(saved); }
+  try { await cloudLoad(); } catch (e) { toast(e.message, 'err'); render(); }
+}
+function fromServer(u) { return { id: u.id, code: u.code, name: u.name || '', area: +u.area || 0, key: u.key || null, bg: u.bg || null, ut: !!u.ut, note: u.note || '', mienTu: u.mienTu || null, mienDen: u.mienDen || null, stt: u.stt || '', inp: u.inp || {}, version: u.version, updatedAt: u.updatedAt || '', updatedBy: u.updatedBy || '' }; }
+function cloudUiLoad() { try { return JSON.parse(localStorage.getItem(KEY + '_cloudui') || '{}'); } catch (e) { return {}; } }
+async function cloudLoad() {
+  busy(true, 'Đang tải dữ liệu từ máy chủ…');
+  try {
+    const r = await api('load');
+    CL.user = r.user; CL.rev = r.rev; CL.epoch = r.epoch; CL.settingsVersion = r.settingsVersion;
+    const keep = app.db && app.db.cloud ? app.db : null; const prefs = cloudUiLoad();
+    const db = M.newDB(); db.cloud = true;
+    db.settings = Object.assign(db.settings, r.settings);
+    db.units = r.units.map(fromServer);
+    db.ui = Object.assign({ filters: {}, presets: [] }, (keep && keep.ui) || prefs.ui || {});
+    db.baseline = (keep && keep.baseline) || prefs.baseline || null;
+    db.importReport = keep ? keep.importReport : null;
+    if (!db.baseline && db.units.length) db.baseline = M.makeBaseline(db, M.computeAll(db), 'Lúc mở phần mềm ' + M.fmtNow(M.nowISO()));
+    app.db = db; recompute(); CL.log = null; CL.syncAt = M.nowISO();
+    clearInterval(CL.timer); CL.timer = setInterval(cloudSync, 20000);
+    render(); fsShow();
+  } finally { busy(false); }
+}
+function mergeUnits(list) {
+  let n = 0;
+  for (const s of list || []) {
+    const i = app.db.units.findIndex(u => u.id === s.id);
+    if (s.deleted) { if (i >= 0) { app.db.units.splice(i, 1); n++; } continue; }
+    const u = fromServer(s);
+    if (i >= 0) { if (app.db.units[i].version !== u.version) { app.db.units[i] = u; n++; } } else { app.db.units.push(u); n++; }
+  }
+  return n;
+}
+let syncing = false;
+async function cloudSync(force) {
+  if (!cloudOn() || !CL.user || syncing || !tokenOk()) return;
+  if (!force && document.visibilityState === 'hidden') return;
+  syncing = true;
+  try {
+    const r = await api('sync', { rev: CL.rev, epoch: CL.epoch });
+    if (r.reload) { syncing = false; toast('Dữ liệu trên máy chủ vừa được nạp lại hoặc phục hồi, đang tải lại.', 'ok'); return cloudLoad(); }
+    let n = mergeUnits(r.units);
+    if (r.settings) { app.db.settings = Object.assign(app.db.settings, r.settings); CL.settingsVersion = r.settingsVersion; n++; }
+    CL.rev = r.rev; CL.presence = r.presence || {}; CL.syncAt = M.nowISO(); if (r.user) CL.user = r.user;
+    if (n) { recompute(); if (app.edit) { const cur = unitById(app.edit.id); if (cur && cur.version !== app.edit.baseVersion) { app.edit.changedBy = cur.updatedBy + ' lúc ' + cur.updatedAt; renderModalStatus(); } } else render(); }
+    fsShow();
+  } catch (e) { console.warn('sync', e); }
+  finally { syncing = false; }
+}
+function toChange(e) {
+  if (e.field === 'inp') return { f: 'inp', pk: e.pk, k: e.kind, v: e.after, label: M.fieldLabel(app.db, e) };
+  if (e.field === '_create') return { f: '_create', v: e.after };
+  if (e.field === '_delete') return { f: '_delete' };
+  return { f: e.field, v: e.after, label: M.fieldLabel(app.db, e) };
+}
+async function cloudCommit(label, src, edits, opts) {
+  if (!canEdit()) { toast('Tài khoản của bạn chỉ được xem.', 'err'); render(); return false; }
+  let reason = String(opts.reason || '').trim();
+  if (!reason) { reason = String(window.prompt('Lý do thay đổi (bắt buộc): ' + label, opts.defReason || '') || '').trim(); if (!reason) { toast('Chưa lưu vì chưa nhập lý do thay đổi.', 'err'); render(); return false; } }
+  busy(true, 'Đang lưu lên máy chủ…');
+  try {
+    if (opts.settings) {
+      if (!isAdmin()) throw new Error('Chỉ quản trị viên được đổi thiết lập.');
+      const old = M.clone(app.db.settings); opts.apply(); const ns = M.clone(app.db.settings); app.db.settings = old;
+      const e0 = edits[0] || {};
+      const r = await api('saveSettings', { baseVersion: CL.settingsVersion, settings: ns, reason, label: e0.label || label, before: M.fmtVal(e0.field, e0.before), after: M.fmtVal(e0.field, e0.after) });
+      app.db.settings = Object.assign(app.db.settings, r.settings); CL.settingsVersion = r.settingsVersion;
+    } else {
+      const groups = {};
+      for (const e of edits) { const g = groups[e.id] || (groups[e.id] = { id: e.id, code: e.code, baseVersion: (unitById(e.id) || {}).version, changes: [] }); g.changes.push(toChange(e)); }
+      const list = Object.values(groups); let saved = [], conflicts = [];
+      for (let i = 0; i < list.length; i += 150) { const r = await api('saveUnits', { edits: list.slice(i, i + 150), reason, source: src || 'Sửa trực tiếp' }); saved = saved.concat(r.saved); conflicts = conflicts.concat(r.conflicts); }
+      mergeUnits(saved); mergeUnits(conflicts.map(c => c.unit).filter(Boolean));
+      CL.conflicts = conflicts.map(c => c.msg);
+      if (conflicts.length) toast(conflicts.length + ' căn chưa lưu vì có người khác vừa sửa. Xem thông báo ở đầu trang.', 'err');
+      CL.log = null;
+      if (!saved.length) { recompute(); render(); return false; }
+    }
+    recompute(); saveSoon(); render(); return true;
+  } catch (e) { toast(e.message || String(e), 'err'); recompute(); render(); return false; }
+  finally { busy(false); }
+}
+async function uploadAll(db, reason, source) {
+  const units = db.units.map(u => ({ id: u.id, code: u.code, name: u.name, area: u.area, key: u.key, bg: u.bg || null, ut: !!u.ut, note: u.note || '', mienTu: u.mienTu || null, mienDen: u.mienDen || null, stt: u.stt || '', inp: u.inp || {} }));
+  const r = await api('importAll', { units, settings: db.settings, reason, source });
+  return r;
+}
+/* nhật ký chung (máy chủ hoặc trên máy) */
+function normLog(list, cloud) {
+  return (list || []).map(e => cloud ? e : { t: String(e.t || '').replace(' ', 'T'), time: M.fmtNow(e.t), email: 'Máy này', name: '', code: e.code, field: e.field, before: e.before, after: e.after, reason: e.reason || '', src: e.src || '' });
+}
+async function getLog(q) {
+  q = q || {};
+  if (cloudOn()) { const r = await api('log', q); return { log: r.log, total: r.total }; }
+  let l = normLog(app.db.log).filter(e => (!q.from || e.t >= q.from) && (!q.to || e.t <= q.to + 'T99') && (!q.code || (e.code || '').toUpperCase().includes(q.code.toUpperCase())));
+  l = l.reverse(); return { log: l, total: l.length };
+}
+function presenceFor(id) { const p = (CL.presence || {})[id] || {}; return Object.entries(p).filter(([em]) => !CL.user || em !== CL.user.email).map(([em, x]) => x.name || em); }
+
 /* ---------- ghi thay đổi + nhật ký + hoàn tác ---------- */
 function unitById(id) { return app.db.units.find(u => u.id === id); }
 function commit(label, src, edits, opts) {
   opts = opts || {};
+  if (app.db && app.db.cloud) return cloudCommit(label, src, edits, opts);
   const db = app.db; const ids = [...new Set(edits.map(e => e.id).filter(Boolean))];
-  const undo = { label, t: M.nowISO(), units: ids.map(id => M.clone(unitById(id))) };
+  const undo = { label, t: M.nowISO(), units: ids.map(id => unitById(id) ? M.clone(unitById(id)) : null).filter(Boolean), created: edits.filter(e => e.field === '_create').map(e => e.id) };
   if (opts.settings) undo.settings = M.clone(db.settings);
   db.undo.push(undo); if (db.undo.length > 15) db.undo.shift();
   const t = M.nowISO();
   for (const e of edits) {
-    if (e.id) { M.applyEdit(unitById(e.id), e); }
-    db.log.push({ t, code: e.code || '', field: e.label || M.fieldLabel(db, e), before: M.fmtVal(e.field, e.before), after: M.fmtVal(e.field, e.after), src: src || 'Sửa trực tiếp', reason: e.reason || '' });
+    if (e.field === '_create') db.units.push(Object.assign({ name: '', key: null, bg: null, ut: false, note: '', mienTu: null, mienDen: null, inp: {} }, e.after));
+    else if (e.field === '_delete') { const i = db.units.findIndex(u => u.id === e.id); if (i >= 0) db.units.splice(i, 1); }
+    else if (e.id) { M.applyEdit(unitById(e.id), e); }
+    db.log.push({ t, code: e.code || '', field: e.label || M.fieldLabel(db, e), before: M.fmtVal(e.field, e.before), after: M.fmtVal(e.field, e.after), src: src || 'Sửa trực tiếp', reason: opts.reason || e.reason || '' });
   }
   if (opts.apply) opts.apply();
-  recompute(); saveSoon(); render();
+  recompute(); saveSoon(); render(); return true;
 }
 function undoLast() {
   const db = app.db; const u = db.undo.pop(); if (!u) { toast('Không còn thao tác để hoàn tác.'); return; }
-  for (const old of u.units) { const i = db.units.findIndex(x => x.id === old.id); if (i >= 0) db.units[i] = old; }
+  for (const old of u.units) { const i = db.units.findIndex(x => x.id === old.id); if (i >= 0) db.units[i] = old; else db.units.push(old); }
+  for (const id of (u.created || [])) { const i = db.units.findIndex(x => x.id === id); if (i >= 0) db.units.splice(i, 1); }
   if (u.settings) db.settings = u.settings;
   db.log.push({ t: M.nowISO(), code: '', field: 'Hoàn tác', before: '', after: u.label, src: 'Hoàn tác' });
   recompute(); save(); render(); toast('Đã hoàn tác: ' + u.label, 'ok');
@@ -2285,6 +2500,7 @@ function undoLast() {
 
 /* ---------- nạp dữ liệu ---------- */
 async function importFee(file) {
+  if (cloudOn()) return importFeeCloud(file);
   if (app.db && app.db.units.length && !confirmBox('Nạp file phí mới sẽ thay toàn bộ dữ liệu đang có trong phần mềm (nhật ký cũ vẫn được giữ). Bạn có muốn tiếp tục?')) return;
   busy(true, 'Đang đọc file phí…');
   try {
@@ -2297,6 +2513,26 @@ async function importFee(file) {
     toast('Đã nạp ' + db.units.length + ' căn. Cách tính khớp ' + rep.okRows + '/' + rep.rows + ' dòng với file.', 'ok');
   } catch (e) { console.error(e); toast(e.message || String(e), 'err'); }
   finally { busy(false); }
+}
+async function importFeeCloud(file) {
+  if (!isAdmin()) { toast('Chỉ quản trị viên được nạp file phí lên máy chủ.', 'err'); return; }
+  busy(true, 'Đang đọc file phí…'); let db;
+  try { db = (await M.importFeeWorkbook(await readFile(file), file.name)).db; } catch (e) { busy(false); toast(e.message || String(e), 'err'); return; }
+  busy(false);
+  const rep = db.importReport;
+  if (!confirmBox('File ' + file.name + ': ' + db.units.length + ' căn, cách tính khớp ' + rep.okRows + '/' + rep.rows + ' căn.\n\nNạp file này sẽ THAY toàn bộ danh sách căn trên máy chủ dùng chung' + (app.db && app.db.units.length ? ' (hiện có ' + app.db.units.length + ' căn; máy chủ sẽ tự sao lưu bản hiện tại trước)' : '') + '. Mọi người sẽ thấy dữ liệu mới. Tiếp tục?')) return;
+  const reason = String(window.prompt('Lý do nạp file (bắt buộc):', 'Nạp file phí ' + file.name) || '').trim(); if (!reason) { toast('Chưa nạp vì chưa có lý do.', 'err'); return; }
+  busy(true, 'Đang đưa dữ liệu lên máy chủ…');
+  try { const r = await uploadAll(db, reason, file.name); busy(false); await cloudLoad(); app.db.importReport = rep; app.db.baseline = M.makeBaseline(app.db, app.R, 'Lúc nạp file ' + file.name); save(); app.tab = 'cmp'; render(); toast('Đã nạp ' + r.count + ' căn lên máy chủ.' + (r.backup ? ' Bản cũ đã được sao lưu.' : ''), 'ok'); }
+  catch (e) { toast(e.message, 'err'); } finally { busy(false); }
+}
+async function uploadLocal() {
+  const local = load(); if (!local || !local.units.length) { toast('Trình duyệt này không có dữ liệu cũ.', 'err'); return; }
+  if (!confirmBox('Đưa ' + local.units.length + ' căn đang có trên trình duyệt này lên máy chủ dùng chung? Danh sách căn trên máy chủ sẽ được thay bằng dữ liệu này.')) return;
+  const reason = String(window.prompt('Lý do (bắt buộc):', 'Chuyển dữ liệu từ phần mềm trên máy lên máy chủ') || '').trim(); if (!reason) return;
+  busy(true, 'Đang đưa dữ liệu lên máy chủ…');
+  try { const r = await uploadAll(local, reason, 'Dữ liệu trên trình duyệt'); busy(false); await cloudLoad(); toast('Đã đưa ' + r.count + ' căn lên máy chủ.', 'ok'); }
+  catch (e) { toast(e.message, 'err'); } finally { busy(false); }
 }
 async function openSave(file) {
   try {
@@ -2429,7 +2665,7 @@ function renderTable(view) {
   let h = filterBar(view);
   h += '<div class="tbar"><span><b>' + list.length + '</b> / ' + app.db.units.filter(M.VIEWS[view].test).length + ' căn' + (list.length ? ' · Tổng phải thu <b>' + money(list.reduce((s, u) => s + R[u.id].tongPT, 0)) + '</b> đ' : '') + '</span>';
   h += '<span class="colopt">' + colOptions() + '</span>';
-  h += '<button class="btn" data-act="exportView" data-view="' + view + '">Xuất bảng đang lọc (.xlsx)</button></div>';
+  h += '<span>' + (view === 'th' && canEdit() ? '<button class="btn" data-act="addUnit">+ Thêm căn</button> ' : '') + '<button class="btn" data-act="exportView" data-view="' + view + '">Xuất bảng đang lọc (.xlsx)</button></span></div>';
   // nhóm tiêu đề
   h += '<div class="twrap"><table class="grid"><thead><tr>';
   let i = 0;
@@ -2444,7 +2680,7 @@ function renderTable(view) {
       const v = c.get(u, x, ri);
       if (c.num) sums[c.id] = (sums[c.id] || 0) + (+v || 0);
       const st = ci < 2 ? ' stick s' + ci : '';
-      if (c.edit === 'key') h += '<td class="kd' + st + '"><input class="kdi" data-id="' + esc(u.id) + '" value="' + (v ? vn(v) : '') + '" placeholder="dd/mm/yyyy"></td>';
+      if (c.edit === 'key') h += '<td class="kd' + st + '"><input class="kdi" data-id="' + esc(u.id) + '" value="' + (v ? vn(v) : '') + '" placeholder="dd/mm/yyyy"' + (canEdit() ? '' : ' disabled') + '></td>';
       else if (c.id === 'code') { const ws = app.WM[u.id]; h += '<td class="code' + st + '"><a href="#" data-act="openUnit" data-id="' + esc(u.id) + '">' + esc(v) + '</a>' + (ws ? ' <span class="wb" title="' + esc([...ws].map(t => WLAB[t]).join('; ')) + '">⚠' + ws.size + '</span>' : '') + '</td>'; }
       else if (c.id === 'status') h += '<td class="' + st + '"><span class="tag ' + (u.key ? 'da' : 'chua') + '">' + esc(v) + '</span></td>';
       else if (c.num) h += '<td class="num' + st + (c.strong ? ' strong' : '') + (c.warn && v ? ' warncell' : '') + '">' + (c.money ? (v ? money(v) : '<span class="z">0</span>') : c.fmt ? c.fmt(v) : (v === 0 ? '<span class="z">0</span>' : v)) + '</td>';
@@ -2477,20 +2713,26 @@ function exportView(view) {
 }
 
 /* ---------- sửa 1 căn ---------- */
-function openUnit(id) { app.edit = { id, draft: M.clone(unitById(id)), err: {} }; renderModal(); }
+function openUnit(id) {
+  const u = unitById(id); if (!u) return;
+  app.edit = { id, draft: M.clone(u), err: {}, baseVersion: u.version, reason: '', hist: null, others: [] }; renderModal();
+  getLog({ code: u.code, limit: 30 }).then(r => { if (app.edit && app.edit.id === id) { app.edit.hist = r.log.filter(e => e.code === u.code); renderModalHist(); } }).catch(() => { if (app.edit) { app.edit.hist = []; renderModalHist(); } });
+  if (cloudOn() && CL.user && canEdit()) api('touch', { id, on: true }).then(r => { if (app.edit && app.edit.id === id) { app.edit.others = r.others || []; renderModalStatus(); } }).catch(() => { });
+}
 function renderModal() {
   const box = $('#modal'); if (!app.edit) { box.style.display = 'none'; box.innerHTML = ''; return; }
   const db = app.db; const d = app.edit.draft; const orig = unitById(d.id);
   const x0 = app.R[d.id]; const x1 = M.computeUnit(d, db.settings);
   const P = db.settings.periods;
   const inp = (f, val, ph, cls) => '<input data-uf="' + f + '" value="' + esc(val) + '" placeholder="' + (ph || '') + '" class="' + (cls || '') + (app.edit.err[f] ? ' bad' : '') + '">';
-  let h = '<div class="mbox"><div class="mhead"><b>Căn ' + esc(d.code) + '</b> <span class="tag ' + (d.key ? 'da' : 'chua') + '">' + x1.status + '</span><button class="btn ghost" data-act="closeModal">Đóng</button></div>';
+  let h = '<div class="mbox"><div id="mstat"></div><div class="mhead"><b>Căn ' + esc(d.code) + '</b> <span class="tag ' + (d.key ? 'da' : 'chua') + '">' + x1.status + '</span><button class="btn ghost" data-act="closeModal">Đóng</button></div>';
   h += '<div class="mgrid">';
   h += '<label>Họ tên chủ hộ' + inp('name', d.name || '') + '</label>';
   h += '<label>Diện tích (m²)' + inp('area', String(d.area || '').replace('.', ','), '', 'r') + '</label>';
   h += '<label>Ngày nhận chìa khóa' + inp('key', d.key ? vn(d.key) : '', 'dd/mm/yyyy') + '</label>';
   h += '<label class="cb"><input type="checkbox" data-uf="ut"' + (d.ut ? ' checked' : '') + '> Ủy thác</label>';
   h += '<label class="wide">Ghi chú' + inp('note', d.note || '') + '</label>';
+  h += '<label>Ngày bàn giao' + inp('bg', d.bg ? vn(d.bg) : '', 'dd/mm/yyyy') + '</label>';
   h += '<label>Miễn PQL từ' + inp('mienTu', d.mienTu ? vn(d.mienTu) : '', 'dd/mm/yyyy') + '</label>';
   h += '<label>Miễn PQL đến' + inp('mienDen', d.mienDen ? vn(d.mienDen) : '', 'dd/mm/yyyy') + '</label>';
   h += '</div>';
@@ -2506,29 +2748,51 @@ function renderModal() {
   const diff = C.round2(x1.tongPT - x0.tongPT);
   if (diff) h += '<p class="hl">Tổng phải thu sẽ đổi từ ' + money(x0.tongPT) + ' thành ' + money(x1.tongPT) + ' (' + (diff > 0 ? '+' : '') + money(diff) + ').</p>';
   const errs = Object.values(app.edit.err).filter(Boolean); if (errs.length) h += '<p class="badtxt">' + errs.map(esc).join('<br>') + '</p>';
-  h += '<div class="row"><button class="btn primary" data-act="saveUnit"' + (errs.length ? ' disabled' : '') + '>Lưu thay đổi</button><button class="btn" data-act="closeModal">Hủy</button></div>';
-  const hist = db.log.filter(e => e.code === d.code).slice(-30).reverse();
-  h += '<h4>Lịch sử thay đổi của căn này</h4>' + (hist.length ? '<table class="tbl small"><tr><th>Lúc</th><th>Nội dung</th><th>Trước</th><th>Sau</th><th>Nguồn</th></tr>' + hist.map(e => '<tr><td>' + M.fmtNow(e.t) + '</td><td>' + esc(e.field) + '</td><td>' + esc(e.before) + '</td><td>' + esc(e.after) + '</td><td>' + esc(e.src) + '</td></tr>').join('') + '</table>' : '<p class="muted small">Chưa có thay đổi nào.</p>');
+  if (canEdit()) {
+    h += '<label class="reason">Lý do thay đổi' + (cloudOn() ? ' (bắt buộc)' : '') + '<input data-uf="reason" value="' + esc(app.edit.reason || '') + '" placeholder="Ví dụ: theo DS giao chìa khóa ngày 18/12"></label>';
+    h += '<div class="row"><button class="btn primary" data-act="saveUnit"' + (errs.length ? ' disabled' : '') + '>Lưu thay đổi</button><button class="btn" data-act="closeModal">Hủy</button>' + (isAdmin() ? '<button class="btn danger" data-act="deleteUnit" style="margin-left:auto">Xóa căn này</button>' : '') + '</div>';
+  } else h += '<p class="muted">Tài khoản của bạn chỉ được xem.</p><div class="row"><button class="btn" data-act="closeModal">Đóng</button></div>';
+  h += '<h4>Lịch sử thay đổi của căn này</h4><div id="mhist"></div>';
   h += '</div>';
   box.innerHTML = h; box.style.display = 'flex';
+  if (!canEdit()) box.querySelectorAll('input,select').forEach(x => x.disabled = true);
+  renderModalStatus(); renderModalHist();
 }
+function renderModalStatus() {
+  const el = document.getElementById('mstat'); if (!el || !app.edit) return;
+  const msgs = [];
+  if (app.edit.changedBy) msgs.push('Căn này vừa được ' + esc(app.edit.changedBy) + ' sửa. Hãy đóng và mở lại để thấy số mới; nếu lưu bây giờ, phần mềm sẽ không ghi đè.');
+  const others = (app.edit.others || []).map(o => o.name || o.email).concat(presenceFor(app.edit.id));
+  const uniq = [...new Set(others)]; if (uniq.length) msgs.push('⚠ ' + esc(uniq.join(', ')) + ' cũng đang mở sửa căn này.');
+  el.innerHTML = msgs.length ? '<div class="warnbox">' + msgs.join('<br>') + '</div>' : '';
+}
+function renderModalHist() {
+  const el = document.getElementById('mhist'); if (!el || !app.edit) return;
+  const hist = app.edit.hist;
+  if (!hist) { el.innerHTML = '<p class="muted small">Đang tải…</p>'; return; }
+  el.innerHTML = hist.length ? '<table class="tbl small"><tr><th>Lúc</th><th>Người sửa</th><th>Nội dung</th><th>Trước</th><th>Sau</th><th>Lý do</th></tr>' + hist.slice(0, 30).map(e => '<tr><td>' + esc(e.time) + '</td><td>' + esc(e.name || e.email) + '</td><td>' + esc(e.field) + '</td><td>' + esc(e.before) + '</td><td>' + esc(e.after) + '</td><td>' + esc(e.reason) + '</td></tr>').join('') + '</table>' : '<p class="muted small">Chưa có thay đổi nào.</p>';
+}
+function closeModal() { if (app.edit && cloudOn() && CL.user) api('touch', { id: app.edit.id, on: false }).catch(() => { }); app.edit = null; renderModal(); }
 function onModalInput(e) {
   const t = e.target; const f = t.dataset.uf; if (!f || !app.edit) return;
   const d = app.edit.draft; const err = app.edit.err;
   if (f === 'ut') d.ut = t.checked;
   else if (f === 'name' || f === 'note') d[f] = t.value;
   else if (f === 'area') { const n = M.parseMoney(t.value); if (n.error || !(n.value > 0)) err.area = 'Diện tích phải là số lớn hơn 0'; else { err.area = ''; d.area = n.value; } }
-  else if (f === 'key' || f === 'mienTu' || f === 'mienDen') { const r = M.parseVNDate(t.value); if (r.error) err[f] = (f === 'key' ? 'Ngày nhận chìa khóa: ' : 'Ngày miễn PQL: ') + r.error; else { err[f] = ''; d[f] = r.iso; } }
+  else if (f === 'reason') { app.edit.reason = t.value; return; }
+  else if (f === 'key' || f === 'bg' || f === 'mienTu' || f === 'mienDen') { const r = M.parseVNDate(t.value); if (r.error) err[f] = (f === 'key' ? 'Ngày nhận chìa khóa: ' : f === 'bg' ? 'Ngày bàn giao: ' : 'Ngày miễn PQL: ') + r.error; else { err[f] = ''; d[f] = r.iso; } }
   else if (f.startsWith('inp:')) { const [, k, kk] = f.split(':'); const n = M.parseMoney(t.value); if (n.error) err[f] = 'Số tiền không hợp lệ: ' + t.value; else { err[f] = ''; d.inp = d.inp || {}; d.inp[k] = d.inp[k] || { nuoc: 0, dien: 0, internet: 0, rac: 0 }; d.inp[k][kk] = C.round2(n.value); } }
   if (e.type === 'change') { if (d.mienTu && d.mienDen && d.mienTu > d.mienDen) err.mien = 'Ngày miễn từ phải trước ngày miễn đến'; else err.mien = ''; renderModal(); }
 }
 function saveUnit() {
   const d = app.edit.draft; const o = unitById(d.id); const edits = [];
-  for (const f of ['name', 'area', 'key', 'ut', 'note', 'mienTu', 'mienDen']) if ((o[f] == null ? '' : o[f]) !== (d[f] == null ? '' : d[f])) edits.push({ id: d.id, code: d.code, field: f, before: o[f], after: d[f] });
+  if (cloudOn() && !String(app.edit.reason || '').trim()) { app.edit.err.reason = 'Cần nhập lý do thay đổi trước khi lưu.'; renderModal(); const r = document.querySelector('#modal input[data-uf="reason"]'); if (r) r.focus(); return; }
+  const reason = String(app.edit.reason || '').trim();
+  for (const f of ['name', 'area', 'key', 'bg', 'ut', 'note', 'mienTu', 'mienDen']) if ((o[f] == null ? '' : o[f]) !== (d[f] == null ? '' : d[f])) edits.push({ id: d.id, code: d.code, field: f, before: o[f], after: d[f] });
   for (const p of app.db.settings.periods) if (p.util) { const k = M.pk(p); for (const kk of M.KINDS) { const a = +(((o.inp || {})[k] || {})[kk]) || 0, b = +(((d.inp || {})[k] || {})[kk]) || 0; if (!C.near(a, b, 0.001)) edits.push({ id: d.id, code: d.code, field: 'inp', pk: k, kind: kk, before: a, after: b }); } }
-  app.edit = null; renderModal();
-  if (!edits.length) { toast('Không có gì thay đổi.'); return; }
-  commit('Sửa căn ' + d.code, 'Sửa trực tiếp', edits); toast('Đã lưu ' + edits.length + ' thay đổi của căn ' + d.code + '.', 'ok');
+  if (!edits.length) { closeModal(); toast('Không có gì thay đổi.'); return; }
+  closeModal();
+  Promise.resolve(commit('Sửa căn ' + d.code, 'Sửa trực tiếp', edits, { reason: reason || undefined, defReason: reason })).then(ok => { if (ok) toast('Đã lưu ' + edits.length + ' thay đổi của căn ' + d.code + '.', 'ok'); });
 }
 function onKeyDateChange(t) {
   const u = unitById(t.dataset.id); const r = M.parseVNDate(t.value);
@@ -2536,8 +2800,19 @@ function onKeyDateChange(t) {
   if ((r.iso || null) === (u.key || null)) return;
   if (!r.iso && !confirmBox('Xóa ngày nhận chìa khóa của căn ' + u.code + '? Căn sẽ chuyển sang "Chưa bàn giao" và PQL về 0.')) { t.value = u.key ? vn(u.key) : ''; return; }
   const before = app.R[u.id].tongPT;
-  commit('Sửa ngày nhận chìa khóa ' + u.code, 'Sửa trực tiếp', [{ id: u.id, code: u.code, field: 'key', before: u.key, after: r.iso }]);
-  toast(u.code + ': ' + (r.iso ? 'nhận chìa khóa ' + vn(r.iso) : 'bỏ ngày nhận') + '. Tổng phải thu ' + money(before) + ' → ' + money(app.R[u.id].tongPT) + '.', 'ok');
+  Promise.resolve(commit('Sửa ngày nhận chìa khóa ' + u.code, 'Sửa trực tiếp', [{ id: u.id, code: u.code, field: 'key', before: u.key, after: r.iso }], { defReason: 'Cập nhật ngày nhận chìa khóa' })).then(ok => ok && toast(u.code + ': ' + (r.iso ? 'nhận chìa khóa ' + vn(r.iso) : 'bỏ ngày nhận') + '. Tổng phải thu ' + money(before) + ' → ' + money(app.R[u.id].tongPT) + '.', 'ok'));
+}
+function deleteUnit() {
+  const d = app.edit.draft; if (!confirmBox('Xóa căn ' + d.code + ' khỏi danh sách? Lịch sử vẫn giữ lại.')) return;
+  const reason = String(app.edit.reason || '').trim() || String(window.prompt('Lý do xóa căn (bắt buộc):', '') || '').trim(); if (!reason) { toast('Chưa xóa vì chưa có lý do.', 'err'); return; }
+  closeModal(); commit('Xóa căn ' + d.code, 'Sửa trực tiếp', [{ id: d.id, code: d.code, field: '_delete', before: [d.code, d.name || '(không tên)', (d.area || 0) + ' m²', 'Nhận CK: ' + (d.key ? vn(d.key) : 'chưa'), 'BG: ' + (d.bg ? vn(d.bg) : 'chưa'), d.ut ? 'Ủy thác' : 'Không ủy thác', d.note ? 'Ghi chú: ' + d.note : ''].filter(Boolean).join(' | '), after: '(đã xóa)' }], { reason });
+}
+function addUnit() {
+  const raw = window.prompt('Mã căn mới (ví dụ T3-12.05):', ''); if (!raw) return;
+  const code = C.normCode(raw); if (!code) { toast('Mã căn chưa đúng dạng T3-tầng.số căn.', 'err'); return; }
+  if (app.db.units.some(u => u.code === code)) { toast('Căn ' + code + ' đã có.', 'err'); return; }
+  const a = M.parseMoney(window.prompt('Diện tích căn ' + code + ' (m²):', '') || ''); if (a.error || !(a.value > 0)) { toast('Diện tích phải là số lớn hơn 0.', 'err'); return; }
+  commit('Thêm căn ' + code, 'Sửa trực tiếp', [{ id: code, code, field: '_create', before: '', after: { id: code, code, area: a.value } }], { defReason: 'Thêm căn mới' }).then && 0;
 }
 
 /* ---------- TÓM TẮT ---------- */
@@ -2605,6 +2880,134 @@ function exportWarn() {
   download(E.exportTable([{ name: 'Cảnh báo', rows, widths: [{ wch: 10 }, { wch: 26 }, { wch: 14 }, { wch: 9 }, { wch: 34 }, { wch: 10 }, { wch: 60 }] }]), 'Canh_bao_' + stamp() + '.xlsx');
 }
 
+/* ---------- XUẤT EXCEL (danh sách theo yêu cầu) ---------- */
+const dcell = iso => iso ? { t: 'n', v: C.isoToSerial(iso, false), z: 'dd/mm/yyyy' } : '';
+const tcell = s => ({ t: 's', v: String(s == null ? '' : s) });
+function dtcell(t) {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2}):?(\d{2})?/.exec(t || ''); if (!m) return tcell(t);
+  return { t: 'n', v: C.isoToSerial(m[1], false) + ((+m[2]) * 3600 + (+m[3]) * 60 + (+m[4] || 0)) / 86400, z: 'dd/mm/yyyy hh:mm:ss' };
+}
+const UNIT_HEAD = ['STT', 'Căn hộ', 'Tòa', 'Tầng', 'Họ tên chủ hộ', 'Diện tích (m²)', 'Ngày bàn giao', 'Ngày nhận chìa khóa', 'Tình trạng bàn giao', 'Ủy thác', 'Ghi chú', 'Tổng phải thu', 'PQL cả kỳ', 'Nước + điện + rác', 'Internet', 'Cảnh báo', 'Sửa lần cuối', 'Người sửa'];
+const UNIT_FMT = [null, null, null, null, null, '#,##0.00', null, null, null, null, null, '#,##0', '#,##0', '#,##0', '#,##0', null, null, null];
+const UNIT_W = [5, 10, 6, 6, 28, 10, 13, 13, 14, 9, 30, 15, 14, 14, 12, 30, 18, 24].map(w => ({ wch: w }));
+function unitRows(list) {
+  const R = app.R; const rows = [UNIT_HEAD];
+  list.sort((a, b) => M.codeSortKey(a.code) - M.codeSortKey(b.code)).forEach((u, i) => {
+    const x = R[u.id]; const ws = app.WM[u.id];
+    rows.push([i + 1, tcell(u.code), 'T3', tcell(M.floorOf(u.code)), tcell(u.name), +u.area || 0, dcell(u.bg), dcell(u.key), x.status, u.ut ? 'Ủy thác' : '', tcell(u.note), x.tongPT, x.pqlUD, x.ndr, x.tongTT, ws ? [...ws].map(t => WLAB[t]).join('; ') : '', tcell(u.updatedAt || ''), tcell(u.updatedBy || '')]);
+  });
+  return rows;
+}
+function sheetOf(name, list) { name = String(name).replace(/[\\/?*\[\]:]/g, '-'); return { name, rows: unitRows(list), formats: UNIT_FMT, widths: UNIT_W }; }
+function xuatFile(sheets, fname) {
+  if (!sheets.some(s => s.rows.length > 1)) { toast('Không có căn nào trong danh sách này.', 'err'); return; }
+  download(E.exportTable(sheets), fname + '_' + stamp() + '.xlsx'); toast('Đã xuất ' + fname.replace(/_/g, ' ') + '.', 'ok');
+}
+function xf() { return filterOf('xuat'); }
+async function xuat(kind) {
+  const U = app.db.units.slice(); const f = xf();
+  try {
+    if (kind === 'all') return xuatFile([sheetOf('Toàn bộ căn hộ', U)], 'Toan_bo_can_ho');
+    if (kind === 'da') return xuatFile([sheetOf('Đã nhận chìa khóa', U.filter(u => u.key))], 'Da_nhan_chia_khoa');
+    if (kind === 'chua') return xuatFile([sheetOf('Chưa nhận chìa khóa', U.filter(u => !u.key))], 'Chua_nhan_chia_khoa');
+    if (kind === 'bgNoKey') return xuatFile([sheetOf('Có ngày BG, chưa nhận CK', U.filter(u => u.bg && !u.key))], 'Co_ngay_BG_chua_nhan_chia_khoa');
+    if (kind === 'floor') {
+      const floors = [...new Set(U.map(u => M.floorOf(u.code)))].filter(Boolean).sort((a, b) => M.floorSortKey(a) - M.floorSortKey(b));
+      if (f.floor) return xuatFile([sheetOf('Tòa T3 tầng ' + f.floor, U.filter(u => M.floorOf(u.code) === f.floor))], 'Toa_T3_tang_' + f.floor);
+      return xuatFile([sheetOf('Tòa T3 – tất cả', U)].concat(floors.map(fl => sheetOf('Tầng ' + fl, U.filter(u => M.floorOf(u.code) === fl)))), 'Theo_toa_tang');
+    }
+    if (kind === 'range') {
+      const a = M.parseVNDate(f.rFrom), b = M.parseVNDate(f.rTo); if (a.error || b.error || (!a.iso && !b.iso)) { toast('Nhập khoảng ngày dạng dd/mm/yyyy.', 'err'); return; }
+      const fld = f.rField || 'key'; const lab = fld === 'key' ? 'nhận chìa khóa' : 'bàn giao';
+      const list = U.filter(u => u[fld] && (!a.iso || u[fld] >= a.iso) && (!b.iso || u[fld] <= b.iso));
+      return xuatFile([sheetOf('Theo ngày ' + lab, list)], 'Theo_ngay_' + (fld === 'key' ? 'nhan_chia_khoa' : 'ban_giao'));
+    }
+    if (kind === 'history' || kind === 'byUser' || kind === 'delHistory') {
+      const a = M.parseVNDate(f.hFrom), b = M.parseVNDate(f.hTo); if (a.error || b.error) { toast('Nhập khoảng ngày dạng dd/mm/yyyy.', 'err'); return; }
+      busy(true, 'Đang lấy nhật ký…');
+      let r; try { r = await getLog({ from: a.iso || '', to: b.iso || '', limit: 100000 }); } finally { busy(false); }
+      let L = r.log.slice().reverse(); if (kind === 'delHistory') L = L.filter(e => /^Xóa căn/.test(e.field));
+      if (kind === 'history' || kind === 'delHistory') {
+        const rows = [['Thời gian', 'Tài khoản', 'Họ tên', 'Căn hộ', 'Nội dung', 'Trước', 'Sau', 'Lý do', 'Nguồn']].concat(L.map(e => [dtcell(e.t), tcell(e.email), tcell(e.name), tcell(e.code), tcell(e.field), tcell(e.before), tcell(e.after), tcell(e.reason), tcell(e.src)]));
+        if (L.length === 0) { toast('Không có dòng nào trong khoảng ngày này.', 'err'); return; }
+        return xuatFile([{ name: kind === 'delHistory' ? 'Lịch sử xóa căn' : 'Lịch sử thêm sửa xóa', rows, widths: [19, 26, 20, 10, 28, 20, 20, 30, 24].map(w => ({ wch: w })) }], kind === 'delHistory' ? 'Lich_su_xoa_can' : 'Lich_su_thay_doi');
+      }
+      const by = {}, byDay = {};
+      for (const e of L) {
+        const k = e.email || 'Máy này'; const g = by[k] || (by[k] = { email: k, name: e.name || '', n: 0, units: new Set(), key: 0, ndr: 0, add: 0, del: 0, other: 0, first: e.t, last: e.t });
+        g.n++; if (e.code) g.units.add(e.code); g.last = e.t; if (!g.name && e.name) g.name = e.name;
+        if (/chìa khóa/i.test(e.field)) g.key++; else if (/^(Nước|Điện|Rác|Internet)/.test(e.field)) g.ndr++; else if (/^Thêm căn/.test(e.field)) g.add++; else if (/^Xóa căn/.test(e.field)) g.del++; else g.other++;
+        const d = (e.t || '').slice(0, 10); const dk = k + '|' + d; const dd = byDay[dk] || (byDay[dk] = { email: k, name: e.name || '', d, n: 0, units: new Set() }); dd.n++; if (e.code) dd.units.add(e.code);
+      }
+      const rows = [['Người cập nhật', 'Tài khoản', 'Số lượt cập nhật', 'Số căn', 'Ngày nhận chìa khóa', 'Điện, nước, rác, internet', 'Thêm căn', 'Xóa căn', 'Nội dung khác', 'Lần đầu', 'Lần cuối']].concat(Object.values(by).sort((a, b) => b.n - a.n).map(g => [tcell(g.name), tcell(g.email), g.n, g.units.size, g.key, g.ndr, g.add, g.del, g.other, dtcell(g.first), dtcell(g.last)]));
+      const rows2 = [['Ngày', 'Người cập nhật', 'Tài khoản', 'Số lượt', 'Số căn']].concat(Object.values(byDay).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0).map(x => [dcell(x.d), tcell(x.name), tcell(x.email), x.n, x.units.size]));
+      return xuatFile([{ name: 'Theo người cập nhật', rows, widths: [22, 28, 14, 9, 16, 18, 9, 9, 12, 19, 19].map(w => ({ wch: w })) }, { name: 'Theo ngày', rows: rows2, widths: [12, 22, 28, 9, 9].map(w => ({ wch: w })) }], 'Bao_cao_theo_nguoi_cap_nhat');
+    }
+  } catch (e) { toast(e.message || String(e), 'err'); }
+}
+function renderXuat() {
+  const U = app.db.units; const f = xf();
+  const floors = [...new Set(U.map(u => M.floorOf(u.code)))].filter(Boolean).sort((a, b) => M.floorSortKey(a) - M.floorSortKey(b));
+  const card = (k, title, n, extra) => '<div class="xcard"><div><b>' + title + '</b>' + (n != null ? ' <span class="muted">(' + n + ' căn)</span>' : '') + '</div>' + (extra || '') + '<button class="btn primary" data-act="xuat" data-k="' + k + '">Xuất Excel</button></div>';
+  let h = '<p class="muted small">Mỗi file giữ ngày dạng dd/mm/yyyy (ô ngày thật trong Excel), mã căn và tên khách hàng dạng chữ. Danh sách căn có cột Tòa, Tầng, tiền cả kỳ, cảnh báo, lần sửa cuối.</p><div class="xgrid">';
+  h += card('all', 'Toàn bộ danh sách căn hộ', U.length);
+  h += card('da', 'Danh sách đã nhận chìa khóa', U.filter(u => u.key).length);
+  h += card('chua', 'Danh sách chưa nhận chìa khóa', U.filter(u => !u.key).length);
+  h += card('bgNoKey', 'Có ngày bàn giao nhưng chưa có ngày nhận chìa khóa', U.filter(u => u.bg && !u.key).length, U.some(u => u.bg) ? '' : '<p class="muted small">Chưa căn nào có Ngày bàn giao. Nhập ở ô Ngày bàn giao của căn, hoặc chọn cột "Ngày bàn giao" khi nạp DS ở Cập nhật từ file.</p>');
+  h += card('floor', 'Danh sách theo tòa, tầng', null, '<div class="fbar" data-view="xuat"><select data-f="floor"><option value="">Tòa T3 – tất cả tầng (mỗi tầng một sheet)</option>' + floors.map(x => '<option value="' + x + '"' + (f.floor === x ? ' selected' : '') + '>Tòa T3 – tầng ' + x + ' (' + U.filter(u => M.floorOf(u.code) === x).length + ' căn)</option>').join('') + '</select></div>');
+  h += card('range', 'Danh sách theo khoảng thời gian', null, '<div class="fbar" data-view="xuat"><select data-f="rField"><option value="key">Theo ngày nhận chìa khóa</option><option value="bg"' + (f.rField === 'bg' ? ' selected' : '') + '>Theo ngày bàn giao</option></select> từ <input data-f="rFrom" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.rFrom || '') + '"> đến <input data-f="rTo" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.rTo || '') + '"></div>');
+  const hr = '<div class="fbar" data-view="xuat">Từ <input data-f="hFrom" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.hFrom || '') + '"> đến <input data-f="hTo" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.hTo || '') + '"> <span class="muted small">(để trống là toàn bộ)</span></div>';
+  h += card('history', 'Lịch sử thêm, sửa, xóa', null, hr);
+  h += card('delHistory', 'Lịch sử xóa căn (ai xóa, lúc nào, dữ liệu trước khi xóa)', null, '<p class="muted small">Dùng cùng khoảng ngày ở ô Lịch sử.</p>');
+  h += card('byUser', 'Báo cáo tổng hợp theo người cập nhật', null, '<p class="muted small">Dùng cùng khoảng ngày ở ô Lịch sử.</p>');
+  h += '<div class="xcard"><div><b>File phí đủ các sheet (TÓM TẮT, TỔNG HỢP, ĐÃ/CHƯA BÀN GIAO, ỦY THÁC, ĐIỆN & NƯỚC LẠNH, CẢNH BÁO), có công thức</b></div><button class="btn primary" data-act="xuatFull">Xuất Excel</button></div>';
+  h += '</div>';
+  return h;
+}
+
+/* ---------- QUẢN TRỊ: người dùng, sao lưu ---------- */
+async function adminLoad() {
+  try { const [a, b] = await Promise.all([api('users'), api('backups')]); CL.users = a.users; CL.backups = b.backups; render(); }
+  catch (e) { toast(e.message, 'err'); }
+}
+function renderAdmin() {
+  if (!cloudOn()) return '<p class="muted">Phần quản trị chỉ có khi dùng máy chủ chung (Google Sheets). Xem Thiết lập.</p>';
+  if (!isAdmin()) return '<p class="muted">Chỉ quản trị viên được vào mục này.</p>';
+  if (!CL.users) { adminLoad(); return '<p class="muted">Đang tải…</p>'; }
+  const share = location.origin + location.pathname + '?server=' + encodeURIComponent(CL.cfg.url);
+  let h = '<h3>Link gửi nhân viên</h3><p class="muted small">Nhân viên mở link này một lần là phần mềm tự nối với máy chủ; sau đó chỉ cần đăng nhập Google. Ai không có trong danh sách người dùng thì vẫn không vào được.</p><input readonly value="' + esc(share) + '" style="width:100%;padding:6px;border:1px solid #d9dee5;border-radius:6px" onclick="this.select()">';
+  h += '<h3>Người dùng và phân quyền</h3><p class="muted small">Quản trị: làm mọi việc, nạp file phí, đổi thiết lập, xóa căn, phục hồi sao lưu. Nhập liệu: sửa căn, cập nhật từ file, thêm căn. Chỉ xem: xem, lọc, xuất Excel. Ai không có trong danh sách hoặc bị khóa thì không vào được.</p>';
+  h += '<table class="tbl small" id="userTbl"><tr><th>Email (tài khoản Google)</th><th>Họ tên</th><th>Quyền</th><th>Hoạt động</th><th>Ghi chú</th><th></th></tr>';
+  CL.users.forEach((u, i) => {
+    h += '<tr><td><input data-us="email" data-i="' + i + '" value="' + esc(u.email) + '" style="width:220px"></td><td><input data-us="name" data-i="' + i + '" value="' + esc(u.name) + '"></td><td><select data-us="role" data-i="' + i + '">' + ['admin', 'editor', 'viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + ROLE_VN[r] + '</option>').join('') + '</select></td><td><input type="checkbox" data-us="active" data-i="' + i + '"' + (u.active ? ' checked' : '') + '></td><td><input data-us="note" data-i="' + i + '" value="' + esc(u.note || '') + '"></td><td><button class="btn ghost" data-act="userDel" data-i="' + i + '">Bỏ</button></td></tr>';
+  });
+  h += '</table><div class="row"><button class="btn" data-act="userAdd">+ Thêm người dùng</button><button class="btn primary" data-act="userSave">Lưu danh sách người dùng</button><button class="btn ghost" data-act="adminReload">Tải lại</button></div>';
+  h += '<h3>Sao lưu và phục hồi</h3><p class="muted small">Máy chủ tự sao lưu mỗi ngày lúc 1 giờ sáng vào thư mục "Sao lưu phí T3 Alaric" trong Google Drive của quản trị viên, giữ 30 bản mới nhất. Trước khi nạp file phí hoặc phục hồi, máy chủ tự sao lưu thêm một bản. Phục hồi chỉ thay danh sách căn và thiết lập; nhật ký và người dùng giữ nguyên.</p>';
+  h += '<div class="row"><button class="btn primary" data-act="backupNow">Sao lưu ngay</button></div>';
+  h += CL.backups.length ? '<table class="tbl small"><tr><th>Thời gian</th><th>Tên file</th><th>Người tạo</th><th>Ghi chú</th><th></th></tr>' + CL.backups.map(b => '<tr><td>' + esc(b.time) + '</td><td>' + esc(b.name) + '</td><td>' + esc(b.by) + '</td><td>' + esc(b.note) + '</td><td><button class="btn ghost danger" data-act="restore" data-id="' + esc(b.fileId) + '" data-t="' + esc(b.time) + '">Phục hồi bản này</button></td></tr>').join('') + '</table>' : '<p class="muted">Chưa có bản sao lưu nào.</p>';
+  return h;
+}
+function onAdminInput(t) { const i = +t.dataset.i; const f = t.dataset.us; CL.users[i][f] = t.type === 'checkbox' ? t.checked : t.value; }
+async function adminAct(act, a) {
+  try {
+    if (act === 'userAdd') { CL.users.push({ email: '', name: '', role: 'editor', active: true, note: '' }); render(); return; }
+    if (act === 'userDel') { CL.users.splice(+a.dataset.i, 1); render(); return; }
+    if (act === 'adminReload') { CL.users = null; CL.backups = null; render(); return; }
+    if (act === 'userSave') {
+      const bad = CL.users.find(u => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(u.email).trim())); if (bad) { toast('Email chưa đúng: "' + bad.email + '"', 'err'); return; }
+      const reason = String(window.prompt('Lý do thay đổi người dùng:', 'Cập nhật phân quyền') || '').trim(); if (!reason) return;
+      busy(true, 'Đang lưu…'); const r = await api('saveUsers', { users: CL.users, reason }); CL.users = r.users; toast('Đã lưu danh sách người dùng.', 'ok'); render(); return;
+    }
+    if (act === 'backupNow') { busy(true, 'Đang sao lưu…'); const r = await api('backupNow', { note: 'Sao lưu thủ công' }); CL.backups = r.backups; toast('Đã sao lưu: ' + r.backup.name, 'ok'); render(); return; }
+    if (act === 'restore') {
+      if (!confirmBox('Phục hồi danh sách căn và thiết lập về bản sao lưu lúc ' + a.dataset.t + '? Mọi thay đổi sau thời điểm đó sẽ mất khỏi dữ liệu (máy chủ sẽ sao lưu bản hiện tại trước khi phục hồi, nên vẫn lấy lại được).')) return;
+      const reason = String(window.prompt('Lý do phục hồi (bắt buộc):', '') || '').trim(); if (!reason) { toast('Chưa phục hồi vì chưa có lý do.', 'err'); return; }
+      busy(true, 'Đang phục hồi…'); await api('restore', { fileId: a.dataset.id, reason }); busy(false); toast('Đã phục hồi bản lúc ' + a.dataset.t + '.', 'ok'); CL.backups = null; CL.users = null; await cloudLoad(); return;
+    }
+  } catch (e) { toast(e.message, 'err'); }
+  finally { busy(false); }
+}
+
 /* ---------- ĐỐI CHIẾU & KIỂM TRA ---------- */
 function renderCmp() {
   const db = app.db; const rep = db.importReport; let h = '';
@@ -2643,7 +3046,7 @@ async function addSourceFiles(files) {
 }
 function roleOptions(type) {
   const opts = [['', '(bỏ qua)'], ['code', 'Căn hộ (mã căn)']];
-  if (type === 'key') opts.push(['key', 'Ngày nhận chìa khóa'], ['bg', 'Ngày nhận BG (chỉ xem)'], ['name', 'Họ tên chủ hộ (bổ sung khi trống)'], ['area', 'Diện tích (đối chiếu)']);
+  if (type === 'key') opts.push(['key', 'Ngày nhận chìa khóa'], ['bg', 'Ngày bàn giao'], ['name', 'Họ tên chủ hộ (bổ sung khi trống)'], ['area', 'Diện tích (đối chiếu)']);
   else {
     const P = app.db.settings.periods.filter(p => p.util);
     const ms = new Set(); P.forEach(p => { ms.add(p.m); ms.add(p.m === 1 ? 12 : p.m - 1); });
@@ -2711,8 +3114,8 @@ function onUpdEvent(t) {
 function applyUpd() {
   const U = app.upd; const plan = U.plan; if (!plan || !plan.edits.length) return;
   const src = U.src.fileName; const n = plan.units.length;
-  commit('Cập nhật từ file ' + src, src, plan.edits.map(e => Object.assign({}, e)));
-  app.upd = null; render(); toast('Đã cập nhật ' + n + ' căn từ file ' + src + '. Xem ở "Thay đổi & nhật ký".', 'ok');
+  if (!canEdit()) { toast('Tài khoản của bạn chỉ được xem.', 'err'); return; }
+  Promise.resolve(commit('Cập nhật từ file ' + src, src, plan.edits.map(e => Object.assign({}, e)), { defReason: 'Cập nhật theo file ' + src })).then(ok => { if (!ok) return; app.upd = null; render(); toast('Đã cập nhật ' + n + ' căn từ file ' + src + '. Xem ở "Thay đổi & nhật ký".', 'ok'); });
 }
 function exportUpd() {
   const plan = app.upd.plan; const rows = [['Căn hộ', 'Chủ hộ', 'Thay đổi', 'Trước', 'Sau', 'PQL trước', 'PQL sau', 'Tổng phải thu trước', 'Tổng phải thu sau', 'Chênh']];
@@ -2724,18 +3127,33 @@ function exportUpd() {
 /* ---------- THAY ĐỔI & NHẬT KÝ ---------- */
 function renderChg() {
   const db = app.db; const diff = M.diffBaseline(db, app.R); const f = filterOf('log');
-  let h = '<h3>Căn thay đổi so với mốc</h3>';
+  let h = '<div class="row"><button class="btn" data-act="showDeletes">🗑 Xem lịch sử xóa căn</button></div><h3>Căn thay đổi so với mốc</h3>';
   h += db.baseline ? '<p>Mốc: <b>' + esc(db.baseline.label) + '</b> lúc ' + M.fmtNow(db.baseline.at) + '. <button class="btn ghost" data-act="newBaseline">Đặt mốc mới (chốt lần này)</button> <button class="btn ghost" data-act="exportDiff"' + (diff.length ? '' : ' disabled') + '>Xuất danh sách (.xlsx)</button></p>' : '<p class="muted">Chưa có mốc. <button class="btn ghost" data-act="newBaseline">Đặt mốc</button></p>';
   if (diff.length) {
     const tb = diff.reduce((s, x) => s + x.before, 0), ta = diff.reduce((s, x) => s + x.after, 0);
     h += '<table class="tbl small"><tr><th>Căn</th><th>Chủ hộ</th><th>Nội dung đổi</th><th class="num">Tổng phải thu lúc mốc</th><th class="num">Hiện tại</th><th class="num">Chênh</th></tr>' + diff.map(x => { const d = C.round2(x.after - x.before); return '<tr><td><a href="#" data-act="openUnit" data-id="' + esc(x.id) + '">' + esc(x.code) + '</a></td><td>' + esc(x.name) + '</td><td>' + (x.isNew ? 'Căn mới' : x.fields.map(fl => esc(fl.label) + ': ' + esc(M.fmtVal(fl.f === 'key' ? 'key' : fl.f === 'ut' ? 'ut' : 'x', fl.before) || '(trống)') + ' → ' + esc(M.fmtVal(fl.f === 'key' ? 'key' : fl.f === 'ut' ? 'ut' : 'x', fl.after) || '(trống)')).join('<br>')) + '</td><td class="num">' + money(x.before) + '</td><td class="num">' + money(x.after) + '</td><td class="num ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + money(d) + '</td></tr>'; }).join('') + '<tr class="tot"><td colspan="3">Cộng ' + diff.length + ' căn</td><td class="num">' + money(tb) + '</td><td class="num">' + money(ta) + '</td><td class="num">' + money(C.round2(ta - tb)) + '</td></tr></table>';
   } else if (db.baseline) h += '<p class="muted">Chưa có căn nào thay đổi so với mốc.</p>';
-  h += '<h3>Nhật ký thay đổi</h3><div class="fbar" data-view="log"><input data-f="q" class="q" placeholder="Tìm căn, nội dung, nguồn…" value="' + esc(f.q || '') + '"><button class="btn ghost" data-act="exportLog">Xuất nhật ký (.xlsx)</button>' + (db.undo.length ? '<button class="btn ghost" data-act="undo">Hoàn tác: ' + esc(db.undo[db.undo.length - 1].label) + '</button>' : '') + '</div>';
+  if (cloudOn()) return h + renderCloudLog();
+  h += '<h3>Nhật ký thay đổi</h3><div class="fbar" data-view="log"><input data-f="q" class="q" placeholder="Tìm căn, nội dung, nguồn…" value="' + esc(f.q || '') + '"><select data-f="kind"><option value="">Mọi thay đổi</option><option value="delete"' + (f.kind === 'delete' ? ' selected' : '') + '>Chỉ xem căn bị xóa</option><option value="add"' + (f.kind === 'add' ? ' selected' : '') + '>Chỉ xem căn thêm mới</option></select><button class="btn ghost" data-act="exportLog">Xuất nhật ký (.xlsx)</button>' + (db.undo.length ? '<button class="btn ghost" data-act="undo">Hoàn tác: ' + esc(db.undo[db.undo.length - 1].label) + '</button>' : '') + '</div>';
   const q = C.stripVN(f.q || '').trim();
-  const logs = db.log.filter(e => !q || C.stripVN([e.code, e.field, e.before, e.after, e.src, e.reason].join(' ')).includes(q)).slice().reverse();
+  const logs = db.log.filter(e => !f.kind || (f.kind === 'delete' ? /^Xóa căn/.test(e.field) : /^Thêm căn/.test(e.field))).filter(e => !q || C.stripVN([e.code, e.field, e.before, e.after, e.src, e.reason].join(' ')).includes(q)).slice().reverse();
   h += '<table class="tbl small"><tr><th>Lúc</th><th>Căn</th><th>Nội dung</th><th>Trước</th><th>Sau</th><th>Nguồn</th></tr>' + logs.slice(0, 500).map(e => '<tr><td>' + M.fmtNow(e.t) + '</td><td>' + esc(e.code) + '</td><td>' + esc(e.field) + '</td><td>' + esc(e.before) + '</td><td>' + esc(e.after) + '</td><td>' + esc(e.src) + '</td></tr>').join('') + '</table>';
   if (logs.length > 500) h += '<p class="muted small">Đang hiện 500 dòng mới nhất trong ' + logs.length + ' dòng. Xuất nhật ký để xem đủ.</p>';
   return h;
+}
+function renderCloudLog() {
+  const f = filterOf('clog');
+  let h = '<h3>Nhật ký thay đổi (lưu trên máy chủ, không ai xóa được trong phần mềm)</h3><div class="fbar" data-view="clog">Từ <input data-f="from" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.from || '') + '"> đến <input data-f="to" class="d" placeholder="dd/mm/yyyy" value="' + esc(f.to || '') + '"><input data-f="code" placeholder="Mã căn" value="' + esc(f.code || '') + '" style="width:100px"><input data-f="email" placeholder="Email người sửa" value="' + esc(f.email || '') + '"><select data-f="kind"><option value="">Mọi thay đổi</option><option value="delete"' + (f.kind === 'delete' ? ' selected' : '') + '>Chỉ xem căn bị xóa</option><option value="add"' + (f.kind === 'add' ? ' selected' : '') + '>Chỉ xem căn thêm mới</option><option value="key"' + (f.kind === 'key' ? ' selected' : '') + '>Chỉ đổi ngày nhận chìa khóa</option></select><button class="btn primary ghost" data-act="logLoad">Xem nhật ký</button></div>';
+  if (!CL.log) { setTimeout(loadCloudLog, 0); return h + '<p class="muted">Đang tải…</p>'; }
+  h += '<p class="muted small">' + CL.logTotal + ' dòng' + (CL.log.length < CL.logTotal ? ', đang hiện ' + CL.log.length + ' dòng mới nhất' : '') + '. Xuất đầy đủ ở tab XUẤT EXCEL.</p>';
+  h += '<div class="twrap"><table class="grid"><thead><tr><th>Lúc</th><th>Tài khoản</th><th>Căn</th><th>Nội dung</th><th>Trước</th><th>Sau</th><th>Lý do</th><th>Nguồn</th></tr></thead><tbody>' + CL.log.map(e => '<tr><td>' + esc(e.time) + '</td><td title="' + esc(e.email) + '">' + esc(e.name || e.email) + '</td><td>' + esc(e.code) + '</td><td>' + esc(e.field) + '</td><td>' + esc(e.before) + '</td><td>' + esc(e.after) + '</td><td>' + esc(e.reason) + '</td><td>' + esc(e.src) + '</td></tr>').join('') + '</tbody></table></div>';
+  return h;
+}
+let logLoading = false;
+async function loadCloudLog() {
+  if (logLoading) return; logLoading = true; const f = filterOf('clog');
+  try { const a = M.parseVNDate(f.from), b = M.parseVNDate(f.to); const r = await api('log', { from: a.iso || '', to: b.iso || '', code: f.code || '', email: f.email || '', kind: f.kind || '', limit: 1000 }); CL.log = r.log; CL.logTotal = r.total; if (app.tab === 'chg') render(); }
+  catch (e) { toast(e.message, 'err'); CL.log = []; } finally { logLoading = false; }
 }
 function exportDiff() {
   const diff = M.diffBaseline(app.db, app.R); const rows = [['Căn hộ', 'Chủ hộ', 'Nội dung đổi', 'Trước', 'Sau', 'Tổng phải thu lúc mốc', 'Tổng phải thu hiện tại', 'Chênh']];
@@ -2759,12 +3177,27 @@ function renderSet() {
   h += '<h3>Các kỳ tính</h3><table class="tbl small"><tr><th>Kỳ</th><th>Có điện, nước, rác, internet</th><th></th></tr>' + P.map((p, i) => '<tr><td>' + M.pLabel(p) + '</td><td>' + (p.util ? 'Có' : 'Chỉ PQL') + '</td><td>' + (i === P.length - 1 && P.length > 1 ? '<button class="btn ghost" data-act="delPeriod">Bỏ kỳ này</button>' : '') + '</td></tr>').join('') + '</table>';
   const last = P[P.length - 1]; const nx = last.m === 12 ? { y: last.y + 1, m: 1 } : { y: last.y, m: last.m + 1 };
   h += '<button class="btn" data-act="addPeriod">Thêm kỳ T' + nx.m + '/' + nx.y + '</button> <span class="muted small">Kỳ mới có đủ PQL, nước, điện, internet, rác. Nạp file điện nước của tháng đó ở mục Cập nhật từ file.</span>';
+  h = (isAdmin() ? '' : '<p class="warnbox">Chỉ quản trị viên được đổi các thiết lập tính phí.</p>') + h;
+  h += renderServer();
+  if (cloudOn()) return h;
   h += '<h3>Tự lưu vào file trên máy</h3>' + fsPanel();
   h += '<h3>Dữ liệu</h3><p>Ngoài file tự lưu, dữ liệu còn được giữ trên trình duyệt này' + (app.db.savedAt ? ' (lần lưu gần nhất ' + M.fmtNow(app.db.savedAt) + ')' : '') + '. Nút Lưu ra file tạo thêm một bản sao để gửi hoặc mở trên máy khác.</p>';
   h += '<div class="row"><button class="btn" data-act="saveFile">Lưu ra file (.json)</button><button class="btn" data-act="openFile">Mở file đã lưu</button><button class="btn" data-act="importFee">Nạp lại từ file phí Excel</button><button class="btn danger" data-act="clearAll">Xóa dữ liệu trên trình duyệt</button></div>';
   return h;
 }
+function renderServer() {
+  let h = '<h3>Máy chủ dùng chung (Google Sheets)</h3>';
+  if (cloudOn()) {
+    h += '<p>Đang dùng máy chủ chung. Tài khoản: <b>' + esc(CL.user ? CL.user.email : '') + '</b> (' + (CL.user ? ROLE_VN[CL.user.role] : '') + '). Dữ liệu tự đồng bộ mỗi 20 giây.</p><p class="muted small">' + esc(CL.cfg.url) + '</p>';
+    h += '<div class="row"><button class="btn" data-act="syncNow">Đồng bộ ngay</button><button class="btn" data-act="signOut">Đăng xuất</button><button class="btn ghost" data-act="cloudOff">Ngắt máy chủ, dùng trên máy này</button><a class="btn ghost" href="huong-dan.html" target="_blank">Hướng dẫn</a><button class="btn ghost" data-act="dlGs">Tải mã Apps Script</button></div>';
+  } else {
+    h += '<p>Để nhiều người cùng dùng, mỗi người đăng nhập bằng tài khoản Google, dữ liệu lưu tập trung trên Google Sheets: làm theo <a href="huong-dan.html" target="_blank">Hướng dẫn cài đặt</a>, rồi dán link Web app vào đây.</p>';
+    h += '<div class="row"><input id="srvUrl" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;min-width:280px;padding:6px 8px;border:1px solid #d9dee5;border-radius:6px"><button class="btn primary" data-act="cloudOn">Kết nối</button><button class="btn ghost" data-act="dlGs">Tải mã Apps Script (Code.gs)</button></div>';
+  }
+  return h;
+}
 function onSetChange(t) {
+  if (!isAdmin()) { toast('Chỉ quản trị viên được đổi thiết lập.', 'err'); render(); return; }
   const S = app.db.settings; const s = t.dataset.s;
   if (s === 'price') { const n = M.parseMoney(t.value); if (n.error || !(n.value > 0)) { toast('Đơn giá phải là số lớn hơn 0.', 'err'); render(); return; } if (n.value === S.price) return; const old = S.price; commit('Đổi đơn giá PQL', 'Thiết lập', [{ code: '', field: 'price', label: 'Đơn giá PQL', before: old, after: n.value }], { settings: true, apply: () => S.price = n.value }); }
   if (s === 'wpct' || s === 'wmin') { const WS = M.warnSettings(app.db); const n = M.parseMoney(t.value); if (n.error || n.value < 0 || (s === 'wpct' && !(n.value > 0))) { toast('Ngưỡng phải là số dương.', 'err'); render(); return; } const f = s === 'wpct' ? 'pct' : 'min'; if (n.value === WS[f]) return; const old = WS[f]; commit('Đổi ngưỡng cảnh báo', 'Thiết lập', [{ code: '', field: 'warn', label: s === 'wpct' ? 'Ngưỡng tăng đột biến (%)' : 'Ngưỡng tăng đột biến (đ)', before: old, after: n.value }], { settings: true, apply: () => WS[f] = n.value }); return; }
@@ -2772,9 +3205,20 @@ function onSetChange(t) {
 }
 
 /* ---------- khung chính ---------- */
-const TABS = [['tt', 'TÓM TẮT'], ['th', 'TỔNG HỢP'], ['da', 'ĐÃ BÀN GIAO'], ['chua', 'CHƯA BÀN GIAO'], ['ut', 'ỦY THÁC'], ['dn', 'ĐIỆN & NƯỚC LẠNH'], ['warn', 'CẢNH BÁO'], ['upd', 'Cập nhật từ file'], ['cmp', 'Đối chiếu & kiểm tra'], ['chg', 'Thay đổi & nhật ký'], ['set', 'Thiết lập']];
+const TABS = [['tt', 'TÓM TẮT'], ['th', 'TỔNG HỢP'], ['da', 'ĐÃ BÀN GIAO'], ['chua', 'CHƯA BÀN GIAO'], ['ut', 'ỦY THÁC'], ['dn', 'ĐIỆN & NƯỚC LẠNH'], ['warn', 'CẢNH BÁO'], ['xuat', 'XUẤT EXCEL'], ['upd', 'Cập nhật từ file'], ['cmp', 'Đối chiếu & kiểm tra'], ['chg', 'Thay đổi & nhật ký'], ['admin', 'Quản trị'], ['set', 'Thiết lập']];
 function render() {
   const main = $('#main');
+  if (cloudOn() && (!app.db || !app.db.cloud)) {
+    $('#tabs').innerHTML = ''; $('#topActions').style.display = '';
+    main.innerHTML = '<div class="empty"><h2>Phần mềm phí T3 Alaric – dùng chung</h2><p>' + (CL.err ? '<span class="badtxt">' + esc(CL.err) + '</span>' : 'Đang chờ đăng nhập bằng tài khoản Google…') + '</p><div class="row" style="justify-content:center"><button class="btn primary" data-act="signIn">Đăng nhập</button><button class="btn ghost" data-act="cloudOff">Dùng trên máy này (không dùng máy chủ)</button></div></div>';
+    return;
+  }
+  if (cloudOn() && !app.db.units.length) {
+    $('#tabs').innerHTML = ''; $('#topActions').style.display = '';
+    const local = load();
+    main.innerHTML = '<div class="empty"><h2>Máy chủ chưa có dữ liệu</h2>' + (isAdmin() ? '<p>Nạp file phí Excel để đưa 599 căn lên máy chủ dùng chung.</p><div class="drop big" data-act="importFee">Bấm để chọn hoặc kéo thả file phí Excel (.xlsx)</div>' + (local && local.units.length ? '<p>Hoặc <button class="btn" data-act="uploadLocal">Đưa ' + local.units.length + ' căn đang có trên trình duyệt này lên máy chủ</button></p>' : '') : '<p>Quản trị viên chưa nạp dữ liệu. Bạn đợi quản trị viên nạp file phí rồi mở lại.</p>') + '</div>';
+    return;
+  }
   if (!app.db || !app.db.units.length) {
     $('#tabs').innerHTML = ''; $('#topActions').style.display = 'none';
     main.innerHTML = '<div class="empty"><h2>Bắt đầu</h2><p>Nạp file phí Excel (ví dụ "file phí final 19/12/2026") để phần mềm đọc danh sách 599 căn, đơn giá, điện, nước, rác, internet và đối chiếu cách tính. Sau đó mọi chỉnh sửa tự lưu trên trình duyệt.</p><div class="drop big" data-act="importFee">Bấm để chọn hoặc kéo thả file phí Excel (.xlsx)</div><p>Hoặc <button class="btn" data-act="' + (FS.supported ? 'fsOpen' : 'openFile') + '">Mở file đã lưu (.json)</button></p>' + (FS.handle ? '<p><button class="btn primary" data-act="fsResume">Mở lại file tự lưu ' + esc(FS.name) + '</button></p>' : '') + '</div>';
@@ -2783,15 +3227,19 @@ function render() {
   $('#topActions').style.display = '';
   $('#undoBtn').disabled = !app.db.undo.length; $('#undoBtn').title = app.db.undo.length ? 'Hoàn tác: ' + app.db.undo[app.db.undo.length - 1].label : '';
   const cnt = { th: app.db.units.length, da: app.db.units.filter(M.VIEWS.da.test).length, chua: app.db.units.filter(M.VIEWS.chua.test).length, ut: app.db.units.filter(M.VIEWS.ut.test).length, warn: app.W.length };
-  $('#tabs').innerHTML = TABS.map(([k, l]) => '<button class="tab' + (app.tab === k ? ' on' : '') + (k === 'tt' && !app.S.ok ? ' alert' : '') + '" data-tab="' + k + '">' + l + (cnt[k] != null ? ' <span class="cnt">' + cnt[k] + '</span>' : '') + '</button>').join('');
+  $('#tabs').innerHTML = TABS.filter(([k]) => k !== 'admin' || (cloudOn() && isAdmin())).map(([k, l]) => '<button class="tab' + (app.tab === k ? ' on' : '') + (k === 'tt' && !app.S.ok ? ' alert' : '') + '" data-tab="' + k + '">' + l + (cnt[k] != null ? ' <span class="cnt">' + cnt[k] + '</span>' : '') + '</button>').join('');
   let h = '';
-  if (FS.supported && (FS.state === 'needPerm' || FS.state === 'error' || FS.state === 'none')) h += '<div class="fsbar ' + FS.state + '">' + (FS.state === 'none' ? 'Chưa chọn file tự lưu. Dữ liệu đang chỉ nằm trên trình duyệt. <button class="btn primary ghost" data-act="fsNew">Chọn file để tự lưu</button> <button class="btn ghost" data-act="fsOpen">Mở file lưu có sẵn</button>' : 'Chưa tự lưu vào file ' + esc(FS.name) + '. <button class="btn primary ghost" data-act="fsResume">Bấm để tiếp tục tự lưu</button>') + '</div>';
+  if (CL.conflicts.length) h += '<div class="warnbox">' + CL.conflicts.map(esc).join('<br>') + ' <button class="btn ghost" data-act="dismissConf">Đã hiểu</button></div>';
+  if (cloudOn() && !CL.online) h += '<div class="fsbar error">Mất kết nối máy chủ. Thay đổi chưa lưu được; phần mềm sẽ thử lại khi có mạng. <button class="btn ghost" data-act="syncNow">Thử lại</button></div>';
+  if (!cloudOn() && FS.supported && (FS.state === 'needPerm' || FS.state === 'error' || FS.state === 'none')) h += '<div class="fsbar ' + FS.state + '">' + (FS.state === 'none' ? 'Chưa chọn file tự lưu. Dữ liệu đang chỉ nằm trên trình duyệt. <button class="btn primary ghost" data-act="fsNew">Chọn file để tự lưu</button> <button class="btn ghost" data-act="fsOpen">Mở file lưu có sẵn</button>' : 'Chưa tự lưu vào file ' + esc(FS.name) + '. <button class="btn primary ghost" data-act="fsResume">Bấm để tiếp tục tự lưu</button>') + '</div>';
   const sub = M.VIEWS[app.tab];
   if (app.tab === 'tt') h += renderTT();
   else if (sub) h += (sub.sub ? '<p class="muted small">' + sub.sub + '. Bảng tự lọc từ TỔNG HỢP. Bấm mã căn để sửa; sửa ngày nhận chìa khóa ngay trong cột ngày.</p>' : '<p class="muted small">Bấm mã căn để sửa đủ thông tin và tiền từng tháng; sửa ngày nhận chìa khóa ngay trong cột ngày (dd/mm/yyyy). Bấm tiêu đề cột để sắp xếp.</p>') + renderTable(app.tab);
   else if (app.tab === 'dn') h += renderDN();
   else if (app.tab === 'warn') h += renderWarn();
   else if (app.tab === 'upd') h += renderUpd();
+  else if (app.tab === 'xuat') h += renderXuat();
+  else if (app.tab === 'admin') h += renderAdmin();
   else if (app.tab === 'cmp') h += renderCmp();
   else if (app.tab === 'chg') h += renderChg();
   else if (app.tab === 'set') h += renderSet();
@@ -2811,10 +3259,12 @@ function onMainEvent(e) {
     if (e.type === 'input' && (t.type === 'checkbox' || t.tagName === 'SELECT')) return;
     if (e.type === 'change' && t.tagName === 'INPUT' && t.type !== 'checkbox' && t.dataset.f === 'q') return;
     f[t.dataset.f] = v;
+    if (fbar.dataset.view === 'clog' && e.type === 'change' && t.tagName === 'SELECT') CL.log = null;
     if (e.type === 'input') { clearTimeout(qTimer); qTimer = setTimeout(() => { const pos = t.selectionStart; const name = t.dataset.f; render(); saveSoon(); const n = $('#main .fbar [data-f="' + name + '"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 250); }
     else { render(); saveSoon(); }
     return;
   }
+  if (t.dataset && t.dataset.us && (e.type === 'change' || e.type === 'input')) { onAdminInput(t); return; }
   if (e.type === 'change' && t.dataset.col) {
     const ui = app.db.ui.cols;
     if (t.dataset.col === 'p') { const all = app.db.settings.periods.map(M.pk); const cur = new Set(ui.periods || all); if (t.checked) cur.add(t.value); else cur.delete(t.value); ui.periods = all.filter(k => cur.has(k)); }
@@ -2838,6 +3288,20 @@ function onMainEvent(e) {
   else if (act === 'exportView') exportView(a.dataset.view);
   else if (act === 'exportDN') exportDN();
   else if (act === 'exportWarn') exportWarn();
+  else if (act === 'xuat') xuat(a.dataset.k);
+  else if (act === 'xuatFull') exportFull();
+  else if (act === 'addUnit') addUnit();
+  else if (act === 'logLoad') { CL.log = null; render(); }
+  else if (act === 'showDeletes') { const fl = filterOf('clog'); fl.kind = 'delete'; filterOf('log').kind = 'delete'; CL.log = null; app.tab = 'chg'; render(); }
+  else if (act === 'syncNow') { cloudSync(true).then(() => { render(); toast('Đã đồng bộ.', 'ok'); }); }
+  else if (act === 'signOut') { if (confirmBox('Đăng xuất khỏi phần mềm?')) signOut(); }
+  else if (act === 'signIn') showSignin();
+  else if (act === 'cloudOff') { if (confirmBox('Ngắt máy chủ trên trình duyệt này và quay về dùng dữ liệu trên máy? Dữ liệu trên máy chủ vẫn giữ nguyên.')) cloudDisconnect(); }
+  else if (act === 'cloudOn') cloudConnect(($('#srvUrl') || {}).value);
+  else if (act === 'dlGs') download(new Blob([GS_CODE], { type: 'text/plain' }), 'Code.gs', 'text/plain');
+  else if (act === 'uploadLocal') uploadLocal();
+  else if (act === 'dismissConf') { CL.conflicts = []; render(); }
+  else if (['userAdd', 'userDel', 'userSave', 'backupNow', 'restore', 'adminReload'].includes(act)) adminAct(act, a);
   else if (act === 'warnType') { const fw = filterOf('warn'); fw.type = a.dataset.t; app.tab = 'warn'; render(); saveSoon(); }
   else if (act === 'tab') { app.tab = a.dataset.tab; render(); }
   else if (act === 'kpi') { const k = a.dataset.k; const map = { da: ['da', {}], chua: ['chua', {}], ut: ['ut', {}], uudai: ['th', { uudai: 'pql' }], check: ['th', { check: true }], '': ['th', {}] }; const [v, f] = map[k]; app.db.ui.filters[v] = f; app.tab = v; render(); }
@@ -2867,24 +3331,26 @@ function onDrop(e) {
   if (zone.dataset.act === 'importFee') importFee(fs[0]); else if (zone.dataset.act === 'pickSource') addSourceFiles(fs.slice(0, 1));
 }
 window.addEventListener('DOMContentLoaded', () => {
-  app.db = load(); if (app.db) recompute();
+  try { const sp = new URLSearchParams(location.search).get('server'); if (sp && /^https:\/\/script\.google(usercontent)?\.com\//.test(sp) && CL.cfg.url !== sp) { CL.cfg = { url: sp }; cfgSave(); } if (sp) history.replaceState(null, '', location.pathname); } catch (e) { }
+  app.db = cloudOn() ? null : load(); if (app.db) recompute();
   const main = $('#main');
   ['click', 'change', 'input', 'keydown'].forEach(ev => main.addEventListener(ev, onMainEvent));
   main.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('.drop'); if (z) { e.preventDefault(); z.classList.add('drag'); } });
   main.addEventListener('dragleave', e => { const z = e.target.closest && e.target.closest('.drop'); if (z) z.classList.remove('drag'); });
   main.addEventListener('drop', onDrop);
   $('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) { app.tab = t.dataset.tab; render(); window.scrollTo(0, 0); } });
-  $('#modal').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (e.target.id === 'modal') { app.edit = null; renderModal(); return; } if (!a) return; if (a.dataset.act === 'closeModal') { app.edit = null; renderModal(); } if (a.dataset.act === 'saveUnit') saveUnit(); });
+  $('#modal').addEventListener('click', e => { const a = e.target.closest('[data-act]'); if (e.target.id === 'modal') { closeModal(); return; } if (!a) return; if (a.dataset.act === 'closeModal') closeModal(); if (a.dataset.act === 'saveUnit') saveUnit(); if (a.dataset.act === 'deleteUnit') deleteUnit(); });
   $('#modal').addEventListener('input', onModalInput); $('#modal').addEventListener('change', onModalInput);
   $('#btnExportFull').addEventListener('click', exportFull);
   $('#fsBtn').addEventListener('click', fsButton);
   window.addEventListener('beforeunload', e => { if (FS.timer && FS.state === 'ok') { clearTimeout(FS.timer); fsWriteNow(); } if (FS.writing) { e.preventDefault(); e.returnValue = ''; } });
   $('#undoBtn').addEventListener('click', undoLast);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && app.edit) { app.edit = null; renderModal(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && app.edit) closeModal(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cloudSync(); });
   if (app.db) $('#saveState').textContent = 'Dữ liệu lưu trên trình duyệt lúc ' + M.fmtNow(app.db.savedAt);
-  render(); fsInit();
+  render(); if (cloudOn()) cloudBoot(); else fsInit();
 });
-window.__app2 = { FS, fsWriteNow, fsInit, fsPickNew, fsResume, app, importFee, openSave, addSourceFiles, applyUpd, commit, undoLast, exportFull, render, openUnit, saveUnit, save };
+window.__app2 = { CL, cloudSync, cloudLoad, cloudConnect, signOut, xuat, addUnit, deleteUnit, closeModal, FS, fsWriteNow, fsInit, fsPickNew, fsResume, app, importFee, openSave, addSourceFiles, applyUpd, commit, undoLast, exportFull, render, openUnit, saveUnit, save };
 })();
 </script>
 </body>
