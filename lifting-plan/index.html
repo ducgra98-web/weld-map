@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.5.2</title>
+<title>JEN LIFTING PLAN GENERATOR v1.6.0</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -430,6 +430,9 @@ body.dark .pager{color:var(--ink)}body.dark a{color:#7fb0ff}body.dark nav#nav a{
 body.dark .mask{background:#000a}
 
 /* v1.5: điểm kéo trên hình KH */
+#cadBar{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}#cadBar[hidden]{display:none}#cadBar .cadsep{width:8px}#cadHint{flex-basis:100%;opacity:.8}
+#cadBar button.on,#cadBtn.on{background:#1f4e79;color:#fff;border-color:#1f4e79}#vDraw.cad #sheet [data-i]{cursor:pointer}#vDraw.cadline #sheet svg,#vDraw.cadtext #sheet svg{cursor:crosshair}
+#sheet g.csel line,#sheet g.csel polyline,#sheet g.csel polygon,#sheet g.csel circle,#sheet g.csel rect{stroke:#ff6a00!important;stroke-width:.6px!important}#sheet g.csel text{fill:#ff6a00!important}#sheet g.csel image{opacity:.55}
 #sheet .ohh{cursor:move}#vDraw.pick,#vDraw.pick #sheet svg{cursor:crosshair}
 /* v1.4: job cards show the client's AFC lifting view */
 .card .jthumb{position:relative;height:190px;background:#fff;border:1px solid #e3e9f1;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
@@ -442,7 +445,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.5.2 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.0 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -478,9 +481,10 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
     <div id="ws">
       <div id="cols">
         <section id="centre">
-          <div class="sh"><h2 id="secT">B. BẢN VẼ LIFTING</h2><span class="muted small" id="secS"></span><span class="grow"></span>
-            <span class="tool" id="zoomTools"><span class="pager"><button class="sm" id="pgPrev" title="Trang trước (PageUp)">◀</button><span id="pgLbl">1/1</span><button class="sm" id="pgNext" title="Trang sau (PageDown)">▶</button></span><button class="sm" id="zOut">−</button><button class="sm" id="zFit">Vừa màn hình</button><button class="sm" id="zIn">+</button></span>
+          <div class="sh"><h2 id="secT">B. BẢN VẼ LIFTING</h2><span class="muted small" id="secS"></span><span class="small" id="cadNote" style="color:#b3261e;margin-left:8px"></span><span class="grow"></span>
+            <span class="tool" id="zoomTools"><span class="pager"><button class="sm" id="pgPrev" title="Trang trước (PageUp)">◀</button><span id="pgLbl">1/1</span><button class="sm" id="pgNext" title="Trang sau (PageDown)">▶</button></span><button class="sm" id="zOut">−</button><button class="sm" id="zFit">Vừa màn hình</button><button class="sm" id="zIn">+</button><button class="sm" id="cadBtn" title="Sửa trực tiếp trên bản vẽ như CAD: chọn, kéo, xóa, sửa chữ, vẽ thêm">✎ CAD</button></span>
             <button class="sm" id="sideQ" title="Ẩn / hiện panel nhập liệu bên phải">⇥</button><button class="acc" id="secNext">Sang bước C →</button></div>
+          <div id="cadBar" hidden><button class="sm on" data-ct="select">Chọn / kéo</button><button class="sm" data-ct="line">Vẽ line</button><button class="sm" data-ct="text">Thêm chữ</button><span class="cadsep"></span><button class="sm" id="cadCopy" title="Sao chép đối tượng đang chọn (lệch 5 mm)">Sao chép</button><button class="sm" id="cadDel" title="Xóa (Del)">Xóa (Del)</button><button class="sm" id="cadUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button class="sm" id="cadRedo" title="Làm lại (Ctrl+Y)">↷</button><label class="mini"><input type="checkbox" id="cadLock" checked> khóa khung tên</label><span id="cadSelN" class="mini"></span><span class="grow"></span><button class="sm" id="cadReset" title="Bỏ mọi chỉnh sửa CAD của tờ này, vẽ lại theo số liệu">Bỏ sửa tờ này</button><div id="cadHint" class="mini"></div></div>
           <div class="view on" id="vDraw"><div id="sheet"></div></div>
           <div class="view" id="vCalc"></div><div class="view" id="vCheck"></div><div class="view" id="vProc"></div><div class="view" id="vChart"></div><div class="view" id="vOut"></div><div class="view" id="vSrc"></div>
         </section>
@@ -506,7 +510,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.5.2';
+LP.VERSION = '1.6.0';
 LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
@@ -1457,7 +1461,7 @@ function table(dw, x, yTop, cols, rows, opt) {
 }
 
 /* ---------- full A3 sheet ---------- */
-LP.buildSheet = function (prj, R) {
+LP.buildSheet = function (prj, R, bo) {
   const dw = new Dw();
   LP.frameTitle(dw, prj, 1, 1);
   const st = R.stages;
@@ -1520,7 +1524,8 @@ LP.buildSheet = function (prj, R) {
   // overall status stamp (not printed on PDF unless failed)
   const ovr = R.overall;
   dw.T(286, 281, `CHECK: ${ovr}`, 2.2, 'r', 'STATUS', 0, true);
-  return { dw, scale: elevInfo ? elevInfo.sc : 1, ohd };
+  if (!(bo && bo.raw)) LP.cadApply(prj, dw, 's1');
+  return { dw, scale: elevInfo ? elevInfo.sc : 1, ohd: dw.cad ? null : ohd };
 };
 
 
@@ -1546,7 +1551,7 @@ LP.frameTitle = function (dw, prj, sheetNo, sheetTot) {
   boxText(dw, 291.5, 36.0, 72.5, 15.5, m.description, 2, { ly: 'TITLE', minH: 1.2 });
   fx(372.5, 32.0, m.approvedBy, 1.9, 14, 'c'); fx(395, 27.0, m.planNo, 2.05, 28.5, 'c');
 };
-LP.buildProcSheet = function (prj, R) {
+LP.buildProcSheet = function (prj, R, bo) {
   const dw = new Dw();
   LP.frameTitle(dw, prj, 1, 1);
   // left column: procedure  |  right column: general notes (checker stays in the app only)
@@ -1555,6 +1560,7 @@ LP.buildProcSheet = function (prj, R) {
   textBlock(dw, 'proc', procItems(prj), { x: 16, yTop: 276, w: 186, yBot: 14, h: 2.9 });
   dw.T(210, 279.5, 'GENERAL NOTES', 3.2, 'l', 'TEXT', 0, true);
   textBlock(dw, 'notes', noteItems(prj), { x: 212, yTop: 276, w: 196, yBot: 73, h: 2.9 });
+  if (!(bo && bo.raw)) LP.cadApply(prj, dw, 's2');
   return { dw };
 };
 /* procedure items: prefix "Bước n: " (unless the step already starts with "Bước") */
@@ -1863,7 +1869,15 @@ LP.fillVars = fillVars; LP.wrap = wrap;
 /* =====================================================================
    9. WRITERS: SVG and DXF (R12 ASCII, editable entities, layers)
    ===================================================================== */
-const LAYER_COLORS = { OHC: 1, OHCT: 7, SLING: 4, SETUP: 1, HATCH: 8, FRAME: 7, TITLE: 7, TEXT: 7, TABLE: 8, DIM: 4, CRANE: 3, BOOM: 3, RIGGING: 1, LOAD: 5, COG: 6, GROUND: 8, TRAILER: 30, STATUS: 2, IMAGE: 8, '0': 7 };
+const LAYER_COLORS = { CAD: 7, OHC: 1, OHCT: 7, SLING: 4, SETUP: 1, HATCH: 8, FRAME: 7, TITLE: 7, TEXT: 7, TABLE: 8, DIM: 4, CRANE: 3, BOOM: 3, RIGGING: 1, LOAD: 5, COG: 6, GROUND: 8, TRAILER: 30, STATUS: 2, IMAGE: 8, '0': 7 };
+/* v1.6 CAD: tờ đã sửa bằng CAD được lưu thành danh sách nét; hình (I) chỉ lưu số thứ tự, ảnh lấy lại từ tờ vẽ mới */
+LP.cadSnap = function (dw) { let k = 0; return dw.p.map(p => { const o = JSON.parse(JSON.stringify(p.t === 'I' ? Object.assign({}, p, { href: null }) : p)); if (o.t === 'I') o.ref = k++; return o; }); };
+LP.cadApply = function (prj, dw, key) {
+  const c = prj.cad && prj.cad[key]; if (!c || !Array.isArray(c.ents)) return false;
+  const imgs = dw.p.filter(p => p.t === 'I');
+  dw.p = c.ents.map(e => { const o = JSON.parse(JSON.stringify(e)); if (o.t === 'I') { const src = imgs[o.ref]; if (!src) return null; o.href = src.href; } return o; }).filter(Boolean);
+  dw.cad = true; return true;
+};
 LP.toSVG = function (dw, opt) {
   opt = opt || {}; const W = 420, H = 297;
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1871,19 +1885,21 @@ LP.toSVG = function (dw, opt) {
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${opt.w || '420mm'}" height="${opt.h || '297mm'}" font-family="Arial, Helvetica, sans-serif">`);
   o.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
   const col = ly => ly === 'OHC' ? '#7a2414' : ly === 'OHCT' ? '#ffffff' : ly === 'SLING' ? '#0097a7' : ly === 'SETUP' ? '#c00000' : ly === 'HATCH' ? '#8a8a8a' : ly === 'STATUS' ? '#b3261e' : ly === 'RIGGING' ? '#a01818' : ly === 'DIM' ? '#0b5394' : ly === 'COG' ? '#000' : '#000';
-  for (const p of dw.p) {
+  let ci = 0; const op = t => o.push(opt.cad ? `<g data-i="${ci}">${t}</g>` : t);
+  for (; ci < dw.p.length; ci++) {
+    const p = dw.p[ci];
     const c = col(p.ly), w = p.w || 0.18;
-    if (p.t === 'L') o.push(`<line x1="${f(p.x1)}" y1="${f(fy(p.y1))}" x2="${f(p.x2)}" y2="${f(fy(p.y2))}" stroke="${c}" stroke-width="${w}"/>`);
-    else if (p.t === 'P') o.push(`<${p.cl ? 'polygon' : 'polyline'} points="${p.pts.map(q => f(q[0]) + ',' + f(fy(q[1]))).join(' ')}" fill="${p.fill || 'none'}" stroke="${c}" stroke-width="${w}"/>`);
-    else if (p.t === 'C') o.push(`<circle cx="${f(p.x)}" cy="${f(fy(p.y))}" r="${f(p.r)}" fill="${p.fill || 'none'}" stroke="${c}" stroke-width="${w}"/>`);
+    if (p.t === 'L') op(`<line x1="${f(p.x1)}" y1="${f(fy(p.y1))}" x2="${f(p.x2)}" y2="${f(fy(p.y2))}" stroke="${c}" stroke-width="${w}"/>`);
+    else if (p.t === 'P') op(`<${p.cl ? 'polygon' : 'polyline'} points="${p.pts.map(q => f(q[0]) + ',' + f(fy(q[1]))).join(' ')}" fill="${p.fill || 'none'}" stroke="${c}" stroke-width="${w}"/>`);
+    else if (p.t === 'C') op(`<circle cx="${f(p.x)}" cy="${f(fy(p.y))}" r="${f(p.r)}" fill="${p.fill || 'none'}" stroke="${c}" stroke-width="${w}"/>`);
     else if (p.t === 'I') {
       const c = p.crop || [0, 0, 0, 0], pw = p.pw || 1000, ph = p.ph || 1000;
-      if (!c[0] && !c[1] && !c[2] && !c[3]) { o.push(`<image x="${f(p.x)}" y="${f(fy(p.y + p.h))}" width="${f(p.w)}" height="${f(p.h)}" preserveAspectRatio="xMidYMid meet" href="${p.href}"/>`); continue; }
+      if (!c[0] && !c[1] && !c[2] && !c[3]) { op(`<image x="${f(p.x)}" y="${f(fy(p.y + p.h))}" width="${f(p.w)}" height="${f(p.h)}" preserveAspectRatio="xMidYMid meet" href="${p.href}"/>`); continue; }
       const cid = 'cdclip' + o.length;
-      o.push(`<clipPath id="${cid}"><rect x="${f(p.x)}" y="${f(fy(p.y + p.h))}" width="${f(p.w)}" height="${f(p.h)}"/></clipPath><g clip-path="url(#${cid})"><svg x="${f(p.x)}" y="${f(fy(p.y + p.h))}" width="${f(p.w)}" height="${f(p.h)}" viewBox="${f(c[0] * pw)} ${f(c[2] * ph)} ${f(pw * (1 - c[0] - c[1]))} ${f(ph * (1 - c[2] - c[3]))}" preserveAspectRatio="xMidYMid meet" overflow="hidden"><image x="0" y="0" width="${pw}" height="${ph}" href="${p.href}"/></svg></g>`);
+      op(`<clipPath id="${cid}"><rect x="${f(p.x)}" y="${f(fy(p.y + p.h))}" width="${f(p.w)}" height="${f(p.h)}"/></clipPath><g clip-path="url(#${cid})"><svg x="${f(p.x)}" y="${f(fy(p.y + p.h))}" width="${f(p.w)}" height="${f(p.h)}" viewBox="${f(c[0] * pw)} ${f(c[2] * ph)} ${f(pw * (1 - c[0] - c[1]))} ${f(ph * (1 - c[2] - c[3]))}" preserveAspectRatio="xMidYMid meet" overflow="hidden"><image x="0" y="0" width="${pw}" height="${ph}" href="${p.href}"/></svg></g>`);
     }
     else if (p.t === 'T' && p.grp && opt.editable) continue;
-    else if (p.t === 'T') { const anc = p.a === 'c' ? 'middle' : p.a === 'r' ? 'end' : 'start'; o.push(`<text x="${f(p.x)}" y="${f(fy(p.y))}" font-size="${f(p.h * 1.3)}" text-anchor="${anc}" fill="${c}"${p.b ? ' font-weight="bold"' : ''}${p.rot ? ` transform="rotate(${-p.rot} ${f(p.x)} ${f(fy(p.y))})"` : ''}>${esc(p.s)}</text>`); }
+    else if (p.t === 'T') { const anc = p.a === 'c' ? 'middle' : p.a === 'r' ? 'end' : 'start'; op(`<text x="${f(p.x)}" y="${f(fy(p.y))}" font-size="${f(p.h * 1.3)}" text-anchor="${anc}" fill="${c}"${p.b ? ' font-weight="bold"' : ''}${p.rot ? ` transform="rotate(${-p.rot} ${f(p.x)} ${f(fy(p.y))})"` : ''}>${esc(p.s)}</text>`); }
   }
   if (opt.editable) (dw.blk || []).forEach(b => {
     const fs = b.h * 1.3, lh = fs * 1.03 + 0.12;
@@ -3220,11 +3236,14 @@ function cdSheetSVG(p, w, h) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="${w}" height="${h}" font-family="Arial, Helvetica, sans-serif"><rect width="420" height="297" fill="#fff"/><image x="${8 + (bw - iw) / 2}" y="${8 + (bh - ih) / 2}" width="${iw}" height="${ih}" href="${p.img}"/><rect x="5" y="5" width="410" height="287" fill="none" stroke="#000" stroke-width="0.5"/><line x1="5" y1="281" x2="415" y2="281" stroke="#000" stroke-width="0.5"/><text x="10" y="288.5" font-size="3.9" font-weight="bold">${esc(cap)}</text></svg>`;
 }
 function renderDrawing() {
-  ensureClean(); ensureNoRig();
+  ensureClean(); ensureNoRig(); cadPage();
   const sh = LP.buildSheet(S.prj, S.R); S.sheet = sh;
   const pages = drawPages(); if (S.page >= pages.length) S.page = 0;
   const cur = pages[S.page], W = 420 * 3 + 'px', H = 297 * 3 + 'px';
-  $('#sheet').innerHTML = cur.k === 's1' ? (sh.ohd ? LP.toSVG(sh.dw, { w: W, h: H, editable: true }).replace(/<\/svg>\s*$/, ohdHandles(sh.ohd) + '</svg>') : LP.toSVG(sh.dw, { w: W, h: H, editable: true })) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, { w: W, h: H, editable: true }) : cdSheetSVG(cur.p, W, H);
+  const so = { w: W, h: H, editable: true, cad: CAD.on };
+  $('#sheet').innerHTML = cur.k === 's1' ? (sh.ohd && !CAD.on ? LP.toSVG(sh.dw, so).replace(/<\/svg>\s*$/, ohdHandles(sh.ohd) + '</svg>') : LP.toSVG(sh.dw, so)) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, so) : cdSheetSVG(cur.p, W, H);
+  if (CAD.on) cadMark();
+  const cn = $('#cadNote'); if (cn) cn.textContent = cadKey() && S.prj.cad && S.prj.cad[cadKey()] ? 'Tờ này theo bản CAD đã sửa – số liệu sửa sau không tự vẽ lại (bấm Bỏ sửa tờ này để vẽ lại)' : '';
   const lb = $('#pgLbl'); if (lb) lb.textContent = `${S.page + 1}/${pages.length} · ${cur.n}`;
   if ($('#pgPrev')) { $('#pgPrev').disabled = S.page === 0; $('#pgNext').disabled = S.page >= pages.length - 1; }
   bindEditable($('#sheet'));
@@ -3348,6 +3367,7 @@ function initPanZoom() {
   let hd = null;
   v.addEventListener('mousedown', e => {
     if (e.target.closest && e.target.closest('.edb')) return;
+    if (CAD.on && e.button === 0 && cadDown(e)) return;
     const hh = e.target.closest && e.target.closest('.ohh');
     if (hh && e.button === 0) { e.preventDefault(); hd = { k: hh.dataset.k, el: hh, x: e.clientX, y: e.clientY, mv: false }; return; }
     if (S.ohPick != null && e.button === 0 && e.target.closest && e.target.closest('#sheet svg')) {
@@ -3358,17 +3378,143 @@ function initPanZoom() {
     }
     d = { x: e.clientX - S.panX, y: e.clientY - S.panY }; v.classList.add('drag');
   });
-  v.addEventListener('dblclick', e => { const hh = e.target.closest && e.target.closest('.ohh'); if (hh && /^h:/.test(hh.dataset.k)) { delete S.prj.ohDraw.hk[hh.dataset.k.slice(2)]; recalc(true); } });
+  v.addEventListener('dblclick', e => { if (CAD.on) { cadDbl(e); return; } const hh = e.target.closest && e.target.closest('.ohh'); if (hh && /^h:/.test(hh.dataset.k)) { delete S.prj.ohDraw.hk[hh.dataset.k.slice(2)]; recalc(true); } });
   window.addEventListener('mousemove', e => {
+    if (CAD.drag) { cadDragMove(e); return; }
     if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; hd.el.setAttribute('transform', `translate(${(e.clientX - hd.x) / r.width * 420} ${(e.clientY - hd.y) / r.height * 297})`); } return; }
     if (d) { S.panX = e.clientX - d.x; S.panY = e.clientY - d.y; applyZoom(); }
   });
   window.addEventListener('mouseup', e => {
+    if (CAD.drag) { cadUp(e); return; }
     if (hd) { const h0 = hd; hd = null; if (h0.mv) { const uv = ohdUV(e); if (uv) { ohdSet(h0.k, uv); recalc(true); } } return; }
     d = null; v.classList.remove('drag');
   });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ohPick != null) { ohdPickEnd(); toast('Đã thôi đặt điểm nâng'); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ohPick != null) { ohdPickEnd(); toast('Đã thôi đặt điểm nâng'); } cadKeys(e); });
 }
+
+/* ---------------- v1.6: CAD – sửa trực tiếp trên tờ bản vẽ ---------------- */
+const CAD = { on: false, tool: 'select', sel: new Set(), undo: [], redo: [], p1: null, drag: null, k: null };
+const CAD_LOCK = /^(FRAME|TITLE|TABLE)$/;
+const CAD_HINT = {
+  select: 'Bấm vào nét / chữ để chọn (Shift = chọn thêm), kéo để di chuyển, nháy đúp vào chữ để sửa, Del để xóa, Ctrl+Z / Ctrl+Y hoàn tác. Kéo chỗ trống để di chuyển bản vẽ.',
+  line: 'Bấm điểm đầu rồi điểm cuối để vẽ line. Esc để thôi.',
+  text: 'Bấm vào chỗ cần thêm chữ, rồi gõ nội dung.'
+};
+function cadKey() { const pg = drawPages()[S.page]; return pg && (pg.k === 's1' || pg.k === 's2') ? pg.k : null; }
+function cadEnts() { const k = cadKey(); return k && S.prj.cad && S.prj.cad[k] ? S.prj.cad[k].ents : null; }
+function cadEnsure() { // chụp tờ đang có thành bản CAD để sửa
+  const k = cadKey(); if (!k) return null; S.prj.cad = S.prj.cad || {};
+  if (!S.prj.cad[k]) {
+    const raw = k === 's1' ? LP.buildSheet(S.prj, S.R, { raw: true }).dw : LP.buildProcSheet(S.prj, S.R, { raw: true }).dw;
+    S.prj.cad[k] = { ents: LP.cadSnap(raw), at: new Date().toISOString() }; CAD.fresh = k;
+    flog(`CAD: bắt đầu sửa ${k === 's1' ? 'tờ Lifting plan' : 'tờ quy trình'} – số liệu sửa sau đó không tự vẽ lại lên tờ này`, 'o');
+  }
+  if (CAD.k !== k) { CAD.k = k; CAD.undo = []; CAD.redo = []; CAD.sel.clear(); }
+  return S.prj.cad[k].ents;
+}
+function cadPage() { // gọi đầu renderDrawing: đổi trang thì chụp tờ mới hoặc tắt CAD
+  if (!CAD.on || !S.R) return;
+  if (!cadKey()) { CAD.on = false; cadUI(); return; }
+  cadEnsure();
+}
+function cadToggle(on) {
+  CAD.on = on != null ? !!on : !CAD.on;
+  if (!CAD.on && CAD.fresh && S.prj.cad) { delete S.prj.cad[CAD.fresh]; CAD.fresh = null; CAD.k = null; } // bật CAD mà chưa sửa gì: tờ vẫn vẽ theo số liệu
+  if (CAD.on && !cadKey()) { CAD.on = false; toast('CAD sửa được tờ Lifting plan và tờ quy trình'); }
+  if (CAD.on) { if (S.view !== 'draw') setView('draw'); cadEnsure(); toast('CAD: chọn, kéo, xóa, sửa chữ, vẽ thêm trên tờ này', 3000); }
+  CAD.sel.clear(); CAD.p1 = null; CAD.drag = null; recalc(true); cadUI();
+}
+function cadUI() {
+  const b = $('#cadBar'); if (!b) return;
+  b.hidden = !CAD.on;
+  const cb = $('#cadBtn'); if (cb) cb.classList.toggle('on', CAD.on);
+  $$('#cadBar [data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === CAD.tool));
+  $('#cadHint').textContent = CAD.p1 ? 'Bấm điểm cuối của line (Esc để thôi).' : CAD_HINT[CAD.tool];
+  $('#cadSelN').textContent = CAD.sel.size ? CAD.sel.size + ' đối tượng đang chọn' : '';
+  const v = $('#vDraw'); v.classList.toggle('cad', CAD.on); v.classList.toggle('cadline', CAD.on && CAD.tool === 'line'); v.classList.toggle('cadtext', CAD.on && CAD.tool === 'text');
+}
+function cadMark() { $$('#sheet [data-i]').forEach(g => g.classList.toggle('csel', CAD.sel.has(+g.dataset.i))); cadUI(); }
+function cadPt(e) { const r = $('#sheet svg').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 420, 297 - (e.clientY - r.top) / r.height * 297]; }
+function cadMove(p, dx, dy) {
+  if (p.t === 'L') { p.x1 += dx; p.x2 += dx; p.y1 += dy; p.y2 += dy; }
+  else if (p.t === 'P') p.pts = p.pts.map(q => [q[0] + dx, q[1] + dy]);
+  else { p.x += dx; p.y += dy; }
+}
+function cadPickable(el) {
+  const g = el && el.closest && el.closest('#sheet [data-i]'); if (!g) return null;
+  const i = +g.dataset.i, E = cadEnts(); if (!E || !E[i]) return null;
+  if ($('#cadLock').checked && CAD_LOCK.test(E[i].ly)) return null;
+  return i;
+}
+function cadPush() { const E = cadEnts(); if (!E) return; CAD.fresh = null; CAD.undo.push(JSON.stringify(E)); if (CAD.undo.length > 80) CAD.undo.shift(); CAD.redo = []; }
+function cadSet(json) { S.prj.cad[cadKey()].ents = JSON.parse(json); CAD.sel.clear(); recalc(true); }
+function cadUndo() { if (!CAD.undo.length) return toast('Không còn gì để hoàn tác'); CAD.redo.push(JSON.stringify(cadEnts())); cadSet(CAD.undo.pop()); }
+function cadRedo() { if (!CAD.redo.length) return; CAD.undo.push(JSON.stringify(cadEnts())); cadSet(CAD.redo.pop()); }
+function cadDown(e) {
+  if (!e.target.closest || !e.target.closest('#sheet svg') || !cadEnts()) return false;
+  const pt = cadPt(e);
+  if (CAD.tool === 'line') {
+    e.preventDefault();
+    if (!CAD.p1) { CAD.p1 = pt; cadUI(); }
+    else { cadPush(); cadEnts().push({ t: 'L', x1: CAD.p1[0], y1: CAD.p1[1], x2: pt[0], y2: pt[1], ly: 'CAD', w: 0.25 }); CAD.p1 = null; recalc(true); }
+    return true;
+  }
+  if (CAD.tool === 'text') {
+    e.preventDefault(); const t = prompt('Nội dung chữ:');
+    if (t && t.trim()) { cadPush(); cadEnts().push({ t: 'T', x: pt[0], y: pt[1], s: t.trim(), h: 2.5, a: 'l', ly: 'TEXT', rot: 0, b: false }); recalc(true); }
+    return true;
+  }
+  const i = cadPickable(e.target);
+  if (i == null) { if (CAD.sel.size && !e.shiftKey) { CAD.sel.clear(); cadMark(); } return false; } // chỗ trống: kéo để di chuyển bản vẽ
+  e.preventDefault();
+  if (e.shiftKey) { if (CAD.sel.has(i)) CAD.sel.delete(i); else CAD.sel.add(i); cadMark(); return true; }
+  if (!CAD.sel.has(i)) { CAD.sel.clear(); CAD.sel.add(i); cadMark(); }
+  CAD.drag = { x: e.clientX, y: e.clientY, p: pt, mv: false };
+  return true;
+}
+function cadDragMove(e) {
+  const d = CAD.drag, r = $('#sheet svg').getBoundingClientRect(); if (!r.width) return;
+  d.mv = d.mv || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 2;
+  const tx = (e.clientX - d.x) / r.width * 420, ty = (e.clientY - d.y) / r.height * 297;
+  $$('#sheet g.csel').forEach(g => g.setAttribute('transform', `translate(${tx} ${ty})`));
+}
+function cadUp(e) {
+  const d = CAD.drag; CAD.drag = null; if (!d.mv) return;
+  const pt = cadPt(e), dx = pt[0] - d.p[0], dy = pt[1] - d.p[1], E = cadEnts(); if (!isFinite(dx) || !isFinite(dy)) return;
+  cadPush(); CAD.sel.forEach(i => { if (E[i]) cadMove(E[i], dx, dy); }); recalc(true);
+}
+function cadDbl(e) {
+  const i = cadPickable(e.target), E = cadEnts(); if (i == null || E[i].t !== 'T') return;
+  const t = prompt('Sửa chữ (để trống = xóa):', E[i].s); if (t == null) return;
+  cadPush(); if (t.trim()) E[i].s = t; else { E.splice(i, 1); CAD.sel.clear(); }
+  recalc(true);
+}
+function cadDel() {
+  if (!CAD.sel.size) return toast('Chưa chọn đối tượng nào');
+  cadPush(); const E = cadEnts(); [...CAD.sel].sort((a, b) => b - a).forEach(i => E.splice(i, 1)); CAD.sel.clear(); recalc(true);
+}
+function cadCopy() {
+  if (!CAD.sel.size) return toast('Chưa chọn đối tượng nào');
+  cadPush(); const E = cadEnts(), n0 = E.length;
+  [...CAD.sel].sort((a, b) => a - b).forEach(i => { const c = JSON.parse(JSON.stringify(E[i])); cadMove(c, 5, -5); E.push(c); });
+  CAD.sel = new Set(E.slice(n0).map((_, k) => n0 + k)); recalc(true);
+}
+function cadReset() {
+  const k = cadKey(); if (!k || !S.prj.cad || !S.prj.cad[k]) return toast('Tờ này chưa sửa CAD');
+  if (!confirm('Bỏ mọi chỉnh sửa CAD của tờ này và vẽ lại theo số liệu?')) return;
+  delete S.prj.cad[k]; CAD.k = null; CAD.sel.clear();
+  if (CAD.on) cadEnsure();
+  recalc(true); flog('CAD: đã bỏ chỉnh sửa, vẽ lại tờ theo số liệu', 'o');
+}
+function cadKeys(e) {
+  if (!CAD.on) return;
+  const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable); if (typing) return;
+  if (e.key === 'Escape') { CAD.p1 = null; CAD.sel.clear(); cadMark(); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cadDel(); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) cadRedo(); else cadUndo(); }
+  else if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); cadRedo(); }
+}
+
 
 /* ---------------- centre views ---------------- */
 function setView(v) {
@@ -3832,6 +3978,10 @@ function init() {
   initFrame();
   $('#pgPrev').onclick = () => goPage(-1); $('#pgNext').onclick = () => goPage(1);
   document.addEventListener('keydown', e => { if (S.view === 'draw' && S.prj && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { if (e.key === 'PageDown') goPage(1); if (e.key === 'PageUp') goPage(-1); } });
+  $('#cadBtn').onclick = () => cadToggle();
+  $$('#cadBar [data-ct]').forEach(b => b.onclick = () => { CAD.tool = b.dataset.ct; CAD.p1 = null; cadUI(); });
+  $('#cadCopy').onclick = cadCopy; $('#cadDel').onclick = cadDel; $('#cadUndo').onclick = cadUndo; $('#cadRedo').onclick = cadRedo; $('#cadReset').onclick = cadReset;
+  $('#cadLock').onchange = () => { CAD.sel.clear(); cadMark(); };
   $('#zFit').onclick = fitZoom; $('#zIn').onclick = () => { S.zoom *= 1.25; applyZoom(); }; $('#zOut').onclick = () => { S.zoom /= 1.25; applyZoom(); };
   initPanZoom();
   window.addEventListener('resize', () => { if (S.view === 'draw' && S.prj) fitZoom(); });
