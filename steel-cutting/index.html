@@ -1862,7 +1862,9 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   const r2 = v => v == null || isNaN(v) ? null : Math.round(v * 100) / 100;
   const r3 = v => v == null || isNaN(v) ? null : Math.round(v * 1000) / 1000;
   const N = '(\\d+(?:\\.\\d+)?)', X = '\\s*[*xX×]\\s*';
-  PRF.defaultSettings = () => ({ stock: [6000, 12000], kerf: 3, trim: 10, minRemnant: 500, catalogue: {}, endCuts: {}, edits: {} });
+  PRF.defaultSettings = () => ({ stock: [6000, 12000], kerf: 3, trim: 10, minRemnant: 500, catalogue: {}, endCuts: {}, edits: {}, grpStock: {}, barsPerSheet: 6, barPitch: 32, mergeBars: 2, withList: false });
+  // chiều dài cây riêng của từng loại vật tư (tiết diện + vật liệu); trống = dùng chiều dài chung
+  PRF.grpStock = (P, k) => { const v = P && P.grpStock && P.grpStock[k]; return Array.isArray(v) && v.some(L => L > 0) ? v.filter(L => L > 0) : null; };
 
   /* GB/T 706 hot-rolled channel ([) and I-beam (工) nominal mass, kg/m — used only for GB designations
      (suffix a/b/c, or CH / I-BEAM prefix); shown as "bảng tra GB/T 706" so it can be checked against the supplier catalogue */
@@ -1962,7 +1964,9 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const usable = L => L - 2 * P.trim;
       const fitsAll = L => parts.every(p => p.len <= usable(L));
       let best = null;
-      P.stock.filter(L => L > 0).forEach(L => {
+      const ov = PRF.grpStock(P, g.key), stocks = ov || P.stock;
+      g.stockOv = ov;
+      stocks.filter(L => L > 0).forEach(L => {
         if (!fitsAll(L)) return;
         const bars = [];
         parts.forEach(p => {
@@ -1976,7 +1980,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
         if (!best || cand.waste < best.waste - 1e-6 || (Math.abs(cand.waste - best.waste) < 1e-6 && cand.L < best.L)) best = cand;
       });
       const longest = parts.length ? parts[0].len : 0;
-      if (!best) { res.push(Object.assign(g, { error: 'Piece ' + longest + ' mm longer than every stock length (after ' + P.trim + ' mm trim each end)', parts: parts.length })); return; }
+      if (!best) { res.push(Object.assign(g, { error: 'Piece ' + longest + ' mm longer than ' + (ov ? 'stock length ' + ov.join(' / ') + ' mm set for this section' : 'every stock length') + ' (after ' + P.trim + ' mm trim each end)', parts: parts.length })); return; }
       best.bars.forEach(b => { b.offcut = usable(b.L) - b.used; b.remnant = b.offcut >= P.minRemnant; });
       res.push(Object.assign(g, { stockL: best.L, bars: best.bars, nBars: best.bars.length, parts: parts.length, netLen: best.net, stockLen: best.total, util: r2(best.net / best.total * 100), remnants: best.bars.filter(b => b.remnant).map(b => r2(b.offcut)), scrapLen: r2(best.bars.filter(b => !b.remnant).reduce((a, b) => a + b.offcut, 0) + best.bars.length * 2 * P.trim), stockWt: g.kgm != null ? r2(best.total / 1000 * g.kgm) : null, netWt: g.kgm != null ? r2(best.net / 1000 * g.kgm) : null }));
     });
@@ -2072,9 +2076,13 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
 
   /* ---------- bản vẽ cắt thép hình ---------- */
   PRP.sheets = function (PL, rows, P, o) {
-    o = o || {}; const tb = o.tb || {}, BPS = Math.max(1, +P.barsPerSheet || 4), sheets = [];
+    o = o || {}; const tb = o.tb || {}, sheets = [];
+    const BPS = Math.max(1, Math.min(20, +P.barsPerSheet || 6));          // số cây tối đa / tờ
+    const PITCH = Math.max(14, Math.min(80, +P.barPitch || 32));          // khoảng cách giữa các cây (mm)
+    const MERGE = P.mergeBars == null || P.mergeBars === '' ? 2 : Math.max(0, +P.mergeBars || 0); // gộp loại dùng ≤ MERGE cây
     const plans = PL.filter(g => !g.error);
-    const notes = ['NOTES:', '1. STOCK LENGTH = ' + P.stock.join(' / ') + ' MM (SEE EACH SHEET).', '2. SAW KERF ' + P.kerf + ' MM, END TRIM ' + P.trim + ' MM EACH END, REMNANT KEPT >= ' + P.minRemnant + ' MM.', '3. END CUTS PER CUTTING LIST (DEFAULT SQUARE) - CHECK AFC DETAIL.', '4. MARK = AFC ITEM NO. ALL DIMENSIONS IN MM.'];
+    const stocks = [...new Set(P.stock.concat(plans.map(g => g.stockL)))].filter(L => L > 0).sort((a, b) => a - b);
+    const notes = ['NOTES:', '1. STOCK LENGTH = ' + stocks.join(' / ') + ' MM (SEE EACH SHEET).', '2. SAW KERF ' + P.kerf + ' MM, END TRIM ' + P.trim + ' MM EACH END, REMNANT KEPT >= ' + P.minRemnant + ' MM.', '3. END CUTS PER CUTTING LIST (DEFAULT SQUARE) - CHECK AFC DETAIL.', '4. MARK = AFC ITEM NO. ALL DIMENSIONS IN MM.'];
     const base = { tb, tpl: o.tpl, drawTitle: 'STEEL SECTION CUTTING PLAN', dwgNo: tb.drawingNo || 'CUTTING STEEL SECTION', basedOn: o.basedOn || 'AFC MTO', notes };
     const table = (Ps, top, hdr, cw, data, foot) => {
       const tw = cw.reduce((a, b) => a + b, 0) * SC, tx = (FW - tw) / 2, rh = 8 * SC, n = data.length + 1 + (foot ? 1 : 0);
@@ -2084,7 +2092,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       row(0, hdr, 2); data.forEach((v, i) => row(i + 1, v, 7)); if (foot) row(n - 1, foot, 2);
     };
     // 1) tờ tổng hợp
-    { const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: 1, t1: 'SUMMARY OF STEEL SECTION REQUIREMENT', t2: 'STOCK ' + P.stock.join(' / ') + ' MM' }));
+    { const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: 1, t1: 'SUMMARY OF STEEL SECTION REQUIREMENT', t2: 'STOCK ' + stocks.join(' / ') + ' MM' }));
       const hdr = ['NO.', 'SECTION', 'TYPE', 'MATERIAL', 'PCS', 'TOTAL CUT (MM)', 'STOCK (MM)', 'BARS', 'OFFCUT (MM)', 'UTIL.', 'KG/M', 'STOCK WT (KG)'], cw = [12, 34, 30, 40, 14, 28, 22, 14, 26, 18, 18, 28];
       let T = [0, 0, 0, 0, 0];
       const data = plans.map((g, i) => { const off = g.stockLen - g.netLen; T = [T[0] + g.parts, T[1] + g.netLen, T[2] + g.nBars, T[3] + off, T[4] + (g.stockWt || 0)]; return [i + 1, g.desc, g.type, g.material, g.parts, Math.round(g.netLen).toLocaleString('en'), g.stockL, g.nBars, Math.round(off).toLocaleString('en'), g.util + '%', g.kgm == null ? '-' : g.kgm, g.stockWt == null ? 'KG/M?' : g.stockWt.toLocaleString('en')]; });
@@ -2092,42 +2100,71 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const errs = PL.filter(g => g.error); errs.forEach((g, i) => Ps.push(['text', FW / 2, y1 - (60 + data.length * 8 + 14 + i * 5) * SC, 2.6 * SC, '! ' + g.desc + ' ' + g.material + ': ' + g.error, 1, 0, 'C']));
       if (plans.some(g => g.stockWt == null)) Ps.push(['text', FW / 2, y1 - (60 + data.length * 8 + 8) * SC, 2.4 * SC, '* STOCK WEIGHT EXCLUDES SECTIONS WITHOUT KG/M (ENTER CATALOGUE VALUE)', 1, 0, 'C']);
       sheets.push(Ps); }
-    // 2) danh sách cắt (có thể nhiều tờ)
+    // 2) danh sách cắt — chỉ khi bật "Kèm bảng Cutting List"
     const per = 24;
-    for (let s = 0; s < Math.max(1, Math.ceil(rows.length / per)); s++) {
+    if (P.withList) for (let s = 0; s < Math.max(1, Math.ceil(rows.length / per)); s++) {
       const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: sheets.length + 1, t1: 'STEEL SECTION CUTTING LIST', t2: rows.length > per ? 'PAGE ' + (s + 1) + ' / ' + Math.ceil(rows.length / per) : '' }));
       const hdr = ['NO.', 'ITEM', 'SECTION', 'MATERIAL', 'LENGTH (MM)', 'QTY', 'TOTAL (M)', 'END A', 'END B', 'KG/M', 'TOTAL KG', 'DWG / SH'], cw = [12, 18, 34, 40, 22, 12, 20, 24, 24, 16, 20, 40];
       const endLbl = e => ({ SQUARE: 'SQUARE', 'MITRE 45°': 'MITRE 45', COPE: 'COPE', NOTCH: 'NOTCH', BEVEL: 'BEVEL', 'PER AFC DETAIL': 'PER AFC' }[e] || e);
       table(Ps, y1 - 46 * SC, hdr, cw, rows.slice(s * per, (s + 1) * per).map((r, i) => [s * per + i + 1, r.item, r.desc, r.material, r.len, r.qty, r.totalLen != null ? (r.totalLen / 1000).toFixed(3) : '-', endLbl(r.endA), endLbl(r.endB), r.kgm == null ? '-' : r.kgm, r.totalWt == null ? '-' : r.totalWt, (r.drawingNo || '') + ' / ' + (r.sheet || '')]));
       sheets.push(Ps);
     }
-    // 3) tờ sơ đồ cắt từng cây
+    // 3) sơ đồ cắt từng cây — loại dùng ít cây (≤ MERGE) gộp chung tờ
     const XL = 45 * SC, BW = 340 * SC, BH = 3 * SC, TH = 2 * SC, CW = .62;
+    const TOP = 248, BOT = 40, AVAIL = TOP - BOT, HDR = 9;                 // mm, vùng vẽ giữa tiêu đề và khung tên
+    const legendN = (g, bar) => { const k = BW / g.stockL; return bar.cuts.filter((pc, n) => !((pc.item + ' = ' + pc.len).length * TH * CW + 1.5 * SC <= pc.len * k)).length; };
+    const need = (g, bar) => 11 + 3 + Math.max(10, 13.5 + (Math.ceil(legendN(g, bar) / 7) - 1) * 3.6 + 2); // mm tối thiểu cho 1 cây
+    const slotH = (g, bar) => Math.max(PITCH, need(g, bar));
+    const pages = []; let shared = null;
+    const blockH = (g, bars) => bars.reduce((a, b) => a + slotH(g, b), 0);
+    const nBarsOn = pg => pg.items.reduce((a, it) => a + it.bars.length, 0), hOn = pg => pg.items.reduce((a, it) => a + it.h, 0);
+    const splitOwn = g => { let cur = null; g.bars.forEach((b, i) => { const h = slotH(g, b); if (!cur || cur.items[0].bars.length >= BPS || hOn(cur) + h > AVAIL + 1e-6) { cur = { items: [{ g, from: i, bars: [], h: 0 }] }; pages.push(cur); } const it = cur.items[0]; it.bars.push(b); it.h += h; }); };
     plans.forEach(g => {
-      const nb = g.bars.length, k = BW / g.stockL;
-      for (let si = 0; si < nb; si += BPS) {
-        const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: sheets.length + 1, t1: g.desc + ' (' + g.type + ') - ' + g.material, t2: 'STOCK LENGTH ' + g.stockL + ' MM  -  BAR ' + (si + 1) + '~' + Math.min(si + BPS, nb) + ' OF ' + nb + (g.kgm != null ? '  -  ' + g.kgm + ' KG/M' : '') }));
-        const top = y1 - 50 * SC, pitch = 50 * SC;
-        g.bars.slice(si, si + BPS).forEach((bar, j) => {
-          const by = top - (j + 1) * pitch + 12 * SC, used = bar.used + 2 * P.trim, off = bar.L - used;
-          Ps.push(['text', XL - 4 * SC, by + BH / 2 - 1.5 * SC, 3 * SC, 'BAR ' + (si + j + 1), 2, 0, 'R'], ['rect', XL, by, BW, BH, 4]);
-          let x = XL; const legend = [];
-          if (P.trim > 0) { Ps.push(['hatch', x, by, P.trim * k, BH, 1]); x += P.trim * k; }
-          bar.cuts.forEach((pc, n) => {
-            n++; if (n > 1) x += P.kerf * k; const w = pc.len * k;
-            Ps.push(['line', x, by - SC, x, by + BH + SC, 1], ['line', x + w, by - SC, x + w, by + BH + SC, 1]);
-            const cx = x + w / 2, full = pc.item + ' = ' + pc.len;
-            if (full.length * TH * CW + 1.5 * SC <= w) Ps.push(['text', cx, by + BH + 1.5 * SC, TH, full, 7, 0, 'C']);
-            else { const tag = String(n), lev = (tag.length * TH * CW + .5 * SC > w) ? (n % 2) : 0, ty = by + BH + 1.5 * SC + lev * (TH + .8 * SC); if (lev) Ps.push(['line', cx, by + BH + .3 * SC, cx, ty - .3 * SC, 7]); Ps.push(['text', cx, ty, TH, tag, 7, 0, 'C']); legend.push(n + ': ' + full); }
-            x += w;
-          });
-          if (off > 0.5) { Ps.push(['hatch', x, by, XL + BW - x, BH, 1], ['text', x + (XL + BW - x) / 2, by - 4.5 * SC, 2.2 * SC, (bar.remnant ? 'REMNANT ' : 'OFFCUT ') + Math.round(bar.offcut) + (P.trim ? ' (+TRIM)' : ''), 1, 0, 'C']); }
-          Ps.push(['text', XL, by - 4.5 * SC, 2.2 * SC, bar.cuts.length + ' PCS - USED ' + Math.round(bar.used).toLocaleString('en') + ' MM', 3, 0, 'L'],
-            ['line', XL, by - 7 * SC, XL + BW, by - 7 * SC, 3], ['line', XL, by - 8 * SC, XL, by - 6 * SC, 3], ['line', XL + BW, by - 8 * SC, XL + BW, by - 6 * SC, 3], ['text', XL + BW / 2, by - 6.5 * SC, 2 * SC, String(g.stockL), 3, 0, 'C']);
-          legend.forEach((t, li) => Ps.push(['text', XL + (li % 7) * 48 * SC, by - 12.5 * SC - Math.floor(li / 7) * 3.6 * SC, 2 * SC, t, 7, 0, 'L']));
+      if (!(MERGE > 0 && g.bars.length <= MERGE)) { splitOwn(g); return; }
+      const h = HDR + blockH(g, g.bars);
+      if (h > AVAIL) { splitOwn(g); return; }
+      if (!shared || nBarsOn(shared) + g.bars.length > BPS || hOn(shared) + h > AVAIL + 1e-6) { shared = { items: [], merged: true }; pages.push(shared); }
+      shared.items.push({ g, from: 0, bars: g.bars.slice(), h });
+    });
+    const drawBar = (Ps, g, bar, num, by) => {
+      const k = BW / g.stockL, off = bar.L - (bar.used + 2 * P.trim);
+      Ps.push(['text', XL - 4 * SC, by + BH / 2 - 1.5 * SC, 3 * SC, 'BAR ' + num, 2, 0, 'R'], ['rect', XL, by, BW, BH, 4]);
+      let x = XL; const legend = [];
+      if (P.trim > 0) { Ps.push(['hatch', x, by, P.trim * k, BH, 1]); x += P.trim * k; }
+      bar.cuts.forEach((pc, n) => {
+        n++; if (n > 1) x += P.kerf * k; const w = pc.len * k;
+        Ps.push(['line', x, by - SC, x, by + BH + SC, 1], ['line', x + w, by - SC, x + w, by + BH + SC, 1]);
+        const cx = x + w / 2, full = pc.item + ' = ' + pc.len;
+        if (full.length * TH * CW + 1.5 * SC <= w) Ps.push(['text', cx, by + BH + 1.5 * SC, TH, full, 7, 0, 'C']);
+        else { const tag = String(n), lev = (tag.length * TH * CW + .5 * SC > w) ? (n % 2) : 0, ty = by + BH + 1.5 * SC + lev * (TH + .8 * SC); if (lev) Ps.push(['line', cx, by + BH + .3 * SC, cx, ty - .3 * SC, 7]); Ps.push(['text', cx, ty, TH, tag, 7, 0, 'C']); legend.push(n + ': ' + full); }
+        x += w;
+      });
+      if (off > 0.5) { Ps.push(['hatch', x, by, XL + BW - x, BH, 1], ['text', x + (XL + BW - x) / 2, by - 4.5 * SC, 2.2 * SC, (bar.remnant ? 'REMNANT ' : 'OFFCUT ') + Math.round(bar.offcut) + (P.trim ? ' (+TRIM)' : ''), 1, 0, 'C']); }
+      Ps.push(['text', XL, by - 4.5 * SC, 2.2 * SC, bar.cuts.length + ' PCS - USED ' + Math.round(bar.used).toLocaleString('en') + ' MM', 3, 0, 'L'],
+        ['line', XL, by - 7 * SC, XL + BW, by - 7 * SC, 3], ['line', XL, by - 8 * SC, XL, by - 6 * SC, 3], ['line', XL + BW, by - 8 * SC, XL + BW, by - 6 * SC, 3], ['text', XL + BW / 2, by - 6.5 * SC, 2 * SC, String(g.stockL), 3, 0, 'C']);
+      legend.forEach((t, li) => Ps.push(['text', XL + (li % 7) * 48 * SC, by - 12.5 * SC - Math.floor(li / 7) * 3.6 * SC, 2 * SC, t, 7, 0, 'L']));
+    };
+    const gHead = g => g.desc + ' (' + g.type + ') - ' + g.material;
+    pages.forEach(pg => {
+      const one = pg.items.length === 1, it0 = pg.items[0], g0 = it0.g;
+      const head = one ? { t1: gHead(g0), t2: 'STOCK LENGTH ' + g0.stockL + ' MM  -  BAR ' + (it0.from + 1) + '~' + (it0.from + it0.bars.length) + ' OF ' + g0.bars.length + (g0.kgm != null ? '  -  ' + g0.kgm + ' KG/M' : '') }
+        : { t1: pg.items.map(it => it.g.desc).join('  /  ').slice(0, 110), t2: pg.items.length + ' SECTIONS  -  ' + nBarsOn(pg) + ' BARS' };
+      const Ps = []; const [x0, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: sheets.length + 1 }, head));
+      let cur = y1 - (292.5 - TOP) * SC;
+      pg.items.forEach((it, ii) => {
+        const g = it.g;
+        if (!one) {
+          if (ii) Ps.push(['line', x0 + 4 * SC, cur + 1 * SC, FW - 9 * SC, cur + 1 * SC, 8]);
+          Ps.push(['text', x0 + 4 * SC, cur - 5 * SC, 3 * SC, gHead(g), 2, 0, 'L'], ['text', XL + BW, cur - 5 * SC, 2.4 * SC, 'STOCK LENGTH ' + g.stockL + ' MM  -  ' + g.bars.length + (g.bars.length > 1 ? ' BARS' : ' BAR') + (g.kgm != null ? '  -  ' + g.kgm + ' KG/M' : ''), 7, 0, 'R']);
+          cur -= HDR * SC;
+        }
+        it.bars.forEach((bar, j) => {
+          const h = slotH(g, bar), nd = need(g, bar), above = 11 + Math.max(0, h - nd) / 2;
+          drawBar(Ps, g, bar, it.from + j + 1, cur - (above + 3) * SC);
+          cur -= h * SC;
         });
-        sheets.push(Ps);
-      }
+      });
+      sheets.push(Ps);
     });
     TPL.finish(sheets);
     return { sheets, FW, FH, SC };
@@ -3400,7 +3437,7 @@ VIEWS.profile = function () {
    <label>Stock lengths mm <input id="pstk" value="${P.stock.join(', ')}" style="width:120px"></label><label>Saw kerf <input type="number" id="pkerf" value="${P.kerf}" step="0.5" style="width:60px"></label>
    <label>End trim (each end) <input type="number" id="ptrim" value="${P.trim}" style="width:60px"></label><label>Keep remnant ≥ <input type="number" id="prem" value="${P.minRemnant}" style="width:70px"> mm</label><button class="pri" onclick="UI.prfSet()">Recalculate</button></div>
    <p class="small mute">Best-fit-decreasing 1-D cutting per section + material; for each group every stock length is tried and the one with the least waste is kept.</p>
-   ${PL.map(g => g.error ? `<div class="note err"><b>${esc(g.desc)}</b> · ${esc(g.material)}: ${esc(g.error)}</div>` : `<div style="margin:12px 0 4px"><b>${esc(g.desc)}</b> <span class="mute">${esc(g.type)} · ${esc(g.material)}</span> — stock <b>${g.stockL}</b> mm × <b>${g.nBars}</b> · ${g.parts} pcs · utilisation <b>${g.util}%</b> · remnants ${g.remnants.length ? g.remnants.map(v => f0(v)).join(', ') + ' mm' : 'none'}${g.stockWt != null ? ' · stock weight ' + f1(g.stockWt) + ' kg' : ''}</div>
+   ${PL.map(g => g.error ? `<div class="note err"><b>${esc(g.desc)}</b> · ${esc(g.material)}: ${esc(g.error)}${prfStkBox(g)}</div>` : `<div style="margin:12px 0 4px"><b>${esc(g.desc)}</b> <span class="mute">${esc(g.type)} · ${esc(g.material)}</span> — stock <b>${g.stockL}</b> mm × <b>${g.nBars}</b> · ${g.parts} pcs · utilisation <b>${g.util}%</b> · remnants ${g.remnants.length ? g.remnants.map(v => f0(v)).join(', ') + ' mm' : 'none'}${g.stockWt != null ? ' · stock weight ' + f1(g.stockWt) + ' kg' : ''}${prfStkBox(g)}</div>
    ${g.bars.map((b, bi) => { let x = P.trim; const W = 100 / b.L; return `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span class="small mute" style="width:46px">Bar ${bi + 1}</span><div style="position:relative;flex:1;height:22px;background:#e5e7eb;border:1px solid #9aa3ad;border-radius:2px">${b.cuts.map((c, ci) => { if (ci) x += P.kerf; const s = `<div title="${esc(c.item)} ${c.len} mm" style="position:absolute;left:${x * W}%;width:${c.len * W}%;top:0;bottom:0;background:#9cc3ea;border-right:1px solid #245;font-size:10px;overflow:hidden;white-space:nowrap;padding-left:2px;line-height:20px">${esc(c.item)} ${c.len}</div>`; x += c.len; return s; }).join('')}<div style="position:absolute;left:${x * W}%;right:0;top:0;bottom:0;background:${b.remnant ? '#cfe9d4' : 'repeating-linear-gradient(45deg,#e5e7eb,#e5e7eb 4px,#cfd3d8 4px,#cfd3d8 8px)'};font-size:10px;line-height:20px;padding-left:3px;color:#355">${b.remnant ? 'remnant ' + f0(b.offcut) : ''}</div></div><span class="small" style="width:70px">${f0(b.offcut)} off</span></div>`; }).join('')}`).join('')}</div>`;
   $('#view').innerHTML = h;
 };
@@ -3415,6 +3452,19 @@ UI.prfEdit = (item, f, v) => {
 };
 UI.prfKgm = (key, v) => { const P = PRFS(); if (v === '' ) delete P.catalogue[key]; else if (!(+v > 0)) { toast('kg/m must be greater than 0 — value not saved'); delete P.catalogue[key]; } else P.catalogue[key] = +v; VIEWS.profile(); renderNav(); };
 UI.prfEnd = (item, side, v) => { const P = PRFS(); P.endCuts[item] = Object.assign(P.endCuts[item] || {}, { [side]: v }); };
+function prfStkBox(g) {
+  const v = PRF.grpStock(PRFS(), g.key);
+  return ` <span class="notr small" style="white-space:nowrap;margin-left:6px" title="Chiều dài cây nguyên riêng cho ${esc(g.desc)} · ${esc(g.material)}. Nhập 1 hoặc nhiều giá trị (vd. 9000 hoặc 6000, 9000); để trống = dùng chiều dài chung.">Dài cây <input data-k="${esc(g.key)}" value="${v ? v.join(', ') : ''}" placeholder="${esc(P_stockTxt())}" style="width:90px;${v ? 'background:#fff4d6;border-color:#d48a00' : ''}" onchange="UI.prfGrpStk(this.dataset.k,this.value)"> mm${v ? ` <button class="sm" title="Về chiều dài chung" style="padding:0 4px" onclick="UI.prfGrpStk(this.previousElementSibling.dataset.k,'')">↺</button>` : ''}</span>`;
+}
+const P_stockTxt = () => PRFS().stock.join(', ');
+UI.prfGrpStk = (k, v) => {
+  const P = PRFS(); P.grpStock = P.grpStock || {};
+  const a = String(v || '').split(/[,;\s]+/).filter(x => x !== '').map(Number);
+  if (!a.length) { delete P.grpStock[k]; log('Thép hình ' + k + ': dùng lại chiều dài cây chung'); }
+  else if (a.some(x => !(x > 0))) { toast('Chiều dài cây phải là số lớn hơn 0 — không lưu'); }
+  else { P.grpStock[k] = a; log('Thép hình ' + k + ': chiều dài cây ' + a.join(' / ') + ' mm'); }
+  VIEWS.profile(); renderNav();
+};
 UI.prfSet = () => { const P = PRFS(); P.stock = $('#pstk').value.split(/[,;\s]+/).map(Number).filter(v => v > 0); P.kerf = +$('#pkerf').value || 0; P.trim = +$('#ptrim').value || 0; P.minRemnant = +$('#prem').value || 0; VIEWS.profile(); };
 XL.sheetProfiles = function (wb) {
   const R = prfRows(), PL = PRF.plan(R, PRFS());
@@ -3542,8 +3592,11 @@ function prfSheets() { const R = prfRows(), P = PRFS(); return PRP.sheets(PRF.pl
 function prfDrawingPanel() {
   const P = PRFS(); let sh; try { sh = prfSheets(); } catch (e) { return '<div class="note err">' + esc(e.message) + '</div>'; }
   ST.prfPage = Math.min(ST.prfPage, sh.sheets.length - 1);
-  return `<div class="card"><div class="row"><b>Bản vẽ cắt thép hình (cutting plan)</b><span class="mute small">${sh.sheets.length} tờ A3 · tờ 1 tổng hợp · danh sách cắt · sơ đồ cắt từng cây</span>
-   <label class="small">Số cây / tờ <input type="number" min="1" max="6" value="${P.barsPerSheet || 4}" style="width:60px" onchange="PRFS().barsPerSheet=+this.value||4;VIEWS.profile()"></label>
+  return `<div class="card"><div class="row"><b>Bản vẽ cắt thép hình (cutting plan)</b><span class="mute small">${sh.sheets.length} tờ A3 · tờ 1 tổng hợp${P.withList ? ' · danh sách cắt' : ''} · sơ đồ cắt từng cây</span>
+   <label class="small" title="Số cây tối đa trên một tờ (tờ đầy thì tự sang tờ mới)">Số cây / tờ <input type="number" min="1" max="20" value="${P.barsPerSheet || 6}" style="width:52px" onchange="PRFS().barsPerSheet=Math.max(1,+this.value||6);VIEWS.profile()"></label>
+   <label class="small" title="Khoảng cách từ cây này đến cây kế tiếp trên bản vẽ (mm, 14–80). Cây có nhiều ghi chú tự giãn thêm cho khỏi chồng chữ.">Khoảng cách cây <input type="number" min="14" max="80" step="1" value="${P.barPitch || 32}" style="width:52px" onchange="PRFS().barPitch=Math.max(14,Math.min(80,+this.value||32));VIEWS.profile()"> mm</label>
+   <label class="small" title="Loại vật tư chỉ dùng từ số cây này trở xuống được xếp chung một tờ. 0 = mỗi loại một tờ riêng.">Gộp loại ≤ <input type="number" min="0" max="10" value="${P.mergeBars ?? 2}" style="width:44px" onchange="PRFS().mergeBars=Math.max(0,Math.round(+this.value||0));VIEWS.profile()"> cây</label>
+   <label class="small"><input type="checkbox" ${P.withList ? 'checked' : ''} onchange="PRFS().withList=this.checked;VIEWS.profile()"> Kèm bảng Cutting List</label>
    <span style="flex:1"></span><button class="sm" onclick="ST.prfPage=Math.max(0,ST.prfPage-1);VIEWS.profile()">◀</button><span class="small">${ST.prfPage + 1} / ${sh.sheets.length}</span><button class="sm" onclick="ST.prfPage=Math.min(${sh.sheets.length - 1},ST.prfPage+1);VIEWS.profile()">▶</button>
    <button class="pri" onclick="PRFX.dwgDxf()">Tải bản vẽ (.dxf)</button><button class="pri" onclick="PRFX.dwgPdf()">Tải bản vẽ (PDF)</button></div>
    <div class="tsvg" style="background:#9aa5b1;padding:10px;margin-top:8px">${TPL.svg(sh.sheets[ST.prfPage])}</div>
