@@ -753,13 +753,14 @@ function renderSigBox(){
   box.innerHTML=`<h4>Chữ ký <span class="muted small" style="font-weight:400">(lấy từ thư viện chữ ký của công cụ <b>Ký duyệt bản vẽ</b> trên máy này)</span></h4>`+
    (!web?`<div class="small muted">Công cụ đang mở từ file trên máy nên không đọc được thư viện chữ ký. Mở Phiếu xuất vật tư từ trang bộ công cụ để lấy chữ ký.</div>`:
     !SIGLIB.ok?`<div class="small muted">Đang đọc thư viện chữ ký…</div>`:
-    !L.length?`<div class="small muted">Thư viện chữ ký của công cụ Ký duyệt bản vẽ trên máy này đang trống. Mở công cụ đó, mục <b>② Thư viện chữ ký</b>, thêm ảnh chữ ký (PNG/JPG), rồi quay lại đây bấm <button class="sm" id="sigReload">↻ Đọc lại</button>.</div>`:
+    !L.length?`<div class="small muted">Máy này chưa có chữ ký. Bấm <button class="sm pri" data-sgunlock>🔑 Thêm chữ ký</button> và nhập mật khẩu của file chữ ký đã khóa (chỉ cần một lần trên mỗi máy). Hoặc thêm ảnh ở công cụ Ký duyệt bản vẽ, mục ② Thư viện chữ ký, rồi bấm <button class="sm" id="sigReload">↻ Đọc lại</button>. <button class="sm" data-sgmake>🔒 Tạo file chữ ký đã khóa</button></div>`:
     `<div class="sigg">${SIGK.map(([k,lab,role])=>{const st=sigState(D,k);
       return `<div class="sgi"><div><b>${lab}</b> <span class="muted small">${esc(role)}: ${esc(st.person||'(chưa ghi tên)')}</span></div>
        <div class="bar" style="margin:4px 0 0"><label class="chk" style="color:var(--ink)"><input type="checkbox" data-sgon="${k}" ${st.on?'checked':''} ${st.a?'':'disabled'}> Đóng chữ ký</label>
        <select data-sgid="${k}" class="grow"><option value="">— không có chữ ký —</option>${L.map(a=>`<option value="${esc(a.id)}" ${a.id===st.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
        <div class="sgp">${st.a?`<img src="${st.a.src}" alt="">`:'<span class="muted small">Chưa chọn chữ ký</span>'}</div></div>`}).join('')}</div>
-     <div class="small muted" style="margin-top:6px">Ký tên, Ký duyệt, Ký nhận tự đóng khi tìm thấy chữ ký theo tên; Ký xuất (thủ kho) chỉ đóng khi bạn tích. Bỏ tích ở phiếu nào thì phiếu đó không đóng. Tên chưa khớp thì chọn chữ ký trong ô xổ ra một lần, công cụ nhớ cho các phiếu sau. <button class="sm" id="sigReload">↻ Đọc lại thư viện</button></div>`);
+     <div class="small muted" style="margin-top:6px">Ký tên, Ký duyệt, Ký nhận tự đóng khi tìm thấy chữ ký theo tên; Ký xuất (thủ kho) chỉ đóng khi bạn tích. Bỏ tích ở phiếu nào thì phiếu đó không đóng. Tên chưa khớp thì chọn chữ ký trong ô xổ ra một lần, công cụ nhớ cho các phiếu sau. <button class="sm" id="sigReload">↻ Đọc lại thư viện</button> <button class="sm" data-sgunlock>🔑 Thêm chữ ký</button> <button class="sm" data-sgmake>🔒 Tạo file chữ ký đã khóa</button></div>`);
+  box.querySelectorAll('[data-sgunlock]').forEach(b=>b.onclick=()=>sigUnlock());box.querySelectorAll('[data-sgmake]').forEach(b=>b.onclick=()=>sigMakePack());
   box.querySelectorAll('[data-sgid]').forEach(se=>se.onchange=()=>{const k=se.dataset.sgid;D.sig=D.sig||{};const st=sigState(D,k);
     D.sig[k]=Object.assign({},D.sig[k],{id:se.value});if(!se.value)D.sig[k].on=false;
     if(st.person){const m=load(LS.sigmap,{});if(se.value)m[nkey(st.person)]=se.value;else delete m[nkey(st.person)];save(LS.sigmap,m)}
@@ -770,11 +771,83 @@ function renderSigBox(){
   const rl=box.querySelector('#sigReload');if(rl)rl.onclick=()=>{SIGLIB.ok=false;renderSigBox();loadSigLib()};
 }
 function sigWarns(d){const w=[];if(!/^https?:/.test(location.protocol)||!SIGLIB.ok)return w;
-  if(!SIGLIB.list.length){w.push(['w','Không đóng được chữ ký: thư viện chữ ký của công cụ <b>Ký duyệt bản vẽ</b> trên máy này đang trống. Mở công cụ đó, mục ② Thư viện chữ ký, bấm <b>+ Thêm chữ ký PNG/JPG</b> (ảnh chỉ nằm trong file dự án .json thì công cụ này không thấy).']);return w}
+  if(!SIGLIB.list.length){w.push(['w','Không đóng được chữ ký: máy này chưa có chữ ký. Ở bước B, mục <b>Chữ ký</b>, bấm <b>🔑 Thêm chữ ký</b> và nhập mật khẩu (một lần trên mỗi máy).']);return w}
   SIGK.forEach(([k,lab])=>{const st=sigState(d,k);if(k==='keeper'&&!st.on)return;
     if(st.person&&!st.id)w.push(['w',`${lab}: chưa tìm thấy chữ ký của <b>${esc(st.person)}</b> trong thư viện công cụ Ký duyệt bản vẽ. Chọn chữ ký ở bước B, mục <b>Chữ ký</b>.`]);
     else if(st.on&&!st.a)w.push(['w',`${lab}: đã chọn đóng chữ ký nhưng không thấy ảnh chữ ký trong thư viện của công cụ Ký duyệt bản vẽ trên máy này.`])});
   return w}
+
+/* ---------- Chữ ký đã khóa: ảnh chữ ký mã hóa AES-GCM bằng mật khẩu (PBKDF2), đặt cạnh công cụ trên trang ---------- */
+const PACK_URL='sig-pack.json',PACK_ITER=600000;
+const b64e=u8=>{let s='';const C=0x8000;for(let i=0;i<u8.length;i+=C)s+=String.fromCharCode.apply(null,u8.subarray(i,i+C));return btoa(s)};
+const b64d=s=>{const b=atob(s);const u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+async function packKey(pass,salt,iter){const c=crypto.subtle;const base=await c.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  return c.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function packSeal(list,pass){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const k=await packKey(pass,salt,PACK_ITER);const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify({sigs:list}))));
+  return {kind:'pxk-sig-pack',v:1,kdf:'PBKDF2-SHA256',iter:PACK_ITER,salt:b64e(salt),iv:b64e(iv),ct:b64e(ct),n:list.length,made:new Date().toISOString().slice(0,10)}}
+async function packOpen(p,pass){if(!p||p.kind!=='pxk-sig-pack')throw new Error('File này không phải file chữ ký đã khóa');
+  const k=await packKey(pass,b64d(p.salt),+p.iter||PACK_ITER);let pt;
+  try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(p.iv)},k,b64d(p.ct))}catch(e){throw new Error('Sai mật khẩu')}
+  const o=JSON.parse(new TextDecoder().decode(pt));return (o.sigs||[]).filter(s=>s&&s.name&&/^data:image\//.test(s.src||''))}
+/* làm sạch ảnh: nền trắng → trong suốt, cắt viền thừa (trình duyệt không vẽ được thì giữ nguyên ảnh) */
+function fileDataUrl(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(new Error('Không đọc được '+f.name));r.readAsDataURL(f)})}
+async function cleanSig(src){try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+  let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,1200/Math.max(w,h));w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)return src;x.drawImage(im,0,0,w,h);
+  const d=x.getImageData(0,0,w,h),p=d.data;let x0=w,y0=h,x1=-1,y1=-1;
+  for(let i=0;i<p.length;i+=4){const m=Math.min(p[i],p[i+1],p[i+2]);if(m>=238)p[i+3]=0;else if(m>200)p[i+3]=Math.round(p[i+3]*(238-m)/38);
+    if(p[i+3]>24){const q=i/4,xx=q%w,yy=(q-xx)/w;if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(yy<y0)y0=yy;if(yy>y1)y1=yy}}
+  x.putImageData(d,0,0);if(x1<0)return c.toDataURL('image/png');
+  const o=document.createElement('canvas');o.width=x1-x0+5;o.height=y1-y0+5;o.getContext('2d').drawImage(c,x0-2,y0-2,o.width,o.height,0,0,o.width,o.height);return o.toDataURL('image/png')}catch(e){return src}}
+/* ghi vào thư viện chữ ký dùng chung với công cụ Ký duyệt bản vẽ (cùng cấu trúc: DB signstamp-lib v1, kho assets) */
+function sigLibPut(list){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('signstamp-lib',1)}catch(e){return rej(e)}
+  r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('assets'))r.result.createObjectStore('assets',{keyPath:'id'})};
+  r.onerror=()=>rej(r.error||new Error('Không mở được thư viện chữ ký'));
+  r.onsuccess=()=>{const d=r.result;const t=d.transaction('assets','readwrite'),s=t.objectStore('assets');
+    list.forEach((g,i)=>s.put({id:'pxk-'+nkey(g.name),kind:'sig',name:g.name,src:g.src,added:Date.now()+i,from:'phieu-xuat'}));
+    t.oncomplete=()=>{d.close();res(list.length)};t.onerror=()=>{d.close();rej(t.error)};t.onabort=()=>{d.close();rej(t.error||new Error('Bộ nhớ trình duyệt đầy?'))}}})}
+let PACK=null;/* null = chưa xem; false = trang chưa có file */
+async function packFetch(){if(PACK!==null)return PACK;if(!/^https?:/.test(location.protocol))return PACK=false;
+  try{const r=await fetch(PACK_URL+'?t='+Date.now(),{cache:'no-store'});PACK=r.ok?await r.json():false}catch(e){PACK=false}return PACK}
+function passModal(title,html,okLabel,onOk){const box=modal(title,html+`<div class="bar" style="margin-top:10px"><span class="grow"></span><button id="pbNo">Hủy</button><button class="pri" id="pbOk">${okLabel}</button></div><div id="pbMsg" class="small" style="color:var(--err);margin-top:6px"></div>`);
+  const msg=box.querySelector('#pbMsg'),ok=box.querySelector('#pbOk');const say=(t,c)=>{msg.style.color=c||'var(--err)';msg.textContent=t};
+  box.querySelector('#pbNo').onclick=closeModal;
+  ok.onclick=async()=>{if(ok.disabled)return;ok.disabled=true;try{await onOk(box,say)}catch(e){say(e.message||String(e))}finally{ok.disabled=false}};
+  box.querySelectorAll('input[type=password]').forEach(p=>p.onkeydown=e=>{if(e.key==='Enter')ok.click()});
+  const p=box.querySelector('input[type=password]');if(p)p.focus();return box}
+async function sigUnlock(){
+  const site=await packFetch();
+  const html=`<p class="small" style="margin-top:0">Nhập mật khẩu của file chữ ký đã khóa. Chữ ký được mở ngay trên máy này và lưu vào thư viện chữ ký của trình duyệt này (dùng chung với công cụ Ký duyệt bản vẽ). Mật khẩu không được lưu.</p>
+   ${site?`<div class="small muted">File chữ ký đã khóa trên trang: ${esc(site.n||'?')} chữ ký, tạo ngày ${esc(site.made||'?')}.</div>`:`<div class="small" style="color:var(--warn)">Trang chưa có file chữ ký đã khóa. Chọn file .json đã khóa trên máy:</div><input type="file" id="pbFile" accept=".json,application/json" style="margin:6px 0">`}
+   <div class="bar" style="margin-top:8px"><label class="inl">Mật khẩu <input type="password" id="pbPass" autocomplete="off" style="width:260px"></label></div>`;
+  passModal('🔑 Thêm chữ ký',html,'Mở và thêm',async(box,say)=>{
+    const pw=box.querySelector('#pbPass');const pass=pw.value;let pack=site;
+    if(!pack){const f=box.querySelector('#pbFile').files[0];if(!f)return say('Chọn file chữ ký đã khóa (.json).');try{pack=JSON.parse(await f.text())}catch(e){return say('File không đọc được.')}}
+    if(!pass)return say('Nhập mật khẩu.');
+    say('Đang mở…','var(--muted)');
+    let L;try{L=await packOpen(pack,pass)}catch(e){pw.value='';pw.focus();return say(e.message||String(e))}
+    if(!L.length)return say('File không có chữ ký nào.');
+    await sigLibPut(L);closeModal();toast('Đã thêm '+L.length+' chữ ký: '+L.map(s=>s.name).join(', '),'ok',5000);SIGLIB.ok=false;await loadSigLib()});
+}
+function sigMakePack(){
+  const row=i=>`<div class="bar"><input placeholder="Tên người ký" data-pn="${i}" value="${['Nguyễn Tuấn Đức','Nguyễn Anh Tuấn',''][i]||''}" style="width:200px"><input type="file" data-pf="${i}" accept="image/png,image/jpeg"></div>`;
+  const html=`<p class="small" style="margin-top:0">Chọn ảnh chữ ký (PNG/JPG) và ghi đúng tên người ký như trên phiếu. Đặt một mật khẩu dài từ 12 ký tự. Công cụ mã hóa ngay trên máy này rồi tải về file <b>chu-ky-da-khoa.json</b>; không có mật khẩu thì không ai xem được ảnh trong file. Gửi file đó để đưa lên trang. Đừng gửi mật khẩu cho ai.</p>
+   ${[0,1,2].map(row).join('')}
+   <div class="bar" style="margin-top:8px"><label class="inl">Mật khẩu <input type="password" id="pbPass" autocomplete="new-password" style="width:220px"></label>
+   <label class="inl">Nhập lại <input type="password" id="pbPass2" autocomplete="new-password" style="width:220px"></label></div>`;
+  passModal('🔒 Tạo file chữ ký đã khóa',html,'Mã hóa và tải file',async(box,say)=>{
+    const p1=box.querySelector('#pbPass').value,p2=box.querySelector('#pbPass2').value;const items=[];
+    for(let i=0;i<3;i++){const n=box.querySelector(`[data-pn="${i}"]`).value.trim(),f=box.querySelector(`[data-pf="${i}"]`).files[0];if(f&&!n)return say('Ghi tên người ký cho ảnh '+f.name);if(f)items.push({n,f})}
+    if(!items.length)return say('Chọn ít nhất 1 ảnh chữ ký kèm tên.');
+    if(p1.length<12)return say('Mật khẩu cần từ 12 ký tự.');
+    if(p1!==p2)return say('Hai lần nhập mật khẩu không giống nhau.');
+    say('Đang mã hóa…','var(--muted)');
+    const list=[];for(const it of items)list.push({name:it.n,src:await cleanSig(await fileDataUrl(it.f))});
+    const pack=await packSeal(list,p1);const blob=new Blob([JSON.stringify(pack)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='chu-ky-da-khoa.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
+    closeModal();toast('Đã tạo chu-ky-da-khoa.json ('+list.length+' chữ ký). Gửi file này để đưa lên trang.','ok',7000)});
+}
 
 /* ---------- Đọc file nesting PDF (Bystronic Job list, phần mềm nesting tiếng Việt, STOCK DETAILS) ---------- */
 function nestLines(page){/* gom chữ cùng hàng (y gần nhau), xếp theo x */
