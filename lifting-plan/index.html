@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.6.3</title>
+<title>JEN LIFTING PLAN GENERATOR v1.6.4</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -433,7 +433,7 @@ body.dark .mask{background:#000a}
 #cadBar{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}#cadBar[hidden]{display:none}#cadBar .cadsep{width:8px}#cadHint{flex-basis:100%;opacity:.8}
 #cadBar button.on,#cadBtn.on{background:#1f4e79;color:#fff;border-color:#1f4e79}#vDraw.cad #sheet [data-i]{cursor:pointer}#vDraw.cadline #sheet svg,#vDraw.cadtext #sheet svg{cursor:crosshair}
 #sheet g.csel line,#sheet g.csel polyline,#sheet g.csel polygon,#sheet g.csel circle,#sheet g.csel rect{stroke:#ff6a00!important;stroke-width:.6px!important}#sheet g.csel text{fill:#ff6a00!important}#sheet g.csel image{opacity:.55}
-#sheet .ohh,#sheet .ohb{cursor:move}#sheet .tce{fill:transparent;cursor:cell}#sheet .tce:hover{fill:#00c853;fill-opacity:.18}#sheet .tce.ov{fill:#ffd54f;fill-opacity:.3}#sheet .ohsel:hover{fill-opacity:.24}#vDraw.pick,#vDraw.pick #sheet svg{cursor:crosshair}
+#sheet .ohh,#sheet .ohb{cursor:move}#sheet .tce{fill:transparent;cursor:cell}#sheet .tce:hover{fill:#00c853;fill-opacity:.18}#sheet .tce.ov{fill:#ffd54f;fill-opacity:.3}#sheet .ohsel:hover{fill-opacity:.24}#sheet .ohr{cursor:ew-resize}#sheet .ohr:hover{fill-opacity:.7}#vDraw.pick,#vDraw.pick #sheet svg{cursor:crosshair}
 /* v1.4: job cards show the client's AFC lifting view */
 .card .jthumb{position:relative;height:190px;background:#fff;border:1px solid #e3e9f1;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .card .jthumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
@@ -445,7 +445,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.3 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.4 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -510,7 +510,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.6.3';
+LP.VERSION = '1.6.4';
 LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
@@ -961,7 +961,7 @@ LP.calc = function (prj) {
   stageDefs.forEach(st => {
     const rows = [];
     hooks.forEach((h, i) => {
-      const fo = h.fOv || {}, nv = v => v != null && v !== '' && isFinite(v); // v1.6.3: số sửa trực tiếp trên bảng
+      const fo = h.fOv || {}, nv = v => v != null && v !== '' && isFinite(v); // v1.6.4: số sửa trực tiếp trên bảng
       const share = st.id === 'S1' && nv(fo.share) ? Number(fo.share) : st.share[i];
       const staticHook = share + (h.gear || 0) + (h.hookBlock || 0);
       const kind = h.kind;
@@ -1445,7 +1445,7 @@ function planView(dw, prj, R, box) {
 /* generic table (paper) – returns height */
 function table(dw, x, yTop, cols, rows, opt) {
   opt = opt || {}; const rh = opt.rh || 4.2, th = opt.th || 1.9, title = opt.title;
-  let y = yTop;
+  let y = yTop; const n0 = dw.p.length;
   const W = cols.reduce((a, b) => a + b, 0);
   if (title) { dw.R(x, y - rh, W, rh, 'TABLE'); dw.TF(x + W / 2, y - rh + 1.2, title, th + 0.2, 'c', 'TABLE', W - 1, true); y -= rh; }
   rows.forEach((r, ri) => {
@@ -1455,7 +1455,7 @@ function table(dw, x, yTop, cols, rows, opt) {
     let cx = x;
     r.forEach((c, ci) => {
       dw.R(cx, y - hh, cols[ci], hh, 'TABLE', opt.hl && opt.hl(ri, ci) ? '#ffe08a' : null);
-      if (opt.ek && !hdr) { const k = opt.ek(ri, ci); if (k) (dw.ed = dw.ed || []).push(Object.assign({ x: cx, y: y - hh, w: cols[ci], h: hh, v: String(c == null ? '' : c) }, k)); }
+      if (opt.ek && !hdr) { const k = opt.ek(ri, ci); if (k) (dw.ed = dw.ed || []).push(Object.assign({ x: cx, y: y - hh, w: cols[ci], h: hh, v: String(c == null ? '' : c), gk: opt.gk }, k)); }
       const ls = String(c == null ? '' : c).split('\n');
       const al = !hdr && opt.al && opt.al[ci] === 'l' ? 'l' : 'c';
       ls.forEach((t, k) => dw.TF(al === 'l' ? cx + 0.6 : cx + cols[ci] / 2, y - hh + (hh - ls.length * th * 1.25) / 2 + (ls.length - 1 - k) * th * 1.25 + 0.4, t, th, al, 'TABLE', cols[ci] - 0.9, hdr));
@@ -1463,6 +1463,7 @@ function table(dw, x, yTop, cols, rows, opt) {
     });
     y -= hh;
   });
+  if (opt.gk) for (let k = n0; k < dw.p.length; k++) dw.p[k].gk = opt.gk;
   return yTop - y;
 }
 
@@ -1507,20 +1508,20 @@ LP.buildSheet = function (prj, R, bo) {
   const maxSling = 9;
   const sR = sRows.slice(0, 2 + maxSling);
   const sCol = ['name', 'P', 'gear', 'CF', 'DAF', 'SKL', 'angle'];
-  y -= table(dw, 12, y, [34, 14, 14, 9, 9, 9, 12, 52, 12, 15], sR, { title: 'SLING CALCULATION', hdr: 2, rh: 3.6, th: 1.6, ek: (ri, ci) => { const m = sMeta[ri - 2]; return m && sCol[ci] ? { k: `sl|${m[0]}|${m[1]}|${sCol[ci]}` } : null; } }) + 1.5;
+  y -= table(dw, 12, y, [34, 14, 14, 9, 9, 9, 12, 52, 12, 15], sR, { title: 'SLING CALCULATION', hdr: 2, rh: 3.6, th: 1.6, gk: 'tbl:sling', ek: (ri, ci) => { const m = sMeta[ri - 2]; return m && sCol[ci] ? { k: `sl|${m[0]}|${m[1]}|${sCol[ci]}` } : null; } }) + 1.5;
   // crane table
   const cRows = [['CRANE', 'LOAD\nWEIGHT\n(Tons)', 'LIFTING\nGEAR', 'HOOK\nBLOCK', 'TOTAL\nWEIGHT', 'CF', 'DAF', 'SKLs', 'HOOK LOAD', 'RADIUS\n(m)', 'BOOM\n(m)', 'CAPACITY\n(Tons)', '%\nCAPACITY'],
     ['', '[1]', '[2]', '[3]', '[4]=[1]+[2]+[3]', '[5]', '[6]', '[7]', '[8]=[4]x[5]x[6]x[7]', '', '', '[9]', '[10]=[8]/[9]']];
   const cMeta = [];
   st.forEach(s => s.rows.forEach(r => cMeta.push([r.hook, s.id]) && cRows.push([(st.length > 1 ? s.id + ' ' : '') + r.label, r2(r.share), r2(r.gear), r2(r.hookBlock), r2(r.total), r2(r.CF), r2(r.DAF), r2(r.SKL), r2(r.hookLoad), r.kind === 'mobile' ? r.radius : 'nil', r.kind === 'mobile' ? r.boom : 'nil', r.cap == null ? '—' : r.cap, r.util == null ? '—' : Math.round(r.util) + '%'])));
   const cCol = ['label', 'share', 'gear', 'hookBlock', null, 'CF', 'DAF', 'SKL'];
-  y -= table(dw, 12, y, [44, 14, 13, 12, 20, 9, 9, 9, 26, 13, 13, 16, 16].map(v => v * 0.97), cRows, { title: 'CRANE CALCULATION CHECKING', hdr: 2, rh: 3.6, th: 1.6, ek: (ri, ci) => { const m = cMeta[ri - 2], c = cCol[ci]; return m && c && !(c === 'share' && m[1] !== 'S1') ? { k: `cr|${m[0]}|${c}` } : null; } }) + 1.5;
+  y -= table(dw, 12, y, [44, 14, 13, 12, 20, 9, 9, 9, 26, 13, 13, 16, 16].map(v => v * 0.97), cRows, { title: 'CRANE CALCULATION CHECKING', hdr: 2, rh: 3.6, th: 1.6, gk: 'tbl:crane', ek: (ri, ci) => { const m = cMeta[ri - 2], c = cCol[ci]; return m && c && !(c === 'share' && m[1] !== 'S1') ? { k: `cr|${m[0]}|${c}` } : null; } }) + 1.5;
   // lifting gear information
   const gear = LP.gearList(prj);
   const fitN = Math.max(0, Math.floor((y - 12) / 3.3) - 2);
   const gRows = [['No.', 'Description', 'SWL', 'Q.TY']].concat(gear.slice(0, fitN).map((g, i) => [i + 1, g.d, g.swl, g.q]));
   const gCol = [null, 'd', 'swl', 'q'];
-  if (y > 22) table(dw, 12, y, [8, 62, 14, 10], gRows, { title: 'LIFTING GEAR INFORMATION', hdr: 1, rh: 3.3, th: 1.6, al: ['c', 'l', 'c', 'c'], ek: (ri, ci) => { const g = gear[ri - 1]; return g && gCol[ci] ? { k: `gr|${gCol[ci]}`, g: g.k0 } : null; } });
+  if (y > 22) table(dw, 12, y, [8, 62, 14, 10], gRows, { title: 'LIFTING GEAR INFORMATION', hdr: 1, rh: 3.3, th: 1.6, al: ['c', 'l', 'c', 'c'], gk: 'tbl:gear', ek: (ri, ci) => { const g = gear[ri - 1]; return g && gCol[ci] ? { k: `gr|${gCol[ci]}`, g: g.k0 } : null; } });
   // load chart excerpt for first mobile crane
   const mobs = R.stages[0].rows.filter(r => r.kind === 'mobile' && r.lookup && r.lookup.ri >= 0).slice(0, 2);
   let lcx = 114;
@@ -1538,7 +1539,8 @@ LP.buildSheet = function (prj, R, bo) {
   const ovr = R.overall;
   dw.T(286, 281, `CHECK: ${ovr}`, 2.2, 'r', 'STATUS', 0, true);
   if (!(bo && bo.raw)) LP.cadApply(prj, dw, 's1');
-  return { dw, scale: elevInfo ? elevInfo.sc : 1, ohd: dw.cad ? null : ohd };
+  if (dw.cad && ohd) { const hs = ohd.hooks.filter(h => dw.live && dw.live.has('crane:' + h.id)); ohd = hs.length ? Object.assign({}, ohd, { hooks: hs }) : null; }
+  return { dw, scale: elevInfo ? elevInfo.sc : 1, ohd };
 };
 
 
@@ -1874,7 +1876,7 @@ LP.gearList = function (prj) {
     const o = LP.OH_CRANES.find(x => x.id === h.oh);
     g.push({ d: o && !h.lblEd ? o.name : h.label, swl: (o ? o.swl : '—') + 'Ton', q: 1 });
   });
-  const ov = prj.gearOv || {}; // v1.6.3: sửa trực tiếp ô trong bảng LIFTING GEAR INFORMATION
+  const ov = prj.gearOv || {}; // v1.6.4: sửa trực tiếp ô trong bảng LIFTING GEAR INFORMATION
   g.forEach(x => { x.k0 = x.d; const o = ov[x.d]; if (o) ['d', 'swl', 'q'].forEach(c => { if (o[c] != null && o[c] !== '') x[c] = o[c]; }); });
   return g;
 };
@@ -1894,6 +1896,17 @@ LP.cadSnap = function (dw) { let k = 0; return dw.p.map(p => { const o = JSON.pa
 LP.cadApply = function (prj, dw, key) {
   const c = prj.cad && prj.cad[key]; if (!c || !Array.isArray(c.ents)) return false;
   const imgs = dw.p.filter(p => p.t === 'I');
+  // v1.6.4: nhóm "sống" (cầu trục, bảng tính) lấy lại từ bản vẽ mới, ghi đè vào bản CAD để chỉ số nét không lệch
+  const live = new Set(), fresh = {};
+  dw.p.forEach(p => { if (p.gk && /^(crane:|tbl:)/.test(p.gk)) (fresh[p.gk] = fresh[p.gk] || []).push(p); });
+  Object.keys(fresh).forEach(g => {
+    const idx = []; c.ents.forEach((e, i) => { if (e.gk === g) idx.push(i); });
+    if (!idx.length || idx.some(i => c.ents[i].ced)) return;
+    const neu = fresh[g].map(p => JSON.parse(JSON.stringify(p)));
+    for (let k = idx.length - 1; k >= 0; k--) c.ents.splice(idx[k], 1);
+    c.ents.splice(idx[0], 0, ...neu); live.add(g);
+  });
+  dw.live = live; if (dw.ed) dw.ed = dw.ed.filter(e => live.has(e.gk));
   dw.p = c.ents.map(e => { const o = JSON.parse(JSON.stringify(e)); if (o.t === 'I') { const src = imgs[o.ref]; if (!src) return null; o.href = src.href; } return o; }).filter(Boolean);
   dw.cad = true; return true;
 };
@@ -3261,10 +3274,10 @@ function renderDrawing() {
   const cur = pages[S.page], W = 420 * 3 + 'px', H = 297 * 3 + 'px';
   const so = { w: W, h: H, editable: true, cad: CAD.on, ohb: !CAD.on && !!sh.ohd }; // ohb: kéo cả cụm cầu trục (dầm + xe con + móc)
   $('#sheet').innerHTML = cur.k === 's1' ? (sh.ohd && !CAD.on ? LP.toSVG(sh.dw, so).replace(/<\/svg>\s*$/, ohdHandles(sh.ohd) + '</svg>') : LP.toSVG(sh.dw, so)) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, so) : cdSheetSVG(cur.p, W, H);
-  if (cur.k === 's1' && !CAD.on && !sh.dw.cad && sh.dw.ed) $('#sheet svg').insertAdjacentHTML('beforeend', `<g class="tced">${sh.dw.ed.map((c, i) => `<rect class="tce${edIsOv(c) ? ' ov' : ''}" data-ed="${i}" x="${c.x}" y="${297 - c.y - c.h}" width="${c.w}" height="${c.h}"><title>Nháy đúp để sửa${edIsOv(c) ? ' (đang là số nhập tay – xóa trống để về số tự tính)' : ''}</title></rect>`).join('')}</g>`);
+  if (cur.k === 's1' && !CAD.on && sh.dw.ed && sh.dw.ed.length) $('#sheet svg').insertAdjacentHTML('beforeend', `<g class="tced">${sh.dw.ed.map((c, i) => `<rect class="tce${edIsOv(c) ? ' ov' : ''}" data-ed="${i}" x="${c.x}" y="${297 - c.y - c.h}" width="${c.w}" height="${c.h}"><title>Nháy đúp để sửa${edIsOv(c) ? ' (đang là số nhập tay – xóa trống để về số tự tính)' : ''}</title></rect>`).join('')}</g>`);
   if (CAD.on) cadMark();
   const sq = $('#suQ'); if (sq) { sq.checked = !!(S.prj.setup && S.prj.setup.on); $('#suQuick').style.display = cur.k === 's1' ? '' : 'none'; }
-  const cn = $('#cadNote'); if (cn) cn.textContent = cadKey() && S.prj.cad && S.prj.cad[cadKey()] ? 'Tờ này theo bản CAD đã sửa – số liệu sửa sau không tự vẽ lại (bấm Bỏ sửa tờ này để vẽ lại)' : '';
+  const cn = $('#cadNote'); if (cn) cn.textContent = cadKey() && S.prj.cad && S.prj.cad[cadKey()] ? 'Tờ này theo bản CAD đã sửa – cầu trục và 3 bảng tính vẫn tự vẽ lại theo số liệu; phần khác không tự vẽ lại (bấm Bỏ sửa tờ này để vẽ lại cả tờ)' : '';
   const lb = $('#pgLbl'); if (lb) lb.textContent = `${S.page + 1}/${pages.length} · ${cur.n}`;
   if ($('#pgPrev')) { $('#pgPrev').disabled = S.page === 0; $('#pgNext').disabled = S.page >= pages.length - 1; }
   bindEditable($('#sheet'));
@@ -3353,12 +3366,14 @@ function ohdPickStart() {
 function ohdPickEnd() { S.ohPick = null; const v = $('#vDraw'); if (v) v.classList.remove('pick'); }
 function ohdHandles(o) {
   const rc = o.rect, P = q => [rc.x + q[0] * rc.w, 297 - (rc.y + rc.h - q[1] * rc.h)], g = [];
-  o.hooks.forEach(h => { const b = h.box; if (!b || !(b[2] > b[0])) return; const p = 1.2; g.push(`<g class="ohb" data-k="h:${esc(h.id)}"><rect class="ohsel" x="${b[0] - p}" y="${297 - b[3] - p}" width="${b[2] - b[0] + 2 * p}" height="${b[3] - b[1] + 2 * p}" rx="1.2" fill="#00c853" fill-opacity=".14" stroke="#00a344" stroke-width=".35" stroke-dasharray="1.4 .8"><title>Kéo để di chuyển cầu trục · nháy đúp để sửa tên</title></rect></g>`); });
+  o.hooks.forEach(h => { const b = h.box; if (!b || !(b[2] > b[0])) return; const p = 1.2; g.push(`<g class="ohb" data-k="h:${esc(h.id)}"><rect class="ohsel" x="${b[0] - p}" y="${297 - b[3] - p}" width="${b[2] - b[0] + 2 * p}" height="${b[3] - b[1] + 2 * p}" rx="1.2" fill="#00c853" fill-opacity=".14" stroke="#00a344" stroke-width=".35" stroke-dasharray="1.4 .8"><title>Kéo để di chuyển cầu trục · nháy đúp để sửa tên</title></rect></g>`);
+    const y0 = 297 - b[3] - p, hh = b[3] - b[1] + 2 * p; // v1.6.4: kéo mép trái / phải để dầm ngắn lại / dài ra
+    [['l', b[0] - p], ['r', b[2] + p]].forEach(([sd, x]) => g.push(`<rect class="ohr" data-id="${esc(h.id)}" data-s="${sd}" x="${x - 1.1}" y="${y0}" width="2.2" height="${hh}" fill="#00a344" fill-opacity=".35"><title>Kéo mép ${sd === 'l' ? 'trái' : 'phải'} để dầm ngắn lại / dài ra</title></rect>`)); });
   Object.keys(o.pts).forEach(id => { const [x, y] = P(o.pts[id]); g.push(`<g class="ohh" data-k="p:${esc(id)}"><circle cx="${x}" cy="${y}" r="2.2" fill="#00bcd4" fill-opacity=".3" stroke="#007c8a" stroke-width=".35"/><text x="${x + 2.6}" y="${y - 1.4}" font-size="2.8" font-weight="bold" fill="#007c8a">${esc(id)}</text></g>`); });
   o.hooks.forEach(h => { const [x, y] = P([h.u, h.v]); g.push(`<g class="ohh" data-k="h:${esc(h.id)}"><rect x="${x - 2.2}" y="${y - 4.4}" width="4.4" height="4.4" fill="#ff5252" fill-opacity=".25" stroke="#c62828" stroke-width=".35"${h.auto ? ' stroke-dasharray="0.8 0.6"' : ''}/><text x="${x + 2.8}" y="${y - 3}" font-size="2.6" font-weight="bold" fill="#c62828">Móc ${esc(h.id)}</text></g>`); });
   return `<g class="ohhd">${g.join('')}</g>`;
 }
-/* v1.6.3: sửa trực tiếp ô trong bảng tính và tên cầu trục trên dầm */
+/* v1.6.4: sửa trực tiếp ô trong bảng tính và tên cầu trục trên dầm */
 function edHook(id) { return S.prj.hooks.find(h => h.id === id); }
 function edIsOv(c) {
   const k = c.k.split('|'), h = k[0] !== 'gr' && edHook(k[1]), has = (o, f) => !!o && o[f] != null && o[f] !== '';
@@ -3441,6 +3456,8 @@ function initPanZoom() {
   v.addEventListener('mousedown', e => {
     if (e.target.closest && e.target.closest('.edb')) return;
     if (CAD.on && e.button === 0 && cadDown(e)) return;
+    const hr = e.target.closest && e.target.closest('#sheet .ohr');
+    if (hr && e.button === 0) { e.preventDefault(); const h = S.sheet.ohd.hooks.find(x => x.id === hr.dataset.id); if (h) { hd = { rs: { id: h.id, sd: hr.dataset.s, la: h.la, lb: h.lb, ang: h.ang }, el: hr, x: e.clientX, y: e.clientY, mv: false }; return; } }
     const hh = e.target.closest && e.target.closest('.ohh');
     if (hh && e.button === 0) { e.preventDefault(); hd = { k: hh.dataset.k, el: hh, x: e.clientX, y: e.clientY, mv: false }; return; }
     const hb = e.target.closest && e.target.closest('#sheet .ohb');
@@ -3460,12 +3477,16 @@ function initPanZoom() {
   window.addEventListener('mousemove', e => {
     if (CAD.drag) { cadDragMove(e); return; }
     if (CAD.box) { cadBoxMove(e); return; }
-    if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; const tf = `translate(${(e.clientX - hd.x) / r.width * 420} ${(e.clientY - hd.y) / r.height * 297})`; (hd.grp || [hd.el]).forEach(g => g.setAttribute('transform', tf)); } return; }
+    if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; const tf = `translate(${(e.clientX - hd.x) / r.width * 420} ${hd.rs ? 0 : (e.clientY - hd.y) / r.height * 297})`; (hd.grp || [hd.el]).forEach(g => g.setAttribute('transform', tf)); } return; }
     if (d) { S.panX = e.clientX - d.x; S.panY = e.clientY - d.y; applyZoom(); }
   });
   window.addEventListener('mouseup', e => {
     if (CAD.drag) { cadUp(e); return; }
     if (CAD.box) { cadBoxUp(); return; }
+    if (hd && hd.rs) { const h0 = hd; hd = null; const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (h0.mv && r && r.width) {
+      const q = h0.rs, dx = (e.clientX - h0.x) / r.width * 420 / Math.max(0.25, Math.abs(Math.cos(q.ang * Math.PI / 180))), D = S.prj.ohDraw; D.cr = D.cr || {}; const c = D.cr[q.id] = D.cr[q.id] || {};
+      if (q.sd === 'l') c.la = Math.round(Math.max(8, q.la - dx) * 10) / 10; else c.lb = Math.round(Math.max(8, q.lb + dx) * 10) / 10;
+      recalc(true); } return; }
     if (hd) { const h0 = hd; hd = null; if (h0.mv) { const uv = ohdUV(e); if (uv) { ohdSet(h0.k, h0.grp ? [Math.round((h0.hk0[0] + uv[0] - h0.uv0[0]) * 10000) / 10000, Math.round((h0.hk0[1] + uv[1] - h0.uv0[1]) * 10000) / 10000] : uv); recalc(true); } } return; }
     d = null; v.classList.remove('drag');
   });
@@ -3587,22 +3608,29 @@ function cadDragMove(e) {
 function cadUp(e) {
   const d = CAD.drag; CAD.drag = null; if (!d.mv) return;
   const pt = cadPt(e), dx = pt[0] - d.p[0], dy = pt[1] - d.p[1], E = cadEnts(); if (!isFinite(dx) || !isFinite(dy)) return;
-  cadPush(); CAD.sel.forEach(i => { if (E[i]) cadMove(E[i], dx, dy); }); recalc(true);
+  const gs = new Set([...CAD.sel].map(i => E[i] && E[i].gk)), g0 = [...gs][0], o = S.sheet && S.sheet.ohd;
+  if (gs.size === 1 && /^crane:/.test(g0 || '') && o && o.hooks.some(h => h.id === g0.slice(6)) && E.filter(q => q.gk === g0).length === CAD.sel.size) { // cả cụm cầu trục: dời móc, vẽ lại theo vị trí mới
+    const id = g0.slice(6), hp = LP.ohdPos(S.prj).hooks.find(h => h.id === id);
+    if (hp) { ohdSet('h:' + id, [Math.round((hp.u + dx / o.rect.w) * 10000) / 10000, Math.round((hp.v - dy / o.rect.h) * 10000) / 10000]); recalc(true); return; }
+  }
+  cadPush(); CAD.sel.forEach(i => { if (E[i]) { cadMove(E[i], dx, dy); E[i].ced = 1; } }); recalc(true);
 }
 function cadDbl(e) {
   const i = cadPickable(e.target), E = cadEnts(); if (i == null || E[i].t !== 'T') return;
   const t = prompt('Sửa chữ (để trống = xóa):', E[i].s); if (t == null) return;
-  cadPush(); if (t.trim()) E[i].s = t; else { E.splice(i, 1); CAD.sel.clear(); }
+  cadPush(); if (t.trim()) { E[i].s = t; E[i].ced = 1; } else { E.splice(i, 1); CAD.sel.clear(); }
   recalc(true);
 }
 function cadDel() {
   if (!CAD.sel.size) return toast('Chưa chọn đối tượng nào');
-  cadPush(); const E = cadEnts(); [...CAD.sel].sort((a, b) => b - a).forEach(i => E.splice(i, 1)); CAD.sel.clear(); recalc(true);
+  cadPush(); const E = cadEnts(), gs = new Set([...CAD.sel].map(i => E[i] && E[i].gk).filter(g => /^(crane:|tbl:)/.test(g || '')));
+  E.forEach((q, i) => { if (gs.has(q.gk) && !CAD.sel.has(i)) q.ced = 1; }); // xóa một phần nhóm cầu trục / bảng: giữ nhóm theo bản CAD
+  [...CAD.sel].sort((a, b) => b - a).forEach(i => E.splice(i, 1)); CAD.sel.clear(); recalc(true);
 }
 function cadCopy() {
   if (!CAD.sel.size) return toast('Chưa chọn đối tượng nào');
   cadPush(); const E = cadEnts(), n0 = E.length;
-  [...CAD.sel].sort((a, b) => a - b).forEach(i => { const c = JSON.parse(JSON.stringify(E[i])); cadMove(c, 5, -5); E.push(c); });
+  [...CAD.sel].sort((a, b) => a - b).forEach(i => { const c = JSON.parse(JSON.stringify(E[i])); delete c.gk; cadMove(c, 5, -5); E.push(c); });
   CAD.sel = new Set(E.slice(n0).map((_, k) => n0 + k)); recalc(true);
 }
 function cadReset() {
