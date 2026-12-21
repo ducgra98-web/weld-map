@@ -2430,7 +2430,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   CAD.matShort = m => String(m || '').trim().replace(/^GR(ADE)?\.?\s*/i, '').toUpperCase();
   CAD.plateKind = p => { const t = p.thk != null ? +p.thk : null, perf = /PERF/i.test(p.desc || ''); return { key: (t == null ? '?' : t) + '|' + (perf ? 'P' : '') + '|' + CAD.matShort(p.material), t, perf, head: (t == null ? '?' : r1(t)) + ' THK' + (perf ? ' PERFORATED SHEET' : ''), mat: CAD.matShort(p.material) || '-' }; };
   CAD.tagLines = (p, heat) => [['TEN: ', p.item], ['PL: ', p.desc || ''], ['SL: ', p.qty != null ? p.qty : ''], ['VL: ', CAD.matShort(p.material)], ['HN: ', heat || '']].map(([k, v]) => k + String(v == null ? '' : v).trim());
-  const CHW = 0.72, LSP = 1.6;                                            // bề rộng 1 ký tự / chiều cao chữ, giãn dòng
+  const CHW = 1.0, LSP = 1.6;   // AutoCAD txt.shx: mỗi ký tự rộng ~1 lần chiều cao chữ (tính dư cho chắc nằm trong tấm)                                            // bề rộng 1 ký tự / chiều cao chữ, giãn dòng
   const pip = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
   // chọn cỡ + vị trí khối chữ sao cho nằm trọn trong biên dạng (tránh lỗ / lỗ khoét)
   CAD.fitTag = function (F, lines) {
@@ -2455,8 +2455,24 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     }
     th = Math.max(0.05, Math.min(Wd, L) / (n * 2.2)); return { th, x: 0, y: Wd - th, inside: false };
   };
+  // xuống dòng các dòng dài (giữ nhãn "PL:" ở dòng đầu, dòng sau thụt vào)
+  CAD.wrapTag = function (lines, maxc) {
+    const out = [];
+    lines.forEach(l => {
+      if (l.length <= maxc) { out.push(l); return; }
+      const m = l.match(/^(\w+:\s*)(.*)$/), words = (m ? m[2] : l).split(/\s+/).filter(Boolean);
+      let pre = m ? m[1] : '', cur = pre;
+      words.forEach(w => { const add = (cur === pre ? '' : ' ') + w; if (cur !== pre && (cur + add).length > maxc) { out.push(cur); pre = '    '; cur = pre + w; } else cur += add; });
+      if (cur.trim()) out.push(cur);
+    });
+    return out;
+  };
   CAD.drawTag = function (W, F, lines, ox, oy) {
-    const t = CAD.fitTag(F, lines); lines.forEach((s, i) => W.text(ox + t.x, oy + t.y - i * LSP * t.th, t.th, s, 'ITEM_TEXT')); return t;
+    let best = null; const mc = Math.max(...lines.map(l => l.length));
+    // ưu tiên giữ nguyên dòng; chỉ xuống dòng khi chữ một dòng phải co nhỏ hơn 60% so với khi xuống dòng
+    [mc, 22, 18, 14, 11].filter((v, i, a) => v <= mc && a.indexOf(v) === i).forEach((c, i) => { const L = CAD.wrapTag(lines, c), t = CAD.fitTag(F, L); if (t.inside && (!best || t.th > best.t.th * (i ? 1.67 : 1))) best = { t, L }; });
+    if (!best) { const L = CAD.wrapTag(lines, 14); best = { t: CAD.fitTag(F, L), L }; }
+    const { t, L } = best; L.forEach((s, i) => W.text(ox + t.x, oy + t.y - i * LSP * t.th, t.th, s, 'ITEM_TEXT')); return t;
   };
   CAD.platesDXF = function (plates, proj, opt) {
     opt = opt || {}; const heat = opt.heat || {};
@@ -2479,7 +2495,6 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
         const b = it.bx, ox = x + c.pad - b.x0, oy = y - b.y1;
         const r = CAD.drawPlate(W, it.p, ox, oy, { noLabel: true });
         const tg = CAD.drawTag(W, it.F, CAD.tagLines(it.p, heat[it.p.item]), ox, oy); if (!tg.inside) res.small.push(it.p.item);
-        const lb = CAD.labels(it.p, it.F); W.text(ox, oy + b.y0 + 1.5 * it.s, 2.5 * it.s, lb.lines[2][0], lb.lines[2][1]);
         res.n++; if (r.ok === true) res.ok++; else if (r.ok === false) res.bad++; else res.none++;
         y = oy + b.y0 - GAP(it);
       });
@@ -2492,8 +2507,6 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       cols.forEach(c => W.line(c.x, top, c.x, bottom, 'TABLE')); W.line(x, top, x, bottom, 'TABLE');
     }
     res.cols = cols.length;
-    W.text(0, top + hth * 2.6, hth * 0.8, 'STEEL CUTTING TOOL - XUAT AUTOCAD (DIM) - ' + (proj && proj.project || '') + ' - ' + new Date().toISOString().slice(0, 10) + ' - ' + res.n + ' tam - don vi mm, ty le 1:1', 'TEXT');
-    W.text(0, top + hth * 1.2, hth * 0.45, 'Cot = loai tam + vat lieu. Chu TEN/PL/SL/VL/HN (layer ITEM_TEXT) nam trong tam; sua HN trong AutoCAD roi Save, cong cu tu luu lai. DIM: Properties > Measurement de doi chieu. CHECK_ERR = AFC MTO lech hinh hoc.', 'TEXT');
     return { dxf: W.toString(CAD.LAYERS.concat([['ITEM_TEXT', 7], ['TABLE', 7], ['TABLE_TEXT', 7]])), res };
   };
   // đọc lại DXF đã sửa trong AutoCAD: lấy chữ TEN/SL/VL/HN theo từng tấm
@@ -2503,12 +2516,15 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       if (L[i].trim() !== '0' || !/^(TEXT|MTEXT|ATTRIB)$/.test(L[i + 1].trim())) continue;
       const e = { x: 0, y: 0, h: 1, s: '' };
       for (let j = i + 2; j + 1 < L.length && L[j].trim() !== '0'; j += 2) { const c = L[j].trim(), v = L[j + 1]; if (c === '10') e.x = +v; else if (c === '20') e.y = +v; else if (c === '40') e.h = +v || 1; else if (c === '1' || c === '3') e.s += v.replace(/\\P/g, '\n').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, ''); }
-      e.s.split('\n').forEach((s, k) => T.push({ x: e.x, y: e.y - k * e.h * LSP, h: e.h, s: s.trim() }));
+      e.s.split('\n').forEach((s, k) => T.push({ x: e.x, y: e.y - k * e.h * LSP, h: e.h, s: s.trim(), cont: /^\s/.test(s) }));
     }
     const tens = T.filter(t => /^TEN\s*:/i.test(t.s)).map(t => Object.assign(t, { item: t.s.replace(/^TEN\s*:\s*/i, '').trim(), f: {} }));
-    T.forEach(t => { const m = t.s.match(/^(PL|SL|VL|HN)\s*:\s*(.*)$/i); if (!m) return;
+    const keyed = [];
+    T.forEach(t => { const m = t.s.match(/^(PL|SL|VL|HN)\s*:\s*(.*)$/i); if (!m) return; keyed.push(Object.assign(t, { k: m[1].toUpperCase() }));
       let best = null, bd = 1e18; tens.forEach(n => { const dx = Math.abs(t.x - n.x), dy = n.y - t.y; if (dx < n.h * 1.5 && dy > -n.h * 0.2 && dy < n.h * LSP * 6 && dy + dx < bd) { bd = dy + dx; best = n; } });
-      if (best && best.f[m[1].toUpperCase()] == null) best.f[m[1].toUpperCase()] = m[2].trim(); });
+      if (best && best.f[m[1].toUpperCase()] == null) { best.f[m[1].toUpperCase()] = m[2].trim(); t.owner = best; } });
+    // dòng xuống dòng (thụt đầu dòng) nối vào dòng có nhãn ngay phía trên
+    T.filter(t => t.cont && t.s && !/^(TEN|PL|SL|VL|HN)\s*:/i.test(t.s)).sort((a, b) => b.y - a.y).forEach(t => { const up = keyed.concat(T.filter(q => q.cont && q.k)).filter(q => q.owner && Math.abs(q.x - t.x) < q.h * 0.5 && q.y > t.y && q.y - t.y < q.h * LSP * 1.3).sort((a, b) => a.y - b.y)[0]; if (up) { up.owner.f[up.k] = (up.owner.f[up.k] || '') + ' ' + t.s; t.owner = up.owner; t.k = up.k; } });
     return tens.filter(n => n.item).map(n => ({ item: n.item, pl: n.f.PL, sl: n.f.SL, vl: n.f.VL, hn: n.f.HN }));
   };
 
