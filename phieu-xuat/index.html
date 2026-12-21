@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Phiếu xuất vật tư v1.2</title>
+<title>Phiếu xuất vật tư v1.3</title>
 <style>
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;
 --pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--need:#6a3fb5;--pend:#7a8294;--head:#0f1d33;--rel:#0b5cab}
@@ -69,6 +69,12 @@ details.card summary{cursor:pointer}
 .kj-f{display:block;width:100%;text-align:left;margin-top:4px;white-space:normal}
 #toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:60}.toast{background:#1d2733;color:#fff;padding:8px 12px;border-radius:6px;max-width:420px;box-shadow:0 2px 8px #0003}.toast.ok{background:var(--pass)}.toast.warn{background:var(--warn)}.toast.err{background:var(--err)}
 #printArea{display:none}
+#mtRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px;padding:5px 8px;background:#f4f8fd;border:1px solid #d3e2f5;border-radius:6px;font-size:12.5px}
+#mtRow[hidden]{display:none}#mtRow label{display:flex;gap:5px;align-items:center;color:#2b4366}
+#mtRow select{max-width:230px}select.on{border-color:var(--pri);background:#e8f0fb;font-weight:600;color:var(--pri)}
+.mtt{display:inline-block;padding:0 7px;border-radius:8px;font-size:11px;background:#eef0f4;color:#344054}
+.mtt.plate{background:#e6eefb;color:#1c4f9c}.mtt.pipe{background:#e2f4f1;color:#0b6b5c}.mtt.fitting{background:#fff0dc;color:#8a4b00}.mtt.flange{background:#f3e8fb;color:#6a3fb5}.mtt.profile{background:#e7f3e3;color:#2f6b1f}
+td.mtc{font-variant-numeric:tabular-nums}
 
 /* ===== Phiếu (dùng chung xem trước + in) ===== */
 .sheet{width:210mm;min-height:297mm;padding:9mm 10mm 8mm;font-family:Arial,Helvetica,sans-serif;color:#000;position:relative;display:flex;flex-direction:column}
@@ -107,7 +113,7 @@ details.card summary{cursor:pointer}
 <body>
 <header class="no-print">
   <a id="hHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a>
-  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.2 · HTML</small></div>
+  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.3 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>MR KHO JOB (EXCEL · SHEET MAIN INPUT)</b> → ĐẦU RA: <b>PHIẾU XUẤT VẬT TƯ MRIV (PDF A4 + EXCEL)</b></div>
   <div class="act">
     <button id="hSave" title="Lưu phiếu đang lập vào lịch sử">Lưu phiếu</button>
@@ -121,16 +127,18 @@ details.card summary{cursor:pointer}
     <!-- ================= A. MR ================= -->
     <section class="sec on" id="sA">
       <div class="sh"><h2>A. MR KHO JOB</h2><span id="mrInfo" class="muted small"></span><span class="grow"></span><button class="acc" id="aNext">Sang bước B (Lập phiếu) →</button></div>
-      <div class="hint"><b>Bước 1:</b> bấm <b>📊 Lấy MR từ Kho Job</b> (hoặc <b>Mở file Excel từ máy</b>, hoặc kéo thả file vào trang). Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> và bỏ các dòng có <b>cột AB trống</b> (không có vật tư). Chọn Job, gõ từ khóa để lọc, bấm <b>+</b> để đưa vật tư vào phiếu.</div>
+      <div class="hint"><b>Bước 1:</b> bấm <b>📊 Lấy MR từ Kho Job</b> (hoặc <b>Mở file Excel từ máy</b>, hoặc kéo thả file vào trang). Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> và bỏ các dòng có <b>cột AB trống</b> (không có vật tư). Chọn Job, chọn <b>Loại</b> (Plate, Pipe, Fitting, Flange, Profile…) để xổ thêm ô chọn Size inch, SCH, Class, độ dày; gõ từ khóa để lọc, bấm <b>+</b> để đưa vật tư vào phiếu.</div>
       <div class="bar">
         <button class="pri" id="aKho">📊 Lấy MR từ Kho Job</button><button class="pri" id="aFile">Mở file Excel từ máy</button>
         <input type="file" id="mrFile" accept=".xlsx,.xlsm,.xls,.xlsb,.csv" hidden>
         <span class="sep"></span>
         <label class="inl">Job <select id="mrJob"><option value="">— tất cả —</option></select></label>
+        <label class="inl" title="Bấm để chọn loại vật tư; chọn xong sẽ xổ thêm ô chọn Size, SCH, Class, độ dày…">Loại <select id="mtG"><option value="">— tất cả loại —</option></select></label>
         <input id="q" class="grow" placeholder="🔍 Lọc: mô tả, heat no, mã hạng mục, độ dày… (vd: 12x2000 S355)" style="min-width:240px">
         <label class="chk"><input type="checkbox" id="hideZero" checked> Ẩn dòng tồn ≤ 0</label>
         <span id="stockCount" class="badge"></span>
       </div>
+      <div id="mtRow" hidden></div>
       <details class="card" id="mapBox" hidden>
         <summary><b>Sheet và gán cột</b> <span class="muted small">(tự nhận; sai thì chỉnh, công cụ nhớ cho lần sau)</span></summary>
         <div class="bar" style="margin-top:8px"><label class="inl">Sheet <select id="mrSheet"></select></label><label class="inl">Dòng tiêu đề <input type="number" id="mrHeader" min="1" style="width:70px"></label></div>
@@ -318,6 +326,148 @@ $('#aKho').onclick=async()=>{
     try{const buf=await kjReadBuf(f);closeModal();openBuf(buf,f.name,'Kho Job')}catch(err){toast(err.message||String(err),'err',7000);b.disabled=false;b.textContent=f.name}});
 };
 
+/* ---------- Phân loại vật tư (v1.3): nhóm + chi tiết + inch/SCH/class/kích thước ---------- */
+const MT_GROUPS=[['plate','Plate – thép tấm'],['pipe','Pipe – ống'],['fitting','Fitting – phụ kiện ống'],['flange','Flange – mặt bích'],['profile','Profile – thép hình'],['gasket','Gasket – gioăng'],['bolt','Bolt / Nut – bu lông'],['valve','Valve – van'],['insul','Insulation – bảo ôn'],['other','Khác']];
+const MT_GNAME=Object.fromEntries(MT_GROUPS.map(g=>[g[0],g[1].split(' – ')[0]]));
+const DN2NPS={6:'1/8',8:'1/4',10:'3/8',15:'1/2',20:'3/4',25:'1',32:'1-1/4',40:'1-1/2',50:'2',65:'2-1/2',80:'3',90:'3-1/2',100:'4',125:'5',150:'6',200:'8',250:'10',300:'12',350:'14',400:'16',450:'18',500:'20',550:'22',600:'24',650:'26',700:'28',750:'30',800:'32',900:'36'};
+function mtInch(t){/* "1.1/2" "1-1/2" "1 1/2" "2.5" → "1-1/2" "2-1/2" */
+  t=String(t).trim().replace(/\s+/g,' ');let m=t.match(/^(\d+)\s*[.\- ]\s*(\d+)\/(\d+)$/);if(m)return m[1]+'-'+m[2]+'/'+m[3];
+  m=t.match(/^(\d+)\.5$/);if(m)return m[1]+'-1/2';m=t.match(/^(\d+)\.25$/);if(m)return m[1]+'-1/4';return t}
+function mtInchVal(s){const p=String(s).split(' x ')[0];const m=p.match(/^(\d+)(?:-(\d+)\/(\d+))?$/);if(m)return +m[1]+(m[2]?m[2]/m[3]:0);const f=p.match(/^(\d+)\/(\d+)$/);if(f)return f[1]/f[2];const o=p.match(/[\d.]+/);return o?+o[0]+1000:9999}
+const INCH_RE=/(\d+\/\d+|\d+\s*[.\-]\s*\d+\/\d+|\d+(?:\.\d+)?)\s*"/g;
+function mtInches(t){const out=[];let m;INCH_RE.lastIndex=0;while((m=INCH_RE.exec(t)))out.push(mtInch(m[1]));return out}
+function mtSchNorm(v){v=String(v).toUpperCase().replace(/\s+/g,'');if(/^\d+S?$/.test(v)||/^(STD|XS|XXS)$/.test(v))return v;return ''}
+function mtSchs(t){t=String(t).replace(/(SCH(?:EDULE)?[\s.]*\d)O(S?)(?![0-9A-Z])/gi,'$10$2');const out=[];const re=/SCH(?:EDULE)?[\s.]*(XXS|XS|STD|\d{1,3}S?)(?![0-9])/gi;let m;while((m=re.exec(t))){const v=mtSchNorm(m[1]);if(v&&!out.includes(v))out.push(v)}return out}
+const mtNum=s=>{const n=parseFloat(String(s).replace(',','.'));return isNaN(n)?'':n};
+const mtF=n=>n===''||n==null?'':(Number.isInteger(+n)?String(+n):String(+(+n).toFixed(2)));
+function mtClassify(desc,type,s1,s2,s3,grade){
+  const D=String(desc||'').replace(/[”″“]|''|’’/g,'"').replace(/×/g,'x').replace(/\s+/g,' ').trim();
+  const T=(String(type||'')+' | '+D).toUpperCase();
+  const S1=String(s1||'').replace(/[”″“]|''/g,'"').trim(),S2=String(s2||'').trim(),S3=String(s3||'').trim();
+  const o={g:'other',sub:'',inch:'',sch:'',cl:'',thk:'',w:'',len:'',dim:'',grade:String(grade||'').trim()};
+  const grpOf=T=>{const has=re=>re.test(T);
+  if(has(/\bBOLTS?\b|\bSTUDS?\b|\bNUTS?\b|WASHER|\bSCREWS?\b|ANCHOR/))return 'bolt';
+  else if(has(/GASKET|\bSWG\b|SPIRAL ?WOUND|\bRTJ\b.*RING/))return 'gasket';
+  else if(has(/INSULATION|ROCK ?WOOL|GLASS ?WOOL|MINERAL WOOL|CLADDING/))return 'insul';
+  else if(has(/VALVE/))return 'valve';
+  else if(has(/FLANGE|\bFLG\b|LAP ?JOINT (PIPE )?FLAT ?FACE|LAPJOINT FLAT/))return 'flange';
+  else if(has(/ELBOW|\bTEE\b|REDUCER|\bCAPS?\b|OLET\b|OUTLET|COUPLING|\bPLUGS?\b|BUSHING|NIPPLE|\bUNION\b|STUB ?END|SWAGE|\bCROSS\b|FITTING|\bBEND\b/))return 'fitting';
+  else if(has(/\bPIPES?\b|\bTUBES?\b|\bCHS\b/))return 'pipe';
+  else if(has(/\bANGLES?\b|\bBEAM\b|CHANN?EL|\bUPN|\bUPE|\bIPE\s?\d|\bHE[ABM]?\s?\d|\bHE[ABM]\b|\bHW\s?\d|\bSHS\b|\bRHS\b|ROUND ?BAR|FLAT ?BAR|SQUARE ?BAR|\bRB\s?\d|\bW\d+\s?X\s?\d/))return 'profile';
+  else if(has(/\bPLATES?\b|\bPL\s*\d|CHEQUER|CHECKER|\bSHEETS?\b/))return 'plate';
+  return 'other'};
+  o.g=grpOf(D.toUpperCase());if(o.g==='other')o.g=grpOf(T);
+  const g=o.g,TY=String(type||'').toUpperCase();
+  const subOf=U=>{
+  /* chi tiết */
+  if(g==='fitting'){
+    if(/ELBOW|\bBEND\b/.test(U)){const a=/45\s*(DEG|°)|\b45\b/.test(U)?'45°':'90°';const r=/\bLR\b|LONG RAD/.test(U)||/\bLR\b/.test(String(type).toUpperCase())?' LR':/\bSR\b|SHORT RAD/.test(U)||/\bSR\b/.test(String(type).toUpperCase())?' SR':'';o.sub='Elbow '+a+r}
+    else if(/\bTEE\b/.test(U))o.sub=/REDUC/.test(U)?'Tee giảm':'Tee đều';
+    else if(/REDUCER|SWAGE/.test(U))o.sub=/ECC/.test(U)?'Reducer lệch tâm':'Reducer đồng tâm';
+    else if(/\bCAPS?\b/.test(U))o.sub='Cap';
+    else if(/THREDOLET|THREADOLET/.test(U))o.sub='Thredolet';
+    else if(/SOCKOLET/.test(U))o.sub='Sockolet';
+    else if(/WELDOLET/.test(U))o.sub='Weldolet';
+    else if(/OLET|OUTLET/.test(U))o.sub='Olet';
+    else if(/COUPLING|COPLING/.test(U))o.sub=/REDUC/.test(U)?'Coupling giảm':'Coupling';
+    else if(/\bPLUGS?\b/.test(U))o.sub=/SQUARE/.test(U)?'Plug vuông':'Plug lục giác';
+    else if(/BUSHING/.test(U))o.sub='Bushing';
+    else if(/NIPPLE/.test(U))o.sub='Nipple';
+    else if(/UNION/.test(U))o.sub='Union';
+    else if(/STUB ?END/.test(U))o.sub='Stub end';
+    else if(/CROSS/.test(U))o.sub='Cross';
+    else o.sub='Fitting khác';
+  }else if(g==='flange'){
+    o.sub=/ORIFICE/.test(U)?'Orifice':/BLIND|\bBL\b|\bBL ?RF\b|BLRF/.test(U)?'Blind (BL)':/LAP ?JOINT/.test(U)?'Lap joint':/\bLWN/.test(U)?'Long WN (LWN)':/WELD ?NECK|\bWN/.test(U)?'Weld neck (WN)':/SLIP ?ON|\bSO\b|\bSORF\b/.test(U)?'Slip-on (SO)':/THREAD|\bTHD\b/.test(U)?'Threaded':/\bSAE\b/.test(U)?'SAE':/SOCKET|\bSW\b/.test(U)?'Socket weld':'Flange khác';
+  }else if(g==='pipe'){
+    o.sub=/\bTHD\b|THREAD/.test(U)?'Ống ren (THD)':/SMLS|SEAMLESS/.test(U)?'Ống đúc (SMLS)':/\bERW\b|\bEFW\b|WELDED|\bSAW\b/.test(U)?'Ống hàn':'Ống';
+  }else if(g==='profile'){
+    o.sub=/ROUND ?BAR|\bRB\b/.test(U)?'Roundbar':/FLAT ?BAR/.test(U)?'Flatbar':/SQUARE ?BAR/.test(U)?'Square bar':/\bANGLES?\b|\bL\s?\d/.test(U)?'Angle L':/\bSHS\b/.test(U)?'SHS':/\bRHS\b/.test(U)?'RHS':/\bCHS\b/.test(U)?'CHS':/CHANN?EL|\bUPN|\bUPE|\bU\s?\d/.test(U)?'Channel U/C':/\bBEAM I\b|\bI\s?\d|\bIPE/.test(U)?'Beam I':'Beam H';
+  }else if(g==='bolt'){
+    o.sub=/STUD/.test(U)?'Stud bolt':/WASHER/.test(U)?'Washer':/ANCHOR/.test(U)?'Anchor bolt':/\bNUTS?\b/.test(U)&&!/BOLT/.test(U)?'Nut':'Bolt';
+  }else if(g==='gasket'){
+    o.sub=/SPIRAL|\bSWG\b/.test(U)?'Spiral wound':/\bRTJ\b|RING JOINT/.test(U)?'Ring joint':/PTFE|TEFLON/.test(U)?'PTFE':/GRAPHITE/.test(U)?'Graphite':'Gasket';
+  }else if(g==='insul'){o.sub=/PIPE/.test(U)?'Bảo ôn ống':'Bảo ôn tấm'}
+  else if(g==='plate'){o.sub=/CHEQUER|CHECKER/.test(U)?'Tấm nhám':'Thép tấm'}
+  else if(g==='valve'){o.sub=(U.match(/\b(BALL|GATE|GLOBE|CHECK|BUTTERFLY|NEEDLE|PLUG)\b/)||[,'Valve'])[1].replace(/^./,c=>c).toLowerCase().replace(/^./,c=>c.toUpperCase())}
+  else o.sub=String(type||'').trim()||'Không rõ';
+  };
+  const U=D.toUpperCase();subOf(U);
+  if(/khác$/.test(o.sub)&&TY){const a=o.sub;subOf(TY+' '+U);if(/khác$/.test(o.sub))o.sub=a}
+  /* inch / SCH / class cho ống, phụ kiện, bích, gioăng, van */
+  if(['pipe','fitting','flange','gasket','valve','insul'].includes(g)){
+    let ins=mtInches(D);
+    if(!ins.length&&/"/.test(S1)&&g!=='insul')ins=mtInches(S1.replace(/^(\d[\d.\-\/ ]*?)\s*x\s*/i,'$1" x '));
+    if(!ins.length){const m=U.match(/\bDN\s*(\d+)(?:\s*x\s*(\d+))?/i);if(m){if(DN2NPS[m[1]])ins.push(DN2NPS[m[1]]);if(m[2]&&DN2NPS[m[2]])ins.push(DN2NPS[m[2]])}}
+    if(!ins.length&&/^\s*[\d.\-\/]+\s*(x\s*[\d.\-\/]+)?\s*$/i.test(S1)&&(g==='fitting'||g==='flange')){ins=S1.split(/\s*x\s*/i).map(mtInch)}
+    let odT='';if(!ins.length&&g!=='pipe'){const m=U.match(/[ØΦ⌀]\s*(\d+(?:\.\d+)?)(?:\s*x\s*(\d+(?:\.\d+)?))?/i);if(m){ins=['Ø'+mtF(m[1])];odT=m[2]||''}}
+    ins=ins.filter((v,i)=>i<2);if(ins.length===2&&ins[0]===ins[1])ins.pop();o.inch=ins.join(' x ');
+    let sc=mtSchs(D);if(!sc.length&&/^\s*(SCH|\d{2,3}S\b|STD$|XX?S$)/i.test(S2))sc=mtSchs('SCH'+S2.replace(/^\s*SCH/i,'').replace(/\s*X\s*SCH/i,' SCH'));
+    if(!sc.length){const m=U.match(/(?:^|[\s,])(\d{2,3})S(?![0-9A-Z])/);if(m)sc=[m[1]+'S']}
+    o.sch=sc.slice(0,2).join(' x ');if(!o.sch&&odT)o.sch='t'+mtF(odT);
+    const c=U.match(/(?:\bCL(?:ASS)?\.?\s*|#\s*)(\d{3,4})(?![0-9])|(?<![0-9.])(\d{3,4})\s*(?:#|LBS?\b)/);if(c)o.cl=(c[1]||c[2]);
+    if(!o.cl){const m=S3.match(/^(\d{3,4})#$/);if(m)o.cl=m[1]}
+  }
+  /* kích thước theo mm */
+  const dims=(U.replace(/\b(?:S|Q|SS|A|F|WP|TP|GR\.?|NV ?[A-Z]*)\s?\d{2,4}[A-Z0-9/]*/g,' ').match(/\d+(?:\.\d+)?(?:\s*x\s*\d+(?:\.\d+)?)+/i)||[''])[0].split(/\s*x\s*/i).filter(Boolean).map(Number);
+  if(g==='plate'){
+    let a=dims;if(a.length<2)a=[S1,S2,S3].map(mtNum).filter(v=>v!=='');
+    if(a.length>=1)o.thk=mtF(a[0]);if(a.length>=2)o.w=mtF(a[1]);if(a.length>=3)o.len=mtF(a[2]);
+    o.dim=[o.thk,o.w,o.len].filter(Boolean).join(' x ');
+  }else if(g==='profile'){
+    const des=(U.match(/\b(HE\s?\d+\s?[ABM]|IPE\s?\d+|UPN\s?\d+|UPE\s?\d+|HE[ABM]\s?\d+|W\d+\s?X\s?\d+)/)||[''])[0].replace(/\s+/g,'');
+    let a=dims.slice();const rb=U.match(/[ØΦ⌀]\s*(\d+(?:\.\d+)?)/);
+    if(a.length&&a[a.length-1]>=1000){o.len=mtF(a.pop())}else if(+S3>=1000)o.len=mtF(S3);
+    if(rb)o.dim='Ø'+mtF(rb[1]);else o.dim=(des?des+(a.length?' ('+a.map(mtF).join(' x ')+')':''):a.map(mtF).join(' x '));
+    if(!o.dim&&S1)o.dim=[S1,S2].filter(Boolean).join(' x ');
+  }else if(g==='pipe'){
+    const od=U.match(/(?:[ØΦ⌀]|\bOD\s*)?\b(\d{2,4}(?:\.\d+)?)\s*x\s*(SCH\s*\w+|\d+(?:\.\d+)?)(?:\s*x\s*(\d{3,5}))?/i);
+    if(!o.inch&&od&&+od[1]>=10){o.inch='Ø'+mtF(od[1]);if(!o.sch&&!/SCH/.test(od[2]))o.thk=mtF(od[2]);if(od[3])o.len=mtF(od[3])}
+    if(!o.len){const m=U.match(/x\s*(\d{4,5})(?![0-9.])/i);if(m)o.len=m[1];else if(+S3>=1000)o.len=mtF(S3)}
+    if(!o.sch&&o.thk)o.sch='t'+o.thk;
+  }else if(g==='bolt'){
+    const m=D.match(/(?:M\s?(\d+)|(\d+\/\d+|\d+(?:[.\-]\d+\/\d+)?))\s*"?(?:\s*-\s*\d+\s*UN[CF]?)?\s*[x*]\s*(\d+)/i);
+    if(m){o.inch=m[1]?'M'+m[1]:mtInch(m[2])+'"';o.len=m[3]}
+    else{const n=D.match(/(\d+\/\d+|\d+(?:[.\-]\d+\/\d+)?)\s*"/)||D.match(/\bM\s?(\d+)\b/);if(n)o.inch=/^M/i.test(n[0])?'M'+n[1]:mtInch(n[1])+'"'}
+  }
+  if(o.inch&&!/^Ø|^M|"/.test(o.inch))o.inch=o.inch.split(' x ').map(v=>v+'"').join(' x ');
+  return o;
+}
+/* Cột hiện thêm theo nhóm: [key, tiêu đề] */
+const MT_COLS={
+  '':[['grpN','Loại'],['sub','Chi tiết'],['spec','Quy cách']],
+  plate:[['sub','Chi tiết'],['thk','Dày (mm)'],['w','Rộng'],['len','Dài'],['grade','Mác thép']],
+  pipe:[['sub','Chi tiết'],['inch','Size (inch / OD)'],['sch','SCH / dày'],['len','Dài']],
+  fitting:[['sub','Chi tiết'],['inch','Size (inch)'],['sch','SCH'],['cl','Class']],
+  flange:[['sub','Chi tiết'],['inch','Size (inch)'],['cl','Class'],['sch','SCH']],
+  profile:[['sub','Chi tiết'],['dim','Quy cách'],['len','Dài']],
+  gasket:[['sub','Chi tiết'],['inch','Size (inch)'],['cl','Class']],
+  bolt:[['sub','Chi tiết'],['inch','Đường kính'],['len','Dài']],
+  valve:[['sub','Chi tiết'],['inch','Size (inch)'],['cl','Class']],
+  insul:[['sub','Chi tiết'],['inch','Size (inch)']],
+  other:[['sub','Loại (cột Type)']],
+};
+/* Ô chọn (xổ ra) theo nhóm: [key, nhãn] */
+const MT_FACETS={
+  '':[],
+  plate:[['sub','Chi tiết'],['thk','Dày'],['grade','Mác']],
+  pipe:[['sub','Chi tiết'],['inch','Size'],['sch','SCH']],
+  fitting:[['sub','Chi tiết'],['inch','Size'],['sch','SCH'],['cl','Class']],
+  flange:[['sub','Chi tiết'],['inch','Size'],['cl','Class'],['sch','SCH']],
+  profile:[['sub','Chi tiết'],['dim','Quy cách']],
+  gasket:[['sub','Chi tiết'],['inch','Size'],['cl','Class']],
+  bolt:[['sub','Chi tiết'],['inch','Đường kính']],
+  valve:[['sub','Chi tiết'],['inch','Size'],['cl','Class']],
+  insul:[['sub','Chi tiết'],['inch','Size']],
+  other:[['sub','Loại']],
+};
+function mtSpec(m){if(!m)return '';const g=m.g;
+  if(g==='plate'||g==='profile')return m.dim;
+  if(g==='bolt')return [m.inch,m.len&&('L'+m.len)].filter(Boolean).join(' x ');
+  return [m.inch,m.sch&&(/^t/.test(m.sch)?m.sch:'SCH '+m.sch),m.cl&&(m.cl+'#')].filter(Boolean).join(' · ')}
+function mtVal(m,k){if(!m)return '';if(k==='grpN')return MT_GNAME[m.g]||'';if(k==='spec')return mtSpec(m);if(k==='cl')return m.cl?m.cl+'#':'';if(k==='thk'||k==='w'||k==='len')return m[k]||'';return m[k]||''}
+function mtSortKey(k,v){if(k==='inch'||k==='spec')return mtInchVal(String(v).replace(/"/g,'').replace(/^Ø/,''));if(k==='thk'||k==='len'||k==='w')return parseFloat(v)||0;if(k==='cl')return parseFloat(v)||0;if(k==='sch'){const n=parseFloat(String(v).replace(/^t/,''));return isNaN(n)?({STD:39.5,XS:79.5,XXS:200}[v]||999):n+(String(v).endsWith('S')?.1:0)}if(k==='dim')return mtInchVal(String(v).replace(/^[A-Z]+/,''));return 0}
+
 /* ---------- Đọc file MR ---------- */
 const FIELDS=[
  {k:'desc',label:'Mô tả vật tư (Description) *',kw:[/descr/,/mo ta/,/ten (vat tu|hang|vt)/,/^vat tu$/,/^material$/]},
@@ -331,6 +481,10 @@ const FIELDS=[
  {k:'qty',label:'Số lượng tồn / còn lại',kw:[/balance/,/ton kho/,/^ton\b/,/con lai/,/remain/,/stock/,/on hand/]},
  {k:'job',label:'JOB NO',kw:[/job ?no/,/\bjob\b/,/ma so cong viec/]},
  {k:'remark',label:'Chú thích / vị trí',kw:[/remark/,/ghi chu/,/chu thich/,/location/,/vi tri/]},
+ {k:'type',label:'Loại vật tư (cột Type), nếu có',kw:[/^type$/,/^loai( vat tu)?$/,/^category$/,/^nhom( vat tu)?$/]},
+ {k:'s1',label:'SIZE 1 (nếu có)',kw:[/^size ?1\b/]},
+ {k:'s2',label:'SIZE 2 (nếu có)',kw:[/^size ?2\b/]},
+ {k:'s3',label:'SIZE 3 (nếu có)',kw:[/^size ?3\b/]},
  {k:'has',label:'Cột xác định có vật tư (ô trống = không có)',kw:[],def:27},
 ];
 const QTY_FALLBACK=[/q\.?\s*'?\s*ty/,/so luong/,/quantity/];
@@ -388,24 +542,27 @@ function buildCols(auto){
   const isMain=/main\s*input/i.test(MR.sheet);
   if(auto){
     const same=savedMap.v===3&&savedMap.sheet===MR.sheet&&savedMap.header===MR.header&&savedMap.width===width&&savedMap.map;
-    MR.map={};
-    if(same)MR.map=Object.assign({},savedMap.map);
-    else{
+    const autoMap=()=>{const M={};
       const used=new Set();const txt=i=>norm(MR.cols[i].replace(/^[A-Z]+:\s*/,''));
       const find=(kws)=>{let best=-1,bi=-1;MR.cols.forEach((c,i)=>{if(used.has(i))return;const t=txt(i);kws.forEach((re,j)=>{if(re.test(t)){const sc=100-j*5;if(sc>best){best=sc;bi=i}}})});return bi};
       FIELDS.forEach(f=>{
-        if(f.def!=null){if(f.def<width){MR.map[f.k]=f.def;used.add(f.def)}return}
-        const bi=find(f.kw);if(bi>=0){MR.map[f.k]=bi;used.add(bi)}
+        if(f.def!=null){if(f.def<width){M[f.k]=f.def;used.add(f.def)}return}
+        const bi=find(f.kw);if(bi>=0){M[f.k]=bi;used.add(bi)}
       });
-      if(MR.map.job==null&&isMain&&width>31)MR.map.job=31;
-      if(MR.map.qty==null){if(MR.map.has!=null)MR.map.qty=MR.map.has;else{const bi=find(QTY_FALLBACK);if(bi>=0)MR.map.qty=bi}}
-    }
+      if(M.job==null&&isMain&&width>31)M.job=31;
+      if(M.qty==null){if(M.has!=null)M.qty=M.has;else{const bi=find(QTY_FALLBACK);if(bi>=0)M.qty=bi}}
+      return M};
+    MR.map={};
+    if(same){MR.map=Object.assign({},savedMap.map);
+      if(!savedMap.k4){/* bản v1.3 thêm cột Type, SIZE 1–3: bổ sung cho cách gán cột đã nhớ */
+        const A=autoMap(),used=new Set(Object.values(MR.map));['type','s1','s2','s3'].forEach(k=>{if(A[k]!=null&&!used.has(A[k])){MR.map[k]=A[k];used.add(A[k])}})}}
+    else MR.map=autoMap();
   }
   $('#mapGrid').innerHTML=FIELDS.map(f=>`<label>${esc(f.label)}<select data-k="${f.k}"><option value="">— không dùng —</option>${MR.cols.map((c,i)=>`<option value="${i}" ${MR.map[f.k]===i?'selected':''}>${esc(c)}</option>`).join('')}</select></label>`).join('');
   $$('#mapGrid select').forEach(s=>s.onchange=()=>{const v=s.value;if(v==='')delete MR.map[s.dataset.k];else MR.map[s.dataset.k]=+v;rememberMap();buildStock()});
   rememberMap();
 }
-function rememberMap(){Object.assign(savedMap,{v:3,sheet:MR.sheet,header:MR.header,width:MR.cols.length,map:MR.map});save(LS.map,savedMap)}
+function rememberMap(){Object.assign(savedMap,{v:3,k4:true,sheet:MR.sheet,header:MR.header,width:MR.cols.length,map:MR.map});save(LS.map,savedMap)}
 const cell=(r,k)=>{const i=MR.map[k];if(i==null)return '';const v=r[i];return v==null?'':v};
 const str=v=>typeof v==='number'?fmtN(v):String(v).replace(/\s+/g,' ').trim();
 const mrirShort=s=>{const m=String(s||'').toUpperCase().match(/([A-Z]{1,4})[\s_-]*(\d{2,5})\s*$/);return m?m[1]+'-'+m[2]:String(s||'').trim()};
@@ -415,7 +572,7 @@ function buildStock(){
   for(let i=MR.header+1;i<MR.rows.length;i++){
     const r=MR.rows[i];if(!r||!r.some(v=>String(v).trim()!==''))continue;
     if(MR.map.has!=null&&str(cell(r,'has'))===''){MR.noMat++;continue}
-    let desc=str(cell(r,'desc'));const size=str(cell(r,'size')),grade=str(cell(r,'grade'));
+    let desc=str(cell(r,'desc'));const desc0=desc,size=str(cell(r,'size')),grade=str(cell(r,'grade'));
     if(size&&!norm(desc).includes(norm(size)))desc=desc?desc+' '+size:size;
     if(grade&&grade!=='-'&&!norm(desc).includes(norm(grade)))desc=desc?desc+', '+grade:grade;
     if(!desc)continue;
@@ -425,6 +582,7 @@ function buildStock(){
     let item=str(cell(r,'item'));if(!item&&sn&&mrir)item='#'+sn+'-'+mrirShort(mrir);
     const jraw=str(cell(r,'job')),jk=jraw?jobKey(jraw):'';
     const o={i,row:i+1,desc,item,heat:str(cell(r,'heat')),unit:str(cell(r,'unit')),qty:isNaN(q)?'':q,job:jk,jobRaw:jraw,mrir,remark:str(cell(r,'remark')),has:str(cell(r,'has'))};
+    try{o.mt=mtClassify(desc0||desc,str(cell(r,'type')),str(cell(r,'s1')),str(cell(r,'s2')),str(cell(r,'s3')),grade)}catch(e){o.mt={g:'other',sub:''}}
     MR.stock.push(o);if(jk)MR.jobs.set(jk,(MR.jobs.get(jk)||0)+1);
   }
   const sel=$('#mrJob'),cur=sel.value||$('#f_job').value.trim()||MR.jobHint;
@@ -439,25 +597,51 @@ function buildStock(){
 $('#mrJob').onchange=()=>{const j=$('#mrJob').value;if(j&&!D.lines.length){$('#f_job').value=j;saveDraft()}renderStock()};
 const skey=o=>[norm(o.item),norm(o.heat),norm(o.desc)].join('|');
 function issuedByTool(o,job){let n=0;const k=skey(o);load(LS.hist,[]).forEach(h=>{if(job&&!jobEq(h.job,job))return;h.lines.forEach(l=>{if(skey(l)===k)n+=+l.qIss||0})});return n}
+/* ---------- Lọc theo loại vật tư (bấm là xổ ra) ---------- */
+let MTF={g:'',f:{}};
+const MT_NONE='\u2205';
+const mtV=(o,k)=>{const v=mtVal(o.mt,k);return v===''?MT_NONE:v};
+function mtFilter(base){
+  const gcnt={};base.forEach(o=>{const g=o.mt?o.mt.g:'other';gcnt[g]=(gcnt[g]||0)+1});
+  const gs=$('#mtG');gs.innerHTML=`<option value="">— tất cả loại (${base.length}) —</option>`+MT_GROUPS.filter(([k])=>gcnt[k]||k===MTF.g).map(([k,n])=>`<option value="${k}">${esc(n)} (${gcnt[k]||0})</option>`).join('');
+  gs.value=MTF.g;gs.classList.toggle('on',!!MTF.g);
+  const row=$('#mtRow');
+  if(!MTF.g){row.hidden=true;row.innerHTML='';return base}
+  const inG=base.filter(o=>(o.mt?o.mt.g:'other')===MTF.g),facets=MT_FACETS[MTF.g]||[];
+  const pass=(o,skip)=>facets.every(([k])=>k===skip||!MTF.f[k]||mtV(o,k)===MTF.f[k]);
+  row.hidden=false;
+  row.innerHTML=facets.map(([k,lab])=>{
+    const cnt=new Map();inG.forEach(o=>{if(!pass(o,k))return;const v=mtV(o,k);cnt.set(v,(cnt.get(v)||0)+1)});
+    if(MTF.f[k]&&!cnt.has(MTF.f[k]))cnt.set(MTF.f[k],0);
+    const vals=[...cnt.keys()].sort((a,b)=>a===MT_NONE?1:b===MT_NONE?-1:(mtSortKey(k,a)-mtSortKey(k,b))||String(a).localeCompare(String(b),'vi',{numeric:true}));
+    const tot=inG.filter(o=>pass(o,k)).length;
+    return `<label>${esc(lab)} <select data-mtk="${k}" class="${MTF.f[k]?'on':''}"><option value="">— tất cả (${tot}) —</option>${vals.map(v=>`<option value="${esc(v)}" ${MTF.f[k]===v?'selected':''}>${esc(v===MT_NONE?'(trống)':v)} (${cnt.get(v)})</option>`).join('')}</select></label>`}).join('')+
+    `<button class="sm" id="mtClr" title="Bỏ chọn loại và các ô chọn theo loại">✕ Bỏ lọc loại</button>`;
+  row.querySelectorAll('select[data-mtk]').forEach(se=>se.onchange=()=>{MTF.f[se.dataset.mtk]=se.value;renderStock()});
+  $('#mtClr').onclick=()=>{MTF={g:'',f:{}};renderStock()};
+  return inG.filter(o=>pass(o));
+}
+$('#mtG').onchange=()=>{MTF={g:$('#mtG').value,f:{}};renderStock()};
 function renderStock(){
   $('#aEmpty').style.display=MR.rows.length?'none':'';
-  if(!MR.rows.length){$('#stockTbl').innerHTML='';$('#stockCount').textContent='';navBadges();return}
+  if(!MR.rows.length){$('#stockTbl').innerHTML='';$('#stockCount').textContent='';$('#mtRow').hidden=true;navBadges();return}
   const q=norm($('#q').value).split(' ').filter(Boolean).map(w=>w.replace(/\s/g,''));
   const job=$('#mrJob').value;const hasJob=MR.map.job!=null;
   const inSlip=new Set(D.lines.map(skey));
-  const list=MR.stock.filter(o=>{
+  const base=MR.stock.filter(o=>{
     if($('#hideZero').checked&&o.qty!==''&&+o.qty<=0)return false;
     if(job&&o.job!==job)return false;
     const t=norm([o.desc,o.item,o.heat,o.jobRaw,o.mrir,o.remark].join(' ')).replace(/\s+/g,'');
     return q.every(w=>t.includes(w));
   });
+  const list=mtFilter(base);const mcols=MT_COLS[MTF.g]||MT_COLS[''];
   $('#stockCount').textContent=`${list.length} / ${MR.stock.length} dòng`;
   const show=list.slice(0,1000);const hcol=MR.map.has!=null?colName(MR.map.has):'';
   const qcol=MR.map.qty!=null?colName(MR.map.qty):'';
-  $('#stockTbl').innerHTML=`<thead><tr><th>Lấy</th><th class="r">SL xuất</th>${hasJob?'<th>Job</th>':''}<th>Mô tả vật tư</th><th>Mã hạng mục</th><th>Heat / Tag No</th><th>ĐVT</th><th class="r">Tồn${qcol?' ('+qcol+')':''}</th>${hcol&&hcol!==qcol?`<th>Cột ${hcol}</th>`:''}<th class="r">Đã xuất bằng công cụ</th><th>MRIR</th><th>Chú thích</th><th class="r">Dòng</th></tr></thead><tbody>`+
-   show.map(o=>{const iss=issuedByTool(o,o.job||$('#f_job').value);return `<tr class="${inSlip.has(skey(o))?'added':''}"><td><button class="sm pri addbtn" data-i="${o.i}" title="Đưa vào phiếu">+</button></td><td class="r"><input class="n" id="sq${o.i}" value="1"></td>${hasJob?`<td>${esc(o.job)}</td>`:''}<td class="wrapc">${esc(o.desc)}</td><td class="mono">${esc(o.item)}</td><td class="mono">${esc(o.heat)}</td><td>${esc(o.unit)}</td><td class="r">${fmtN(o.qty)}</td>${hcol&&hcol!==qcol?`<td>${esc(o.has)}</td>`:''}<td class="r">${iss?fmtN(iss):''}</td><td class="small">${esc(o.mrir)}</td><td class="small">${esc(o.remark)}</td><td class="r muted small">${o.row}</td></tr>`}).join('')+
-   (list.length>show.length?`<tr><td colspan="13" class="muted">… còn ${list.length-show.length} dòng, gõ thêm từ khóa để lọc.</td></tr>`:'')+
-   (!list.length?`<tr><td colspan="13" class="muted" style="padding:20px">Không có dòng nào khớp.${job?' Thử chọn Job “tất cả”.':''}</td></tr>`:'')+'</tbody>';
+  $('#stockTbl').innerHTML=`<thead><tr><th>Lấy</th><th class="r">SL xuất</th>${hasJob?'<th>Job</th>':''}<th>Mô tả vật tư</th>${mcols.map(c=>`<th>${esc(c[1])}</th>`).join('')}<th>Mã hạng mục</th><th>Heat / Tag No</th><th>ĐVT</th><th class="r">Tồn${qcol?' ('+qcol+')':''}</th>${hcol&&hcol!==qcol?`<th>Cột ${hcol}</th>`:''}<th class="r">Đã xuất bằng công cụ</th><th>MRIR</th><th>Chú thích</th><th class="r">Dòng</th></tr></thead><tbody>`+
+   show.map(o=>{const iss=issuedByTool(o,o.job||$('#f_job').value);return `<tr class="${inSlip.has(skey(o))?'added':''}"><td><button class="sm pri addbtn" data-i="${o.i}" title="Đưa vào phiếu">+</button></td><td class="r"><input class="n" id="sq${o.i}" value="1"></td>${hasJob?`<td>${esc(o.job)}</td>`:''}<td class="wrapc">${esc(o.desc)}</td>${mcols.map(c=>c[0]==='grpN'?`<td><span class="mtt ${o.mt?o.mt.g:''}">${esc(mtVal(o.mt,'grpN'))}</span></td>`:`<td class="mtc">${esc(mtVal(o.mt,c[0]))}</td>`).join('')}<td class="mono">${esc(o.item)}</td><td class="mono">${esc(o.heat)}</td><td>${esc(o.unit)}</td><td class="r">${fmtN(o.qty)}</td>${hcol&&hcol!==qcol?`<td>${esc(o.has)}</td>`:''}<td class="r">${iss?fmtN(iss):''}</td><td class="small">${esc(o.mrir)}</td><td class="small">${esc(o.remark)}</td><td class="r muted small">${o.row}</td></tr>`}).join('')+
+   (list.length>show.length?`<tr><td colspan="${13+mcols.length}" class="muted">… còn ${list.length-show.length} dòng, gõ thêm từ khóa để lọc.</td></tr>`:'')+
+   (!list.length?`<tr><td colspan="${13+mcols.length}" class="muted" style="padding:20px">Không có dòng nào khớp.${MTF.g?' Thử bỏ bớt ô chọn Loại / Size / SCH.':''}${job?' Thử chọn Job “tất cả”.':''}</td></tr>`:'')+'</tbody>';
   $$('#stockTbl .addbtn').forEach(b=>b.onclick=()=>{
     const o=MR.stock.find(x=>x.i===+b.dataset.i);const n=toNum($('#sq'+o.i).value);const qty=isNaN(n)||n<=0?1:n;
     addLine({desc:o.desc,item:o.item,heat:o.heat,qReq:qty,unit:o.unit||S.unit,qIss:qty,unit2:o.unit||S.unit,remark:o.remark||S.remark,stock:o.qty,srcJob:o.job,mrRow:o.row});
@@ -627,6 +811,7 @@ $('#histLoad').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new F
 /* ---------- Hướng dẫn ---------- */
 $('#hHelp').onclick=()=>modal('Hướng dẫn – Phiếu xuất vật tư',`<ol style="padding-left:18px;margin:0">
 <li><b>A. MR Kho Job:</b> bấm <b>📊 Lấy MR từ Kho Job</b> (khi mở công cụ trên trang bộ công cụ) hoặc <b>Mở file Excel từ máy</b>, chọn file MR (vd MATERIAL STOCK REPORT AND MRIR …xlsm). Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> (cột AF) và bỏ các dòng có <b>cột AB</b> trống (không có vật tư).</li>
+<li>Chọn <b>Loại</b> vật tư: Plate, Pipe, Fitting, Flange, Profile, Gasket, Bolt… Chọn xong hiện thêm hàng ô chọn theo loại (Fitting: Chi tiết, Size inch, SCH, Class; Plate: Dày, Mác; Profile: Chi tiết, Quy cách) và thêm các cột tương ứng trong bảng. Loại lấy từ cột <b>Type</b> và mô tả; Size/SCH đọc từ mô tả, thiếu thì lấy cột SIZE 1–3.</li>
 <li>Chọn <b>Job</b>, gõ từ khóa để lọc (vd <span class="mono">12x2000</span>, heat no), nhập số lượng ở cột <b>SL xuất</b> rồi bấm <b>+</b>.</li>
 <li>Cột tự nhận sai thì mở <b>Sheet và gán cột</b> để chỉnh. Mã hạng mục lấy từ cột Item No nếu có, nếu không thì ghép <span class="mono">#S/N-MRIR</span> (vd <span class="mono">#1-ST-026</span>).</li>
 <li><b>B. Lập phiếu:</b> kiểm tra số phiếu, Job No, ngày, người ký và các dòng. Cảnh báo đỏ: Job trên phiếu khác Job của vật tư trong MR.</li>
