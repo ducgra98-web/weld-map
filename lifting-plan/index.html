@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.6.0</title>
+<title>JEN LIFTING PLAN GENERATOR v1.6.1</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -445,7 +445,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.0 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.1 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -482,7 +482,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
       <div id="cols">
         <section id="centre">
           <div class="sh"><h2 id="secT">B. BẢN VẼ LIFTING</h2><span class="muted small" id="secS"></span><span class="small" id="cadNote" style="color:#b3261e;margin-left:8px"></span><span class="grow"></span>
-            <span class="tool" id="zoomTools"><span class="pager"><button class="sm" id="pgPrev" title="Trang trước (PageUp)">◀</button><span id="pgLbl">1/1</span><button class="sm" id="pgNext" title="Trang sau (PageDown)">▶</button></span><button class="sm" id="zOut">−</button><button class="sm" id="zFit">Vừa màn hình</button><button class="sm" id="zIn">+</button><button class="sm" id="cadBtn" title="Sửa trực tiếp trên bản vẽ như CAD: chọn, kéo, xóa, sửa chữ, vẽ thêm">✎ CAD</button></span>
+            <span class="tool" id="zoomTools"><span class="pager"><button class="sm" id="pgPrev" title="Trang trước (PageUp)">◀</button><span id="pgLbl">1/1</span><button class="sm" id="pgNext" title="Trang sau (PageDown)">▶</button></span><button class="sm" id="zOut">−</button><button class="sm" id="zFit">Vừa màn hình</button><button class="sm" id="zIn">+</button><label class="mini" id="suQuick" title="Bật / tắt hình Setup Plan (số liệu ở tab Tải & thiết bị, mục 3b)" style="margin:0 6px;white-space:nowrap"><input type="checkbox" id="suQ"> Setup Plan</label><button class="sm" id="cadBtn" title="Sửa trực tiếp trên bản vẽ như CAD: chọn, kéo, xóa, sửa chữ, vẽ thêm">✎ CAD</button></span>
             <button class="sm" id="sideQ" title="Ẩn / hiện panel nhập liệu bên phải">⇥</button><button class="acc" id="secNext">Sang bước C →</button></div>
           <div id="cadBar" hidden><button class="sm on" data-ct="select">Chọn / kéo</button><button class="sm" data-ct="line">Vẽ line</button><button class="sm" data-ct="text">Thêm chữ</button><span class="cadsep"></span><button class="sm" id="cadCopy" title="Sao chép đối tượng đang chọn (lệch 5 mm)">Sao chép</button><button class="sm" id="cadDel" title="Xóa (Del)">Xóa (Del)</button><button class="sm" id="cadUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button class="sm" id="cadRedo" title="Làm lại (Ctrl+Y)">↷</button><label class="mini"><input type="checkbox" id="cadLock" checked> khóa khung tên</label><span id="cadSelN" class="mini"></span><span class="grow"></span><button class="sm" id="cadReset" title="Bỏ mọi chỉnh sửa CAD của tờ này, vẽ lại theo số liệu">Bỏ sửa tờ này</button><div id="cadHint" class="mini"></div></div>
           <div class="view on" id="vDraw"><div id="sheet"></div></div>
@@ -510,7 +510,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.6.0';
+LP.VERSION = '1.6.1';
 LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
@@ -1463,14 +1463,16 @@ function table(dw, x, yTop, cols, rows, opt) {
 /* ---------- full A3 sheet ---------- */
 LP.buildSheet = function (prj, R, bo) {
   const dw = new Dw();
-  LP.frameTitle(dw, prj, 1, 1);
+  LP.frameTitle(dw, prj, 1, 1); dw.p.forEach(q => { q.lk = 1; });
   const st = R.stages;
   // ---- elevation area(s)
   let elevBox = { x: 12, y: 112, w: 270, h: 172 };
   let elevInfo, ohd = null;
   if (prj.setup && prj.setup.on) { // v1.5: Setup Plan column on the left
+    const n0 = dw.p.length;
     setupPlan(dw, prj, R, { x: 12, y: 112, w: 74, h: 172 });
     dw.L(86.5, 112, 86.5, 285, 'FRAME', 0.25);
+    for (let k = n0; k < dw.p.length; k++) dw.p[k].gk = 'setup';
     elevBox = { x: 87, y: 112, w: 195, h: 172 };
   }
   const vw = LP.viewInfo(prj);
@@ -1553,7 +1555,7 @@ LP.frameTitle = function (dw, prj, sheetNo, sheetTot) {
 };
 LP.buildProcSheet = function (prj, R, bo) {
   const dw = new Dw();
-  LP.frameTitle(dw, prj, 1, 1);
+  LP.frameTitle(dw, prj, 1, 1); dw.p.forEach(q => { q.lk = 1; });
   // left column: procedure  |  right column: general notes (checker stays in the app only)
   dw.L(206, 14, 206, 284, 'FRAME', 0.25);
   dw.T(14, 279.5, 'LIFTING PROCEDURE', 3.2, 'l', 'TEXT', 0, true);
@@ -1734,6 +1736,7 @@ function ohOverlay(dw, prj, R, rc, box) {
   pos.hooks.slice().sort((a, b) => a.v - b.v).forEach(hp => {
     const cfg = (prj.ohDraw && prj.ohDraw.cr || {})[hp.id] || {}, num = v => v != null && v !== '' && isFinite(v) ? Number(v) : null;
     if (cfg.hide) return;
+    const n0 = dw.p.length;
     const hk = P([hp.u, hp.v]);
     const hTop = yMax - 2.6 - dep - t - 9.5; // đủ chỗ cho xe con + dầm + puli phía trên móc
     if (hp.auto && hk[1] > hTop) { hk[1] = hTop; hp = Object.assign({}, hp, { v: r3((rc.y + rc.h - hk[1]) / rc.h) }); }
@@ -1803,6 +1806,7 @@ function ohOverlay(dw, prj, R, rc, box) {
       const nm = legName[hp.id + '|' + id];
       if (nm) { const m = [hk[0] + (pt[0] - hk[0]) * 0.5, hk[1] + (pt[1] - hk[1]) * 0.5]; dw.T(m[0] + (pt[0] < hk[0] ? -1 : 1), m[1], nm, 1.6, pt[0] < hk[0] ? 'r' : 'l', 'SLING'); }
     });
+    for (let k = n0; k < dw.p.length; k++) dw.p[k].gk = 'crane:' + hp.id;
     out.hooks.push({ id: hp.id, u: hp.u, v: hp.v, auto: hp.auto, ang: r3(deg(Math.atan2(d[1], d[0]))), la: r3(ta), lb: r3(tb) });
   });
   return out;
@@ -3243,6 +3247,7 @@ function renderDrawing() {
   const so = { w: W, h: H, editable: true, cad: CAD.on };
   $('#sheet').innerHTML = cur.k === 's1' ? (sh.ohd && !CAD.on ? LP.toSVG(sh.dw, so).replace(/<\/svg>\s*$/, ohdHandles(sh.ohd) + '</svg>') : LP.toSVG(sh.dw, so)) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, so) : cdSheetSVG(cur.p, W, H);
   if (CAD.on) cadMark();
+  const sq = $('#suQ'); if (sq) { sq.checked = !!(S.prj.setup && S.prj.setup.on); $('#suQuick').style.display = cur.k === 's1' ? '' : 'none'; }
   const cn = $('#cadNote'); if (cn) cn.textContent = cadKey() && S.prj.cad && S.prj.cad[cadKey()] ? 'Tờ này theo bản CAD đã sửa – số liệu sửa sau không tự vẽ lại (bấm Bỏ sửa tờ này để vẽ lại)' : '';
   const lb = $('#pgLbl'); if (lb) lb.textContent = `${S.page + 1}/${pages.length} · ${cur.n}`;
   if ($('#pgPrev')) { $('#pgPrev').disabled = S.page === 0; $('#pgNext').disabled = S.page >= pages.length - 1; }
@@ -3381,22 +3386,25 @@ function initPanZoom() {
   v.addEventListener('dblclick', e => { if (CAD.on) { cadDbl(e); return; } const hh = e.target.closest && e.target.closest('.ohh'); if (hh && /^h:/.test(hh.dataset.k)) { delete S.prj.ohDraw.hk[hh.dataset.k.slice(2)]; recalc(true); } });
   window.addEventListener('mousemove', e => {
     if (CAD.drag) { cadDragMove(e); return; }
+    if (CAD.box) { cadBoxMove(e); return; }
     if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; hd.el.setAttribute('transform', `translate(${(e.clientX - hd.x) / r.width * 420} ${(e.clientY - hd.y) / r.height * 297})`); } return; }
     if (d) { S.panX = e.clientX - d.x; S.panY = e.clientY - d.y; applyZoom(); }
   });
   window.addEventListener('mouseup', e => {
     if (CAD.drag) { cadUp(e); return; }
+    if (CAD.box) { cadBoxUp(); return; }
     if (hd) { const h0 = hd; hd = null; if (h0.mv) { const uv = ohdUV(e); if (uv) { ohdSet(h0.k, uv); recalc(true); } } return; }
     d = null; v.classList.remove('drag');
   });
+  document.addEventListener('keyup', e => { if (e.key === ' ') CAD.space = false; });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ohPick != null) { ohdPickEnd(); toast('Đã thôi đặt điểm nâng'); } cadKeys(e); });
 }
 
 /* ---------------- v1.6: CAD – sửa trực tiếp trên tờ bản vẽ ---------------- */
 const CAD = { on: false, tool: 'select', sel: new Set(), undo: [], redo: [], p1: null, drag: null, k: null };
-const CAD_LOCK = /^(FRAME|TITLE|TABLE)$/;
+const CAD_LOCK = /^TITLE$/; // cùng với nét khung tên do tool vẽ (lk)
 const CAD_HINT = {
-  select: 'Bấm vào nét / chữ để chọn (Shift = chọn thêm), kéo để di chuyển, nháy đúp vào chữ để sửa, Del để xóa, Ctrl+Z / Ctrl+Y hoàn tác. Kéo chỗ trống để di chuyển bản vẽ.',
+  select: 'Bấm để chọn – Setup Plan và mỗi cầu trục được chọn cả cụm (giữ Alt để chọn từng nét). Kéo trên chỗ trống để quét chọn nhiều nét. Shift = chọn thêm, kéo để di chuyển, nháy đúp vào chữ để sửa, Del để xóa, Ctrl+Z hoàn tác. Di chuyển bản vẽ: giữ nút chuột giữa hoặc Space + kéo.',
   line: 'Bấm điểm đầu rồi điểm cuối để vẽ line. Esc để thôi.',
   text: 'Bấm vào chỗ cần thêm chữ, rồi gõ nội dung.'
 };
@@ -3443,7 +3451,7 @@ function cadMove(p, dx, dy) {
 function cadPickable(el) {
   const g = el && el.closest && el.closest('#sheet [data-i]'); if (!g) return null;
   const i = +g.dataset.i, E = cadEnts(); if (!E || !E[i]) return null;
-  if ($('#cadLock').checked && CAD_LOCK.test(E[i].ly)) return null;
+  if ($('#cadLock').checked && (E[i].lk || CAD_LOCK.test(E[i].ly))) return null;
   return i;
 }
 function cadPush() { const E = cadEnts(); if (!E) return; CAD.fresh = null; CAD.undo.push(JSON.stringify(E)); if (CAD.undo.length > 80) CAD.undo.shift(); CAD.redo = []; }
@@ -3465,12 +3473,37 @@ function cadDown(e) {
     return true;
   }
   const i = cadPickable(e.target);
-  if (i == null) { if (CAD.sel.size && !e.shiftKey) { CAD.sel.clear(); cadMark(); } return false; } // chỗ trống: kéo để di chuyển bản vẽ
+  if (i == null) { // chỗ trống: quét chọn (Space + kéo = di chuyển bản vẽ)
+    if (CAD.space) return false;
+    e.preventDefault(); if (!e.shiftKey) CAD.sel.clear();
+    CAD.box = { x: e.clientX, y: e.clientY, p: pt, add: e.shiftKey }; cadMark(); return true;
+  }
   e.preventDefault();
-  if (e.shiftKey) { if (CAD.sel.has(i)) CAD.sel.delete(i); else CAD.sel.add(i); cadMark(); return true; }
-  if (!CAD.sel.has(i)) { CAD.sel.clear(); CAD.sel.add(i); cadMark(); }
+  const E = cadEnts(), grp = !e.altKey && E[i].gk ? E.map((q, k) => q.gk === E[i].gk ? k : -1).filter(k => k >= 0) : [i];
+  if (e.shiftKey) { const on = CAD.sel.has(i); grp.forEach(k => { if (on) CAD.sel.delete(k); else CAD.sel.add(k); }); cadMark(); return true; }
+  if (!CAD.sel.has(i)) { CAD.sel.clear(); grp.forEach(k => CAD.sel.add(k)); cadMark(); }
   CAD.drag = { x: e.clientX, y: e.clientY, p: pt, mv: false };
   return true;
+}
+function cadEntBox(q) {
+  if (q.t === 'L') return [Math.min(q.x1, q.x2), Math.min(q.y1, q.y2), Math.max(q.x1, q.x2), Math.max(q.y1, q.y2)];
+  if (q.t === 'P') { const xs = q.pts.map(a => a[0]), ys = q.pts.map(a => a[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+  if (q.t === 'C') return [q.x - q.r, q.y - q.r, q.x + q.r, q.y + q.r];
+  if (q.t === 'I') return [q.x, q.y, q.x + q.w, q.y + q.h];
+  return [q.x, q.y, q.x, q.y];
+}
+function cadBoxMove(e) {
+  const b = CAD.box, sv = $('#sheet svg'); if (!sv) return; const pt = cadPt(e); b.q = pt;
+  let r = sv.querySelector('#cadRubber'); if (!r) { r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.id = 'cadRubber'; r.setAttribute('fill', 'rgba(255,106,0,.08)'); r.setAttribute('stroke', '#ff6a00'); r.setAttribute('stroke-width', '0.3'); r.setAttribute('stroke-dasharray', '1.5 1'); sv.appendChild(r); }
+  const x0 = Math.min(b.p[0], pt[0]), x1 = Math.max(b.p[0], pt[0]), y0 = Math.min(b.p[1], pt[1]), y1 = Math.max(b.p[1], pt[1]);
+  r.setAttribute('x', x0); r.setAttribute('y', 297 - y1); r.setAttribute('width', x1 - x0); r.setAttribute('height', y1 - y0);
+}
+function cadBoxUp() {
+  const b = CAD.box; CAD.box = null; const r = $('#cadRubber'); if (r) r.remove();
+  if (!b.q || Math.abs(b.q[0] - b.p[0]) + Math.abs(b.q[1] - b.p[1]) < 1) { cadMark(); return; }
+  const x0 = Math.min(b.p[0], b.q[0]), x1 = Math.max(b.p[0], b.q[0]), y0 = Math.min(b.p[1], b.q[1]), y1 = Math.max(b.p[1], b.q[1]), E = cadEnts(), lock = $('#cadLock').checked;
+  E.forEach((q, k) => { if (lock && (q.lk || CAD_LOCK.test(q.ly))) return; const c = cadEntBox(q); if (c[0] >= x0 && c[2] <= x1 && c[1] >= y0 && c[3] <= y1) CAD.sel.add(k); });
+  cadMark();
 }
 function cadDragMove(e) {
   const d = CAD.drag, r = $('#sheet svg').getBoundingClientRect(); if (!r.width) return;
@@ -3509,6 +3542,7 @@ function cadReset() {
 function cadKeys(e) {
   if (!CAD.on) return;
   const t = e.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable); if (typing) return;
+  if (e.key === ' ') { e.preventDefault(); CAD.space = true; return; }
   if (e.key === 'Escape') { CAD.p1 = null; CAD.sel.clear(); cadMark(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); cadDel(); }
   else if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); if (e.shiftKey) cadRedo(); else cadUndo(); }
@@ -3979,6 +4013,15 @@ function init() {
   $('#pgPrev').onclick = () => goPage(-1); $('#pgNext').onclick = () => goPage(1);
   document.addEventListener('keydown', e => { if (S.view === 'draw' && S.prj && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { if (e.key === 'PageDown') goPage(1); if (e.key === 'PageUp') goPage(-1); } });
   $('#cadBtn').onclick = () => cadToggle();
+  $('#suQ').onchange = () => {
+    const P = S.prj, on = $('#suQ').checked; P.setup = P.setup || {};
+    if (P.cad && P.cad.s1) {
+      if (!on) { cadPush(); const E = P.cad.s1.ents; P.cad.s1.ents = E.filter(q => q.gk !== 'setup'); CAD.sel.clear(); P.setup.on = false; recalc(true); toast('Đã bỏ Setup Plan khỏi tờ CAD'); return; }
+      if (!confirm('Tờ này đang có sửa CAD. Vẽ lại tờ (bỏ các sửa CAD) để thêm Setup Plan?')) { $('#suQ').checked = false; return; }
+      delete P.cad.s1; CAD.k = null; CAD.fresh = null;
+    }
+    P.setup.on = on; renderRight(); recalc(true);
+  };
   $$('#cadBar [data-ct]').forEach(b => b.onclick = () => { CAD.tool = b.dataset.ct; CAD.p1 = null; cadUI(); });
   $('#cadCopy').onclick = cadCopy; $('#cadDel').onclick = cadDel; $('#cadUndo').onclick = cadUndo; $('#cadRedo').onclick = cadRedo; $('#cadReset').onclick = cadReset;
   $('#cadLock').onchange = () => { CAD.sel.clear(); cadMark(); };
