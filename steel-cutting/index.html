@@ -3077,7 +3077,7 @@ VIEWS.recog = function () {
   const ps = allPlates(); const sp = ST.sel && ps.find(x => x.item === ST.sel);
   if (sp && !sp.fromDXF && ST.viewer.focus !== sp) { ST.viewer.page = sp.srcPage; ST.viewer.focus = sp; }
   $('#view').innerHTML = `<div class="three"><div class="pane"><div class="hd">Drawings &amp; items <input id="tf" placeholder="filter…" style="margin-left:auto;width:90px" oninput="UI.tree()"></div><div class="bd tree" id="tree"></div></div>
-  <div class="pane"><div class="hd" style="flex-wrap:wrap"><span id="vhd" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%">AFC drawing</span><span class="notr" style="display:flex;gap:4px;align-items:center;min-width:0"><button class="sm acc" onclick="EXP.cadAll()" title="Xuất toàn bộ tấm ra AutoCAD (DXF 1:1 có DIM, chữ TEN/PL/SL/VL/HN trong từng tấm, chia cột theo loại tấm + vật liệu). Chrome/Edge: ghi đè cùng một file và tự lưu lại khi AutoCAD Save.">Xuất CAD</button><button class="sm${ACS.on ? ' acc' : ''}" id="acsBtn" onclick="UI.acsToggle()" title="Theo dõi file DXF: mỗi lần AutoCAD lưu (Ctrl+S, dạng DXF, đúng file đó) công cụ tự lưu lại bản CAD vào dự án và đọc HN (heat no)">${ACS.on ? '⟳ AutoCAD: BẬT' : '⟳ Đồng bộ AutoCAD'}</button><span id="acsSt" class="small" style="max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer" title="Bấm để tải bản CAD đã lưu" onclick="UI.cadSavedDl()">${esc(ACS.msg || (ST.S.cad ? 'Bản CAD đã lưu: ' + new Date(ST.S.cad.saved).toLocaleString() : ''))}</span></span><span style="margin-left:auto"></span><button class="sm${ST.viewer.multi ? ' acc' : ''}" id="mvBtn" onclick="UI.multiToggle()" title="Hiện nhiều tờ PDF cùng lúc (lăn chuột để zoom, bấm đúp một tờ để mở riêng)">▦ Nhiều tờ</button><button class="sm" onclick="UI.zoom(1/1.25)">−</button><button class="sm" onclick="UI.zoom(1.25)">+</button><button class="sm" onclick="UI.pageStep(-1)">◀</button><button class="sm" onclick="UI.pageStep(1)">▶</button></div><div id="viewer"></div></div>
+  <div class="pane"><div class="hd" style="flex-wrap:wrap"><span id="vhd" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%">AFC drawing</span><span class="notr" style="display:flex;gap:4px;align-items:center;min-width:0"><button class="sm acc" onclick="EXP.cadAll()" title="Xuất bản vẽ AFC đang xem (hoặc cả bộ AFC, hoặc các tấm cắt có DIM) ra AutoCAD (DXF). Chrome/Edge: ghi đè đúng file đó và tự lưu lại mỗi khi AutoCAD Save.">Xuất CAD</button><button class="sm" onclick="UI.cadFiles()" title="File CAD đã lưu trên máy: đường dẫn, mở hộp chọn file đúng thư mục, tải bản AutoCAD đã lưu">📂 File CAD</button><button class="sm${ACS.on ? ' acc' : ''}" id="acsBtn" onclick="UI.acsToggle()" title="Theo dõi các file CAD đã xuất: mỗi lần AutoCAD lưu (Ctrl+S, dạng DXF, đúng file đó) công cụ tự lưu lại; file các tấm còn đọc HN (heat no)">${ACS.on ? '⟳ AutoCAD: BẬT' : '⟳ Đồng bộ AutoCAD'}</button><span id="acsSt" class="small" style="max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer" title="Bấm để xem file CAD đã lưu" onclick="UI.cadFiles()">${esc(ACS.msg)}</span></span><span style="margin-left:auto"></span><button class="sm${ST.viewer.multi ? ' acc' : ''}" id="mvBtn" onclick="UI.multiToggle()" title="Hiện nhiều tờ PDF cùng lúc (lăn chuột để zoom, bấm đúp một tờ để mở riêng)">▦ Nhiều tờ</button><button class="sm" onclick="UI.zoom(1/1.25)">−</button><button class="sm" onclick="UI.zoom(1.25)">+</button><button class="sm" onclick="UI.pageStep(-1)">◀</button><button class="sm" onclick="UI.pageStep(1)">▶</button></div><div id="viewer"></div></div>
   <div class="pane"><div class="hd">Extracted plate data</div><div class="bd" id="pdata"></div></div></div>`;
   UI.tree(); UI.renderViewer(); UI.renderPlateData();
 };
@@ -3302,85 +3302,140 @@ EXP.dxfZip = async function (plates, tag) {
   download(await z.generateAsync({ type: 'blob' }), 'DXF_' + (tag || 'set') + '.zip');
 };
 
-/* ---------- C. Xuất CAD + đồng bộ AutoCAD (giống Weld Map Generator) + xem nhiều tờ PDF ---------- */
+/* ---------- C. Xuất CAD (AFC tờ đang xem / cả bộ AFC / các tấm cắt) + đồng bộ AutoCAD + mở lại file CAD đã lưu ---------- */
 ST.S.heat = ST.S.heat || {};
 const heatOf = item => ((ST.S.heat || {})[item]) || '';
-const ACS = { h: null, on: false, timer: null, last: 0, size: -1, pend: null, busy: false, wrote: 0, msg: '' };
+const ACS = { on: false, timer: null, msg: '', lvl: '', W: {} };   // W[key] = { h, name, label, last, size, pend, wrote }
 const acsOk = () => !!(window.showSaveFilePicker && window.showOpenFilePicker) && window.isSecureContext !== false && !(window.claude && claude.use);
-function acsStatus(msg, lvl) { ACS.msg = msg; ACS.lvl = lvl; const el = $('#acsSt'); if (el) { el.textContent = msg; el.style.color = lvl === 'bad' ? 'var(--err)' : lvl === 'ok' ? 'var(--ok,#1f9d55)' : ''; el.title = msg; } const b = $('#acsBtn'); if (b) { b.textContent = ACS.on ? '⟳ AutoCAD: BẬT' : '⟳ Đồng bộ AutoCAD'; b.classList.toggle('acc', ACS.on); } }
-async function acsPerm(h) { try { const o = { mode: 'readwrite' }; if (h.queryPermission && await h.queryPermission(o) === 'granted') return true; if (h.requestPermission) return (await h.requestPermission(o)) === 'granted'; return true; } catch (e) { return true; } }
+// kho liên kết file CAD trên máy (handle + đường dẫn người dùng dán) và bản DXF AutoCAD đã lưu — IndexedDB riêng, không nằm trong file dự án
+function cadDb() { return new Promise((res, rej) => { const r = indexedDB.open('steel-cut-cad', 1); r.onupgradeneeded = () => { r.result.createObjectStore('links'); r.result.createObjectStore('saves'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function cadDbGet(st, k) { const db = await cadDb(); return new Promise(res => { const q = db.transaction(st).objectStore(st).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); }
+async function cadDbPut(st, k, v) { const db = await cadDb(); return new Promise((res, rej) => { const tx = db.transaction(st, 'readwrite'); tx.objectStore(st).put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+async function cadDbDel(st, k) { const db = await cadDb(); return new Promise(res => { const tx = db.transaction(st, 'readwrite'); tx.objectStore(st).delete(k); tx.oncomplete = () => res(); tx.onerror = () => res(); }); }
+async function cadDbAll(st) { const db = await cadDb(); return new Promise(res => { const out = []; const q = db.transaction(st).objectStore(st).openCursor(); q.onsuccess = () => { const c = q.result; if (c) { out.push(Object.assign({ key: c.key }, c.value)); c.continue(); } else res(out); }; q.onerror = () => res(out); }); }
+function acsStatus(msg, lvl) { if (msg != null) { ACS.msg = msg; ACS.lvl = lvl; } const el = $('#acsSt'); if (el) { el.textContent = ACS.msg; el.style.color = ACS.lvl === 'bad' ? 'var(--err)' : ACS.lvl === 'ok' ? 'var(--ok,#1f9d55)' : ''; el.title = ACS.msg; } const n = Object.keys(ACS.W).length, b = $('#acsBtn'); if (b) { b.textContent = ACS.on ? '⟳ AutoCAD: BẬT' + (n > 1 ? ' (' + n + ' file)' : '') : '⟳ Đồng bộ AutoCAD'; b.classList.toggle('acc', ACS.on); } }
+async function acsPerm(h, ask) { try { const o = { mode: 'readwrite' }; if (h.queryPermission && await h.queryPermission(o) === 'granted') return true; if (ask && h.requestPermission) return (await h.requestPermission(o)) === 'granted'; return !h.queryPermission; } catch (e) { return false; } }
+const curAfcPage = () => { const n = ST.viewer.page || (ST.pages[0] && ST.pages[0].page); return ST.pages.find(x => x.page === n) || null; };
+const afcFileOf = pg => pg && pg.file;
+function cadTargets() {
+  const pg = curAfcPage(), T = [];
+  if (pg) {
+    const tb = pg.tb || {}, same = ST.pages.filter(x => x.file === pg.file);
+    T.push({ key: 'afc|' + pg.file + '|' + pg.page, kind: 'afc', pages: [pg], label: 'AFC tờ ' + (tb.sheet || pg.filePage) + (tb.total ? ' / ' + tb.total : '') + ' · ' + (tb.drawingNo || pg.file), name: safeName('AFC_' + (tb.drawingNo || pg.file.replace(/\.pdf$/i, '')) + '_SH' + (tb.sheet || pg.filePage)) + '.dxf' });
+    if (same.length > 1) T.push({ key: 'afc|' + pg.file + '|all', kind: 'afc', pages: same, label: 'AFC cả bộ ' + same.length + ' tờ · ' + (tb.drawingNo || pg.file), name: safeName('AFC_' + (tb.drawingNo || pg.file.replace(/\.pdf$/i, '')) + '_' + same.length + 'to') + '.dxf' });
+  }
+  if (cadAllPlates().length) T.push({ key: 'plates|' + (ST.name || '') + '|' + ((ST.A && ST.A.sheets && ST.A.sheets[0] && ST.A.sheets[0].drawingNo) || ''), kind: 'plates', label: 'Các tấm cắt (DIM, chữ TEN/PL/SL/VL/HN, cột theo loại tấm)', name: cadName() });
+  return T;
+}
 function cadAllPlates() { return allPlates().filter(p => CAD.plateFacts(p)); }
-function cadBuild() { const ps = cadAllPlates(); return ps.length ? Object.assign(CAD.platesDXF(ps, projInfo(), { heat: ST.S.heat || {} }), { ps }) : null; }
 const cadName = () => safeName(((ST.A && ST.A.sheets && ST.A.sheets[0] && ST.A.sheets[0].drawingNo) || (ST.S.tb && ST.S.tb.drawingNo) || 'PLATES') + '_CAD_DIM') + '.dxf';
-// ghi DXF ra file (cùng một file mỗi lần, để AutoCAD mở / lưu đè)
-EXP.cadAll = async function () {
-  const r = cadBuild(); if (!r) { toast('Chưa có tấm nào có hình học để xuất'); return; }
-  const done = () => { log(`Xuất CAD: ${r.res.n} tấm · ${r.res.cols} cột (loại tấm + vật liệu)` + (r.res.small.length ? ` · chữ thu nhỏ hết cỡ: ${r.res.small.join(', ')}` : '')); };
-  if (!acsOk()) { await download(r.dxf, cadName(), 'application/dxf'); done(); return; }
+function cadBuildFor(t) {
+  if (t.kind === 'plates') { const ps = cadAllPlates(); if (!ps.length) return { err: 'Chưa có tấm nào có hình học để xuất' }; const r = CAD.platesDXF(ps, projInfo(), { heat: ST.S.heat || {} }); return { dxf: r.dxf, msg: `Xuất CAD các tấm: ${r.res.n} tấm · ${r.res.cols} cột` + (r.res.small.length ? ` · chữ thu nhỏ hết cỡ: ${r.res.small.join(', ')}` : '') }; }
+  const f = (ST.pv && ST.pv.cadF) || 1, r = AFCX.pagesDXF(t.pages, f);
+  if (r.miss.length === t.pages.length) return { err: 'Tờ AFC này chưa có nét vector — nạp lại đúng file PDF AFC (dự án mở từ .json không lưu nét)' };
+  return { dxf: r.dxf, msg: `Xuất CAD ${t.label}, ${f === 1 ? 'mm khổ giấy' : 'mm khổ giấy ×' + f}` + (r.miss.length ? ` · tờ không có nét vector: ${r.miss.join(', ')}` : '') };
+}
+function dlgChoice(title, html, btns) {
+  return new Promise(res => { const m = document.createElement('div'); m.className = 'notr'; m.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#0008;display:flex;align-items:center;justify-content:center';
+    m.innerHTML = `<div class="card" style="max-width:620px;max-height:86vh;overflow:auto;background:var(--panel,#fff);color:var(--ink,#111)"><b>${esc(title)}</b><div style="margin:10px 0">${html}</div><div class="row" style="justify-content:flex-end;flex-wrap:wrap">${btns.map((b, i) => `<button data-i="${i}" class="${b.cls || ''}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    document.body.appendChild(m); m.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { const v = btns[+b.dataset.i].value; const extra = {}; m.querySelectorAll('[data-f]').forEach(x => extra[x.dataset.f] = x.type === 'radio' ? (x.checked ? x.value : extra[x.dataset.f]) : x.value); m.remove(); res(v === undefined ? null : { v, extra }); }); });
+}
+// nút Xuất CAD: chọn nội dung → ghi vào file (lần sau ghi đè đúng file đó) → tự theo dõi AutoCAD Save
+EXP.cadAll = async function (key) {
+  const T = cadTargets(); if (!T.length) { toast('Chưa có bản vẽ AFC hay tấm nào để xuất'); return; }
+  let t = key && T.find(x => x.key === key);
+  if (!t) {
+    const links = await cadDbAll('links').catch(() => []);
+    const r = await dlgChoice('Xuất CAD', `<div class="small" style="margin-bottom:6px">Chọn bản vẽ xuất ra AutoCAD (DXF). Lần đầu chọn nơi lưu; lần sau ghi đè đúng file đó, và mỗi lần AutoCAD Save (dạng DXF) công cụ tự lưu lại.</div>${T.map((x, i) => { const l = links.find(q => q.key === x.key); return `<label style="display:block;margin:4px 0"><input type="radio" name="cadT" data-f="t" value="${i}" ${i === 0 ? 'checked' : ''}> ${esc(x.label)}${l ? ` <span class="small mute">· đã liên kết ${esc(l.name || '')}</span>` : ''}</label>`; }).join('')}
+      <label class="small" style="display:block;margin-top:8px">Hệ số tỷ lệ AFC <input data-f="f" type="number" min="1" step="1" value="${(ST.pv && ST.pv.cadF) || 1}" style="width:70px"> <span class="mute">(1 = mm khổ giấy; 20 = hình vẽ tỷ lệ 1:20 đo ra kích thước thật)</span></label>`,
+      [{ label: 'Xuất', cls: 'pri', value: 'go' }, { label: 'Huỷ' }]);
+    if (!r) return; t = T[+r.extra.t || 0]; ST.pv = ST.pv || {}; const ff = +r.extra.f; if (ff > 0) ST.pv.cadF = ff;
+  }
+  const b = cadBuildFor(t); if (b.err) { toast(b.err); return; }
+  if (!acsOk()) { await download(b.dxf, t.name, 'application/dxf'); log(b.msg); return; }
   try {
-    if (ACS.h) {
-      if (!await acsPerm(ACS.h)) { toast('Chưa được cấp quyền ghi file'); return; }
-      const f = await ACS.h.getFile();
-      if (f.lastModified > ACS.wrote + 1500 && ACS.wrote && !(await dlgChoice('Xuất CAD', `File <b>${esc(ACS.h.name)}</b> đã được lưu lại trong AutoCAD sau lần xuất trước. Ghi đè bằng bản mới từ công cụ? (HN đã nhập trong AutoCAD vẫn được giữ nếu đã đồng bộ.)`, 'Ghi đè', 'Huỷ'))) return;
-    } else {
-      ACS.h = await window.showSaveFilePicker({ id: 'steelcad', suggestedName: cadName(), types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }] });
+    let L = await cadDbGet('links', t.key), h = L && L.h;
+    if (h && !(await acsPerm(h, true))) h = null;
+    if (h) {
+      const f = await h.getFile();
+      if (L.wrote && f.lastModified > L.wrote + 1500) { const c = await dlgChoice('Xuất CAD', `File <b>${esc(h.name)}</b> đã được lưu trong AutoCAD sau lần xuất trước (bản đó công cụ đã lưu lại). Ghi đè bằng bản mới từ công cụ?`, [{ label: 'Ghi đè', cls: 'pri', value: 1 }, { label: 'Chọn file khác', value: 2 }, { label: 'Huỷ' }]); if (!c) return; if (c.v === 2) h = null; }
     }
-    const w = await ACS.h.createWritable(); await w.write(new Blob([r.dxf], { type: 'application/dxf' })); await w.close();
-    const f = await ACS.h.getFile(); ACS.wrote = f.lastModified; ACS.last = f.lastModified; ACS.size = f.size; ACS.pend = null;
-    done(); toast('Đã ghi ' + ACS.h.name + ' — mở file này trong AutoCAD');
-    if (!ACS.on) acsStart(); else acsStatus(`Đã ghi ${ACS.h.name} lúc ${new Date().toLocaleTimeString()} · đang theo dõi`, 'ok');
-  } catch (e) { if (e && e.name === 'AbortError') return; console.warn(e); await download(r.dxf, cadName(), 'application/dxf'); done(); }
+    if (!h) h = await window.showSaveFilePicker({ id: 'steelcad', suggestedName: t.name, startIn: (L && L.h) || 'documents', types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }] });
+    const w = await h.createWritable(); await w.write(new Blob([b.dxf], { type: 'application/dxf' })); await w.close();
+    const f = await h.getFile();
+    L = Object.assign({}, L || {}, { h, name: h.name, label: t.label, kind: t.kind, wrote: f.lastModified, file: t.pages ? t.pages[0].file : '' });
+    await cadDbPut('links', t.key, L);
+    ACS.W[t.key] = { h, name: h.name, label: t.label, kind: t.kind, last: f.lastModified, size: f.size, pend: null, wrote: f.lastModified };
+    log(b.msg + ' → ' + h.name); toast('Đã ghi ' + h.name + ' — mở file này trong AutoCAD');
+    acsStart(); acsStatus(`Đã ghi ${h.name} lúc ${new Date().toLocaleTimeString()} · đang theo dõi AutoCAD Save`, 'ok');
+  } catch (e) { if (e && e.name === 'AbortError') return; console.warn(e); await download(b.dxf, t.name, 'application/dxf'); log(b.msg); }
 };
-function dlgChoice(title, html, yes, no) {
-  return new Promise(res => { const m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#0008;display:flex;align-items:center;justify-content:center';
-    m.innerHTML = `<div class="card" style="max-width:520px;background:var(--panel,#fff);color:var(--ink,#111)"><b>${esc(title)}</b><div style="margin:10px 0">${html}</div><div class="row" style="justify-content:flex-end"><button class="pri">${esc(yes)}</button>${no ? `<button>${esc(no)}</button>` : ''}</div></div>`;
-    document.body.appendChild(m); const bs = m.querySelectorAll('button'); bs[0].onclick = () => { m.remove(); res(true); }; if (bs[1]) bs[1].onclick = () => { m.remove(); res(false); }; });
-}
-function acsStart() {
-  ACS.on = true; clearInterval(ACS.timer); ACS.timer = setInterval(acsTick, 1500);
-  acsStatus(`Đang theo dõi ${ACS.h.name}: sửa trong AutoCAD rồi Save (DXF, đúng file này), công cụ tự lưu lại`, 'ok');
-  log(`Đồng bộ AutoCAD: theo dõi ${ACS.h.name}. Mỗi lần AutoCAD lưu file, công cụ tự lưu lại bản CAD vào dự án và đọc lại HN (heat no).`);
-}
-function acsStop(msg) { clearInterval(ACS.timer); ACS.timer = null; ACS.on = false; ACS.pend = null; acsStatus(msg || ''); if (msg) toast(msg); }
+function acsStart() { if (ACS.on) { acsStatus(); return; } ACS.on = true; clearInterval(ACS.timer); ACS.timer = setInterval(acsTick, 1500); acsStatus(); }
+function acsStop(msg) { clearInterval(ACS.timer); ACS.timer = null; ACS.on = false; ACS.W = {}; acsStatus(msg || ''); if (msg) toast(msg); }
+// bật lại đồng bộ cho các file CAD đã liên kết (sau khi mở lại trang cần bấm để trình duyệt cấp quyền)
 UI.acsToggle = async function () {
   if (ACS.on) return acsStop('Đã tắt đồng bộ AutoCAD');
-  if (!acsOk()) return dlgChoice('Đồng bộ AutoCAD', 'Trình duyệt này không cho trang web theo dõi file trên máy (cần <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> bản mới). Vẫn dùng được nút <b>Xuất CAD</b> để tải file DXF.', 'Đóng');
-  if (!ACS.h) {
-    const nw = await dlgChoice('Đồng bộ AutoCAD', 'Chọn file DXF dùng chung giữa công cụ và AutoCAD.<ul class="small"><li><b>Tạo file mới</b>: công cụ xuất toàn bộ tấm (có DIM, chữ TEN/PL/SL/VL/HN) ra file, rồi mở file đó trong AutoCAD.</li><li><b>Chọn file có sẵn</b>: file DXF đã xuất từ công cụ trước đây.</li></ul>', 'Tạo file mới', 'Chọn file có sẵn');
-    if (nw) { await EXP.cadAll(); return; }
-    try { [ACS.h] = await window.showOpenFilePicker({ id: 'steelcad', types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }], multiple: false }); } catch (e) { return; }
-  }
-  if (!await acsPerm(ACS.h)) return toast('Chưa được cấp quyền đọc / ghi file');
-  try { const f = await ACS.h.getFile(); ACS.last = f.lastModified; ACS.size = f.size; } catch (e) { return toast('Không đọc được file: ' + (e.message || e)); }
-  acsStart();
+  if (!acsOk()) return dlgChoice('Đồng bộ AutoCAD', 'Trình duyệt này không cho trang web theo dõi file trên máy (cần <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> bản mới). Vẫn dùng được nút <b>Xuất CAD</b> để tải file DXF.', [{ label: 'Đóng' }]);
+  const files = new Set(ST.pages.map(p => p.file)), links = (await cadDbAll('links').catch(() => [])).filter(l => l.h && (l.kind === 'plates' || files.has(l.file)));
+  if (!links.length) { await EXP.cadAll(); return; }
+  let n = 0; for (const l of links) { if (!(await acsPerm(l.h, true))) continue; try { const f = await l.h.getFile(); ACS.W[l.key] = { h: l.h, name: l.name, label: l.label, kind: l.kind, last: f.lastModified, size: f.size, pend: null, wrote: l.wrote || 0 }; n++; } catch (e) { } }
+  if (!n) return toast('Chưa được cấp quyền đọc file CAD');
+  acsStart(); acsStatus(`Đang theo dõi ${n} file CAD: Save trong AutoCAD (dạng DXF) là công cụ tự lưu lại`, 'ok');
 };
 async function acsTick() {
-  if (!ACS.on || ACS.busy || !ACS.h) return; ACS.busy = true;
+  if (!ACS.on || ACS.busy) return; ACS.busy = true;
   try {
-    const f = await ACS.h.getFile();
-    if (f.lastModified === ACS.last && f.size === ACS.size) { ACS.pend = null; return; }
-    if (!ACS.pend || ACS.pend.t !== f.lastModified || ACS.pend.s !== f.size) { ACS.pend = { t: f.lastModified, s: f.size }; acsStatus('AutoCAD đang lưu file…'); return; }
-    ACS.last = f.lastModified; ACS.size = f.size; ACS.pend = null;
-    await cadKeep(f, true);
-  } catch (e) { console.warn(e); acsStatus('Không đọc được file: ' + (e.message || e) + ' — sẽ thử lại', 'bad'); }
-  finally { ACS.busy = false; }
+    for (const [k, Wt] of Object.entries(ACS.W)) {
+      try {
+        const f = await Wt.h.getFile();
+        if (f.lastModified === Wt.last && f.size === Wt.size) { Wt.pend = null; continue; }
+        if (!Wt.pend || Wt.pend.t !== f.lastModified || Wt.pend.s !== f.size) { Wt.pend = { t: f.lastModified, s: f.size }; acsStatus('AutoCAD đang lưu ' + Wt.name + '…'); continue; }
+        Wt.last = f.lastModified; Wt.size = f.size; Wt.pend = null;
+        await cadKeep(k, Wt, f);
+      } catch (e) { console.warn(e); acsStatus('Không đọc được ' + Wt.name + ': ' + (e.message || e) + ' — sẽ thử lại', 'bad'); }
+    }
+  } finally { ACS.busy = false; }
 }
-// lưu lại bản CAD (DXF đã sửa trong AutoCAD) vào dự án + đọc HN theo TEN
-async function cadKeep(f, auto) {
+// AutoCAD vừa Save: lưu lại bản DXF (IndexedDB) + với file các tấm thì đọc HN theo TEN
+async function cadKeep(key, Wt, f) {
   const txt = await f.text();
-  if (!/\bSECTION\b/.test(txt) || !/\bENTITIES\b/.test(txt)) { acsStatus(`${f.name} không phải DXF dạng chữ — trong AutoCAD lưu dạng DXF (không phải DWG)`, 'bad'); return; }
-  const tags = CAD.readTags(txt), known = new Set(allPlates().map(p => p.item)); let nh = 0, unk = [];
-  ST.S.heat = ST.S.heat || {};
-  tags.forEach(t => { if (!known.has(t.item)) { unk.push(t.item); return; } const v = (t.hn || '').trim(); if (v !== (ST.S.heat[t.item] || '')) { if (v) ST.S.heat[t.item] = v; else delete ST.S.heat[t.item]; nh++; } });
-  ST.S.cad = { name: f.name, saved: f.lastModified, size: f.size, dxf: txt, tags: tags.length };
-  const tm = new Date(f.lastModified).toLocaleTimeString();
-  acsStatus(`Đã lưu bản CAD lúc ${tm} · ${tags.length} tấm đọc được${nh ? ', cập nhật HN ' + nh + ' tấm' : ''}`, 'ok');
-  log(`Lưu lại CAD từ AutoCAD (${f.name}, ${tm}): ${tags.length} khối chữ TEN, HN đổi ${nh}` + (unk.length ? ` · TEN không có trong dự án: ${unk.slice(0, 8).join(', ')}` : ''));
-  if (typeof autosave === 'function') try { autosave(); } catch (e) { }
-  if (ST.view === 'recog') UI.renderPlateData();
+  if (!/\bSECTION\b/.test(txt) || !/\bENTITIES\b/.test(txt)) { acsStatus(`${f.name}: không phải DXF dạng chữ — trong AutoCAD lưu dạng DXF (không phải DWG)`, 'bad'); return; }
+  await cadDbPut('saves', key, { name: f.name, saved: f.lastModified, size: f.size, dxf: txt }).catch(() => { });
+  const L = await cadDbGet('links', key); if (L) { L.saved = f.lastModified; await cadDbPut('links', key, L).catch(() => { }); }
+  const tm = new Date(f.lastModified).toLocaleTimeString(); let extra = '';
+  if (Wt.kind === 'plates') {
+    const tags = CAD.readTags(txt), known = new Set(allPlates().map(p => p.item)); let nh = 0; ST.S.heat = ST.S.heat || {};
+    tags.forEach(t => { if (!known.has(t.item)) return; const v = (t.hn || '').trim(); if (v !== (ST.S.heat[t.item] || '')) { if (v) ST.S.heat[t.item] = v; else delete ST.S.heat[t.item]; nh++; } });
+    extra = ` · ${tags.length} tấm đọc được${nh ? ', cập nhật HN ' + nh + ' tấm' : ''}`;
+    if (ST.view === 'recog') UI.renderPlateData();
+  }
+  acsStatus(`Đã lưu lại ${f.name} lúc ${tm}${extra}`, 'ok');
+  log(`AutoCAD Save → công cụ lưu lại ${f.name} (${Wt.label}, ${tm}, ${Math.round(f.size / 1024)} KB)${extra}`);
 }
-UI.cadSavedDl = () => { const c = ST.S.cad; if (!c || !c.dxf) return toast('Chưa có bản CAD nào được lưu từ AutoCAD'); download(c.dxf, c.name || cadName(), 'application/dxf'); };
-UI.cadImport = async f => { if (!f) return; await cadKeep(f, false); };
+// 📂 File CAD: danh sách file CAD đã lưu trên máy của AFC này, đường dẫn, mở hộp chọn file đúng thư mục, tải bản đã lưu
+UI.cadFiles = async function () {
+  const files = new Set(ST.pages.map(p => p.file)), all = await cadDbAll('links').catch(() => []);
+  const links = all.filter(l => l.kind === 'plates' || files.has(l.file) || !files.size);
+  const saves = await cadDbAll('saves').catch(() => []);
+  const row = l => { const sv = saves.find(s => s.key === l.key); return `<div style="border-top:1px solid var(--line,#ddd);padding:8px 0"><b>${esc(l.name || '')}</b> <span class="small mute">${esc(l.label || '')}</span><br>
+    <span class="small">${sv ? 'AutoCAD lưu lần cuối: ' + new Date(sv.saved).toLocaleString() : l.wrote ? 'Công cụ ghi lúc: ' + new Date(l.wrote).toLocaleString() + ' (chưa thấy AutoCAD Save)' : ''}</span>
+    <div class="row" style="margin-top:4px;gap:4px;flex-wrap:wrap"><input data-path="${esc(l.key)}" value="${esc(l.path || '')}" placeholder="Dán đường dẫn đầy đủ, vd D:\\JOB\\AFC\\${esc(l.name || 'file.dxf')}" style="flex:1;min-width:260px"><button class="sm" data-a="copy" data-k="${esc(l.key)}">Copy đường dẫn</button><button class="sm" data-a="dir" data-k="${esc(l.key)}">📂 Mở thư mục</button>${sv ? `<button class="sm" data-a="dl" data-k="${esc(l.key)}">⬇ Bản AutoCAD đã lưu</button>` : ''}<button class="sm" data-a="del" data-k="${esc(l.key)}">Bỏ liên kết</button></div></div>`; };
+  const m = document.createElement('div'); m.className = 'notr'; m.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#0008;display:flex;align-items:center;justify-content:center';
+  m.innerHTML = `<div class="card" style="width:min(760px,94vw);max-height:86vh;overflow:auto;background:var(--panel,#fff);color:var(--ink,#111)"><div class="row"><b>File CAD đã lưu trên máy</b><span style="flex:1"></span><button class="sm" data-a="x">✕ Đóng</button></div>
+    ${links.length ? links.map(row).join('') : '<p class="mute">Chưa có file CAD nào. Bấm <b>Xuất CAD</b> để tạo.</p>'}
+    <p class="small mute" style="margin-top:8px">Trình duyệt không được phép tự mở thư mục hay AutoCAD trên máy. <b>📂 Mở thư mục</b> mở hộp chọn file ngay tại thư mục chứa file CAD (chọn lại file nếu đã đổi tên / chuyển chỗ). Đường dẫn: trong Windows Explorer bấm chuột phải vào file → <b>Copy as path</b> rồi dán vào ô trên một lần; sau đó <b>Copy đường dẫn</b> và dán vào AutoCAD (OPEN) hoặc Win+R để mở.</p></div>`;
+  document.body.appendChild(m);
+  m.querySelectorAll('[data-path]').forEach(inp => inp.onchange = async () => { const L = await cadDbGet('links', inp.dataset.path); if (L) { L.path = inp.value.trim().replace(/^"|"$/g, ''); inp.value = L.path; await cadDbPut('links', inp.dataset.path, L); toast('Đã lưu đường dẫn'); } });
+  m.onclick = async e => {
+    const b = e.target.closest('button[data-a]'); if (!b) { if (e.target === m) m.remove(); return; }
+    const a = b.dataset.a, k = b.dataset.k; if (a === 'x') return m.remove();
+    const L = k && await cadDbGet('links', k);
+    if (a === 'copy') { const p = (m.querySelector(`[data-path="${CSS.escape(k)}"]`) || {}).value || (L && L.path) || ''; if (!p) return toast('Chưa có đường dẫn — dán đường dẫn vào ô trước (Explorer → chuột phải → Copy as path)'); try { await navigator.clipboard.writeText(p); toast('Đã copy: ' + p); } catch (er) { toast('Không copy được — chọn ô đường dẫn rồi Ctrl+C'); } }
+    if (a === 'dir') { if (!window.showOpenFilePicker) return toast('Trình duyệt này không mở được hộp chọn file'); try { const [h] = await window.showOpenFilePicker({ id: 'steelcad', startIn: (L && L.h) || 'documents', types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }] }); if (h && L) { const same = L.h && L.h.isSameEntry ? await L.h.isSameEntry(h) : false; if (!same) { L.h = h; L.name = h.name; L.wrote = 0; await cadDbPut('links', k, L); toast('Đã liên kết lại ' + h.name); } const f = await h.getFile(); ACS.W[k] = { h, name: h.name, label: L.label, kind: L.kind, last: f.lastModified, size: f.size, pend: null, wrote: L.wrote || 0 }; acsStart(); acsStatus('Đang theo dõi ' + h.name, 'ok'); m.remove(); UI.cadFiles(); } } catch (er) { } }
+    if (a === 'dl') { const sv = await cadDbGet('saves', k); if (sv) download(sv.dxf, sv.name || 'CAD.dxf', 'application/dxf'); }
+    if (a === 'del') { await cadDbDel('links', k); await cadDbDel('saves', k); delete ACS.W[k]; if (!Object.keys(ACS.W).length) acsStop(''); m.remove(); UI.cadFiles(); }
+  };
+};
 UI.setHeat = (item, v) => { ST.S.heat = ST.S.heat || {}; v = String(v || '').trim(); if (v) ST.S.heat[item] = v; else delete ST.S.heat[item]; log(`HN ${item}: ${v || '(trống)'}`); };
 
 /* xem nhiều tờ PDF cùng lúc + lăn chuột zoom */
