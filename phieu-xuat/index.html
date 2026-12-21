@@ -194,7 +194,7 @@ td.mtc{font-variant-numeric:tabular-nums}
     <section class="sec" id="sC">
       <div class="sh"><h2>C. XEM &amp; IN</h2><span class="grow"></span><button class="pri" id="btnPrint">🖨 In / Lưu PDF</button><button id="btnXlsx">⬇ Xuất Excel</button><button id="btnSave">💾 Lưu vào lịch sử</button></div>
       <div class="hint"><b>Bước 3:</b> bấm <b>In / Lưu PDF</b>, ở hộp in của Chrome chọn <b>Lưu dưới dạng PDF</b>, khổ <b>A4</b>, lề <b>Không</b>. Tên file gợi ý theo Job và số phiếu.</div>
-      <div class="previewWrap"><div id="preview"></div></div>
+      <div id="cWarn"></div><div class="previewWrap"><div id="preview"></div></div>
     </section>
 
     <!-- ================= D. LỊCH SỬ ================= -->
@@ -282,8 +282,8 @@ const closeModal=()=>{$('#modal').hidden=true;$('#modal .dlg').classList.remove(
 $('#mClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 
 /* ---------- Cài đặt ---------- */
-const DEF={prefix:'MRIV-JORD-GE-',next:510,drawing:'JORD-GE',req:'Nguyễn Tuấn Đức',appr:'',keeper:'Trần Đình Thành',recv:'Nguyễn Tuấn Đức',store:'',unit:'Sheet',remark:'From SMV-',formRev:'8-Apr',minRows:15};
-let S=Object.assign({},DEF,load(LS.set,{}));
+const DEF={prefix:'MRIV-JORD-GE-',next:510,drawing:'JORD-GE',req:'Nguyễn Tuấn Đức',appr:'Nguyễn Anh Tuấn',keeper:'Trần Đình Thành',recv:'Nguyễn Tuấn Đức',store:'',unit:'Sheet',remark:'From SMV-',formRev:'8-Apr',minRows:15};
+let S=Object.assign({},DEF,load(LS.set,{}));if(!String(S.appr||'').trim())S.appr=DEF.appr;
 const SETF=['prefix','next','drawing','req','appr','keeper','recv','store','unit','remark','formRev','minRows'];
 function showSet(){SETF.forEach(k=>$('#s_'+k).value=S[k])}
 $('#saveSet').onclick=()=>{SETF.forEach(k=>{let v=$('#s_'+k).value;if(k==='next'||k==='minRows')v=Math.max(1,parseInt(v)||DEF[k]);S[k]=v});save(LS.set,S);$('#setMsg').textContent='Đã lưu.';toast('Đã lưu cài đặt','ok');renderSlip()};
@@ -664,7 +664,7 @@ $('#q').oninput=renderStock;$('#hideZero').onchange=renderStock;
 /* ---------- Phiếu đang lập ---------- */
 const HF=['no','job','project','drawing','req','reqDate','appr','apprDate','store','keeper','keeperDate','recv','recvDate'];
 function blankDraft(){const t=today();return {no:S.prefix+S.next,job:'',project:'',drawing:S.drawing,req:S.req,reqDate:t,appr:S.appr,apprDate:t,store:S.store,keeper:S.keeper,keeperDate:t,recv:S.recv,recvDate:t,lines:[],histId:null,sig:{}}}
-let D=load(LS.draft,null)||blankDraft();
+let D=load(LS.draft,null)||blankDraft();if(!String(D.appr||'').trim())D.appr=S.appr;
 function saveDraft(){HF.forEach(k=>D[k]=$('#f_'+k).value);save(LS.draft,D);renderPreview();renderWarns();if(['req','appr','keeper','recv'].includes((document.activeElement||{}).id&&document.activeElement.id.slice(2)))renderSigBox()}
 function showDraft(){HF.forEach(k=>$('#f_'+k).value=D[k]||'');renderSigBox()}
 HF.forEach(k=>$('#f_'+k).addEventListener('input',saveDraft));
@@ -698,7 +698,7 @@ function warnList(){
     if(!l.desc)w.push(['w',`Dòng ${i+1}: chưa có mô tả vật tư.`]);
     if(l.qReq===''||l.qReq==null)w.push(['w',`Dòng ${i+1}: chưa có số lượng.`]);
   });
-  if(SIGLIB.ok)SIGK.forEach(([k,lab])=>{const st=sigState(D,k);if(st.on&&!st.a)w.push(['w',`${lab}: đã chọn đóng chữ ký nhưng không thấy ảnh chữ ký trong thư viện của công cụ Ký duyệt bản vẽ trên máy này.`])});
+  w.push(...sigWarns(D));
   const dup=load(LS.hist,[]).find(h=>h.no&&norm(h.no)===norm(D.no)&&h.id!==D.histId);
   if(dup)w.push(['w',`Số phiếu ${esc(D.no)} đã có trong lịch sử (ngày ${dmy(dup.reqDate)}, ${esc(dup.job)}).`]);
   return w;
@@ -727,16 +727,24 @@ function sigGuess(person){
   if(map[k]&&sigById(map[k]))return map[k];
   let a=SIGLIB.list.find(a=>nkey(a.name)===k);if(a)return a.id;
   const sl=(SIGLIB.slots||[]).find(s=>s&&s.asset&&String(s.label||'').split(',').some(x=>nkey(x)===ini));if(sl&&sigById(sl.asset))return sl.asset;
-  a=SIGLIB.list.find(a=>nkey(a.name)===ini);return a?a.id:'';
+  a=SIGLIB.list.find(a=>nkey(a.name)===ini);if(a)return a.id;
+  /* tên ảnh viết khác (không dấu, thêm chữ, viết tắt): chỉ nhận khi đúng 1 ảnh khớp */
+  const one=f=>{const c=SIGLIB.list.filter(f);return c.length===1?c[0].id:''};
+  let id=one(a=>initials(a.name)===ini&&nkey(a.name).length>3);if(id)return id;
+  id=one(a=>{const ak=nkey(a.name);return ak.length>=6&&(ak.includes(k)||k.includes(ak))});if(id)return id;
+  const toks=norm(person).split(' ').filter(Boolean);
+  if(toks.length>=2){const tail=toks.slice(-2).join('');id=one(a=>nkey(a.name).includes(tail));if(id)return id}
+  return '';
 }
 const samePerson=(a,b)=>!!a&&!!b&&nkey(a)===nkey(b);
 /* Chữ ký của chính người lập phiếu: tự đóng. Người khác (duyệt, thủ kho, người nhận khác người lập): chỉ đóng khi bạn tích. */
 function sigState(d,k){
   d.sig=d.sig||{};const s=d.sig[k]||{};const person=(d[k]||'').trim();
   const own=k==='req'||(k==='recv'&&samePerson(d.recv,d.req));
-  const id=s.id!==undefined?s.id:sigGuess(person);
-  const on=s.on!==undefined?!!s.on:(own&&!!id);
-  return {person,id,on,own,a:id?sigById(id):null};
+  const auto=k!=='keeper';
+  const id=s.id!==undefined&&s.id!==''?s.id:sigGuess(person);
+  const on=s.on!==undefined?!!s.on:(auto&&!!id);
+  return {person,id,on,own,auto,a:id?sigById(id):null};
 }
 function sigImg(d,k){const st=sigState(d,k);return st.on&&st.a?`<img class="sg" src="${st.a.src}" alt="">`:''}
 function renderSigBox(){
@@ -751,16 +759,22 @@ function renderSigBox(){
        <div class="bar" style="margin:4px 0 0"><label class="chk" style="color:var(--ink)"><input type="checkbox" data-sgon="${k}" ${st.on?'checked':''} ${st.a?'':'disabled'}> Đóng chữ ký</label>
        <select data-sgid="${k}" class="grow"><option value="">— không có chữ ký —</option>${L.map(a=>`<option value="${esc(a.id)}" ${a.id===st.id?'selected':''}>${esc(a.name)}</option>`).join('')}</select></div>
        <div class="sgp">${st.a?`<img src="${st.a.src}" alt="">`:'<span class="muted small">Chưa chọn chữ ký</span>'}</div></div>`}).join('')}</div>
-     <div class="small muted" style="margin-top:6px">Chữ ký của người lập phiếu tự đóng. Chữ ký của chủ nhiệm duyệt, thủ kho và người nhận (khi khác người lập) chỉ đóng khi bạn tích <b>Đóng chữ ký</b>, nên chỉ tích khi người đó đã duyệt / ký phiếu này. Chọn chữ ký cho một tên một lần, công cụ nhớ cho các phiếu sau. <button class="sm" id="sigReload">↻ Đọc lại thư viện</button></div>`);
+     <div class="small muted" style="margin-top:6px">Ký tên, Ký duyệt, Ký nhận tự đóng khi tìm thấy chữ ký theo tên; Ký xuất (thủ kho) chỉ đóng khi bạn tích. Bỏ tích ở phiếu nào thì phiếu đó không đóng. Tên chưa khớp thì chọn chữ ký trong ô xổ ra một lần, công cụ nhớ cho các phiếu sau. <button class="sm" id="sigReload">↻ Đọc lại thư viện</button></div>`);
   box.querySelectorAll('[data-sgid]').forEach(se=>se.onchange=()=>{const k=se.dataset.sgid;D.sig=D.sig||{};const st=sigState(D,k);
     D.sig[k]=Object.assign({},D.sig[k],{id:se.value});if(!se.value)D.sig[k].on=false;
     if(st.person){const m=load(LS.sigmap,{});if(se.value)m[nkey(st.person)]=se.value;else delete m[nkey(st.person)];save(LS.sigmap,m)}
     save(LS.draft,D);renderSigBox();renderPreview();renderWarns()});
   box.querySelectorAll('[data-sgon]').forEach(cb=>cb.onchange=()=>{const k=cb.dataset.sgon;const st=sigState(D,k);
-    if(cb.checked&&!st.own&&!confirm(`Đóng chữ ký của ${st.person||'người này'} lên phiếu ${D.no||''}?\n\nChỉ đóng khi ${st.person||'người này'} đã ${k==='appr'?'duyệt':'ký'} phiếu này.`)){cb.checked=false;return}
+    if(cb.checked&&!st.auto&&!st.own&&!confirm(`Đóng chữ ký của ${st.person||'người này'} lên phiếu ${D.no||''}?\n\nChỉ đóng khi ${st.person||'người này'} đã ${k==='appr'?'duyệt':'ký'} phiếu này.`)){cb.checked=false;return}
     D.sig=D.sig||{};D.sig[k]=Object.assign({},D.sig[k],{id:st.id,on:cb.checked});save(LS.draft,D);renderPreview();renderWarns()});
   const rl=box.querySelector('#sigReload');if(rl)rl.onclick=()=>{SIGLIB.ok=false;renderSigBox();loadSigLib()};
 }
+function sigWarns(d){const w=[];if(!/^https?:/.test(location.protocol)||!SIGLIB.ok)return w;
+  if(!SIGLIB.list.length){w.push(['w','Không đóng được chữ ký: thư viện chữ ký của công cụ <b>Ký duyệt bản vẽ</b> trên máy này đang trống. Mở công cụ đó, mục ② Thư viện chữ ký, bấm <b>+ Thêm chữ ký PNG/JPG</b> (ảnh chỉ nằm trong file dự án .json thì công cụ này không thấy).']);return w}
+  SIGK.forEach(([k,lab])=>{const st=sigState(d,k);if(k==='keeper'&&!st.on)return;
+    if(st.person&&!st.id)w.push(['w',`${lab}: chưa tìm thấy chữ ký của <b>${esc(st.person)}</b> trong thư viện công cụ Ký duyệt bản vẽ. Chọn chữ ký ở bước B, mục <b>Chữ ký</b>.`]);
+    else if(st.on&&!st.a)w.push(['w',`${lab}: đã chọn đóng chữ ký nhưng không thấy ảnh chữ ký trong thư viện của công cụ Ký duyệt bản vẽ trên máy này.`])});
+  return w}
 
 /* ---------- Đọc file nesting PDF (Bystronic Job list, phần mềm nesting tiếng Việt, STOCK DETAILS) ---------- */
 function nestLines(page){/* gom chữ cùng hàng (y gần nhau), xếp theo x */
@@ -796,7 +810,7 @@ function nestParse(pages,fileName){
     const hi=L0.findIndex(l=>/Vật liệu.*Độ dày/i.test(l.s));
     if(hi>=0){for(let k=hi+1;k<Math.min(L0.length,hi+4);k++){const r=L0[k].s.match(/(\S+)\s+([\d.,]+)\s*mm\s*$/i);if(r){R.mat=r[1];R.thk=nNum(r[2]);break}}}
     if(!R.thk){const t=txt.match(/Độ dày tấm:\s*([\d.,]+)\s*mm/i);if(t)R.thk=nNum(t[1])}
-    if(!R.mat){const t=txt.match(/Chất liệu tấm:\s*(\S+)/i);if(t)R.mat=t[1]}
+    if(!R.mat||!/\d/.test(R.mat)){const t=txt.match(/Chất liệu tấm:\s*([A-Z0-9][A-Z0-9.\/]*)/i);if(t)R.mat=t[1]}
     let on=false;for(const l of L0){if(/Kích thước tấm.*số lượng/i.test(l.s)){on=true;continue}if(on&&/chi tiết bố trí|Bố cục/i.test(l.s))break;
       if(on){const r=l.s.match(/([\d.,]+)\s*mm\s*\*\s*([\d.,]+)\s*mm\s+([\d.,]+)\s*Kg\s+(\d+)/i);if(r)add(r[1],r[2],r[4],r[3])}}
   }else if(/STOCK DETAILS/i.test(txt)){
@@ -815,6 +829,8 @@ function nestParse(pages,fileName){
   R.job=tt.job||ti.job||'';
   if(!R.thk&&ti.thk)R.thk=ti.thk;
   if(R.thk&&ti.thk&&Math.abs(R.thk-ti.thk)>0.01)R.warn.push(`Độ dày trong file ${R.thk} mm khác tên file PL${ti.thk}`);
+  const okMat=m=>/^(?:\d\.\d{4}|(?:SS|SUS|TP)?\d{3}[LH]?|[A-Z]{1,3}\d{2,3}[A-Z0-9\/]*|NV\s?[A-Z]+\d*)$/i.test(String(m||'').trim());
+  if(R.mat&&!okMat(R.mat))R.mat='';
   const mat=String(R.mat||'').toUpperCase();
   const din=NEST_DIN[mat];
   /* Bystronic hay để Material mặc định 1.4301 dù tấm là thép đen: tên job/tên file (PL8 S355J2…) được ưu tiên */
@@ -877,7 +893,7 @@ function sheetsHTML(d){
     html+=sheetHTML(d,rows,p+1,P.length,no);no+=rows.length});
   return html;
 }
-function renderPreview(){$('#preview').innerHTML=sheetsHTML(D)}
+function renderPreview(){$('#preview').innerHTML=sheetsHTML(D);const cw=$('#cWarn');if(cw)cw.innerHTML=(()=>{try{return sigWarns(D)}catch(e){return []}})().map(x=>`<div class="w" style="background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:5px 10px;margin-bottom:6px;font-size:12.5px">⚠ ${x[1]}</div>`).join('')}
 function renderSlip(){showDraft();renderLines();renderPreview();renderWarns()}
 const fname=d=>('PXK_'+(d.job||'')+'_'+(d.no||'')).replace(/[\\/:*?"<>|\s]+/g,'_');
 
@@ -993,37 +1009,50 @@ async function nestOpen(files){
   for(const f of files){try{const pages=await pdfPages(await f.arrayBuffer());NEST.push(nestParse(pages,f.name))}catch(e){NEST.push({file:f.name,sheets:[],warn:['Không đọc được file: '+(e.message||e)],job:'',grade:'',thk:0})}}
   nestDialog();
 }
+const NEW_AREA=1500*6000;/* tấm mới: diện tích từ 1500 x 6000 trở lên; nhỏ hơn coi là tấm surplus, tự bỏ */
 function nestDialog(){
   const box=$('#mBody');const used=new Map();
   const jobs=[...new Set(NEST.map(r=>r.job).filter(Boolean))];
-  const rows=[];NEST.forEach((R,ri)=>{if(!R.sheets.length)rows.push({R,ri,si:-1});R.sheets.forEach((s,si)=>rows.push({R,ri,si,s}))});
+  const rows=[];NEST.forEach((R,ri)=>{if(!R.sheets.length)rows.push({R,ri,si:-1});R.sheets.forEach((s,si)=>rows.push({R,ri,si,s,qty:s.qty,del:s.W*s.L<NEW_AREA-1,auto:s.W*s.L<NEW_AREA-1}))});
   rows.forEach(x=>{if(!x.s)return;x.c=nestCands(x.R,x.s);
-    const pick=x.c.find(c=>c.sameJob&&c.gok&&(+c.o.qty||0)-(used.get(c.o.i)||0)>=x.s.qty)||x.c.find(c=>c.sameJob&&c.gok&&(+c.o.qty||0)-(used.get(c.o.i)||0)>0);
-    x.pick=pick?pick.o.i:'';if(pick)used.set(pick.o.i,(used.get(pick.o.i)||0)+x.s.qty)});
+    const pick=x.del?null:(x.c.find(c=>c.sameJob&&c.gok&&(+c.o.qty||0)-(used.get(c.o.i)||0)>=x.s.qty)||x.c.find(c=>c.sameJob&&c.gok&&(+c.o.qty||0)-(used.get(c.o.i)||0)>0));
+    x.pick=pick?String(pick.o.i):'';if(pick)used.set(pick.o.i,(used.get(pick.o.i)||0)+x.s.qty)});
   const noMr=!MR.stock.length;
-  box.innerHTML=(noMr?`<div class="w" style="background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:6px 10px;margin-bottom:8px">Chưa mở MR ở bước A nên chưa điền được <b>Mã hạng mục</b> và <b>Heat No</b>. Bấm <b>Đóng</b>, mở MR (📊 Lấy MR từ Kho Job), rồi nhập lại file nesting.</div>`:'')+
-   `<div class="small muted" style="margin-bottom:6px">Mỗi khổ tấm trong file nesting là một dòng phiếu (SL = số tấm). Cột <b>Dòng MR</b> tự chọn tấm cùng Job, cùng độ dày, khổ, mác còn tồn; đổi nếu cần.</div>
-   <div class="tw flat" style="max-height:52vh;overflow:auto"><table class="nestT"><thead><tr><th>File nesting</th><th>Job</th><th>Tấm (dày x rộng x dài, mác)</th><th class="r">Số tấm</th><th>Dòng MR (Mã hạng mục · Heat · tồn)</th></tr></thead><tbody>`+
+  const keep=()=>rows.forEach((x,k)=>{if(!x.s)return;const q=box.querySelector(`[data-nq="${k}"]`),se=box.querySelector(`[data-nk="${k}"]`);if(q)x.qty=q.value;if(se)x.pick=se.value});
+  const draw=()=>{
+   const nDel=rows.filter(x=>x.s&&x.del).length,nOn=rows.filter(x=>x.s&&!x.del).length;
+   box.innerHTML=(noMr?`<div style="background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:6px 10px;margin-bottom:8px">Chưa mở MR ở bước A nên chưa điền được <b>Mã hạng mục</b> và <b>Heat No</b>. Bấm ✕ đóng hộp này, mở MR (📊 Lấy MR từ Kho Job), rồi nhập lại file nesting.</div>`:'')+
+   `<div class="small muted" style="margin-bottom:6px">Mỗi khổ tấm là một dòng phiếu (SL = số tấm). Tấm nhỏ hơn <b>1500 x 6000</b> được coi là tấm surplus lấy ra cắt nên tự bỏ; bấm <b>✕</b> để bỏ thêm tấm, <b>↺</b> để lấy lại. Cột <b>Dòng MR</b> tự chọn tấm cùng Job, cùng độ dày, khổ, mác còn tồn.</div>
+   <div class="tw flat" style="max-height:52vh;overflow:auto"><table class="nestT"><thead><tr><th>File nesting</th><th>Job</th><th>Tấm (dày x rộng x dài, mác)</th><th class="c">Bỏ</th><th class="r">Số tấm</th><th>Dòng MR (Mã hạng mục · Heat · tồn)</th></tr></thead><tbody>`+
    rows.map((x,k)=>{const R=x.R;const notes=[...(R.warn||[]),R.matNote].filter(Boolean);
-     if(!x.s)return `<tr><td class="small">${esc(R.file)}</td><td>${esc(R.job)}</td><td colspan="3" style="color:var(--err)">${esc(notes.join(' · ')||'Không có tấm')}</td></tr>`;
+     if(!x.s)return `<tr><td class="small">${esc(R.file)}</td><td>${esc(R.job)}</td><td colspan="4" style="color:var(--err)">${esc(notes.join(' · ')||'Không có tấm')}</td></tr>`;
+     const tam=`PL${fmtD(R.thk)} x ${fmtD(x.s.W)} x ${fmtD(x.s.L)}${R.grade?', '+esc(R.grade):''}`;
+     if(x.del)return `<tr style="opacity:.55;background:#f6f7f9"><td class="small wrapc" style="min-width:160px">${esc(R.file)}</td><td>${esc(R.job||'?')}</td><td><s>${tam}</s></td>
+       <td class="c"><button class="sm" data-nrestore="${k}" title="Lấy lại tấm này vào phiếu">↺</button></td><td class="r">${esc(x.qty)}</td><td class="small">${x.auto?'Tấm surplus (nhỏ hơn 1500 x 6000), không xuất':'Đã bỏ, không xuất'}</td></tr>`;
      return `<tr><td class="small wrapc" style="min-width:160px">${esc(R.file)}<div class="muted">${esc(R.fmt||'')}</div></td><td>${esc(R.job||'?')}</td>
-      <td>PL${fmtD(R.thk)} x ${fmtD(x.s.W)} x ${fmtD(x.s.L)}${R.grade?', '+esc(R.grade):''}${R.heat?`<div class="muted small">Heat: ${esc(R.heat)}</div>`:''}${notes.length?`<div class="small" style="color:var(--warn)">${esc(notes.join(' · '))}</div>`:''}</td>
-      <td class="r"><input class="n" data-nq="${k}" value="${x.s.qty}" style="width:56px;text-align:right"></td>
-      <td><select data-nk="${k}" style="max-width:420px"><option value="">— không lấy từ MR (chỉ ghi mô tả) —</option>${x.c.map(c=>`<option value="${c.o.i}" ${c.o.i===x.pick?'selected':''}>${esc((c.o.item||'(không mã)')+' · '+(c.o.heat||'-')+' · tồn '+fmtN(c.o.qty)+' · '+(c.o.job||'')+(c.sameJob?'':' (Job khác)')+(c.gok?'':' (mác khác)')+' · '+c.o.desc)}</option>`).join('')}</select>${x.c.length?'':`<div class="muted small">${noMr?'':'MR không có tấm này'}</div>`}</td></tr>`}).join('')+
+      <td>${tam}${R.heat?`<div class="muted small">Heat: ${esc(R.heat)}</div>`:''}${notes.length?`<div class="small" style="color:var(--warn)">${esc(notes.join(' · '))}</div>`:''}</td>
+      <td class="c"><button class="sm dng" data-ndel="${k}" title="Bỏ tấm này (vd tấm surplus lấy ra cắt)">✕</button></td>
+      <td class="r"><input class="n" data-nq="${k}" value="${esc(x.qty)}" style="width:56px;text-align:right"></td>
+      <td><select data-nk="${k}" style="max-width:420px"><option value="">— không lấy từ MR (chỉ ghi mô tả) —</option>${x.c.map(c=>`<option value="${c.o.i}" ${String(c.o.i)===x.pick?'selected':''}>${esc((c.o.item||'(không mã)')+' · '+(c.o.heat||'-')+' · tồn '+fmtN(c.o.qty)+' · '+(c.o.job||'')+(c.sameJob?'':' (Job khác)')+(c.gok?'':' (mác khác)')+' · '+c.o.desc)}</option>`).join('')}</select>${x.c.length?'':`<div class="muted small">${noMr?'':'MR không có tấm này'}</div>`}</td></tr>`}).join('')+
    `</tbody></table></div>
    <div class="bar" style="margin-top:10px"><label class="inl">Job phiếu <input id="nJob" value="${esc(jobs[0]||$('#f_job').value||'')}" style="width:110px"></label>${jobs.length>1?`<span class="small" style="color:var(--warn)">Các file thuộc ${jobs.length} Job: ${esc(jobs.join(', '))}</span>`:''}
+    <span class="small muted">${nOn} tấm xuất${nDel?` · ${nDel} tấm bỏ`:''}</span>
     <span class="grow"></span><button id="nAdd" ${D.lines.length?'':'hidden'}>Thêm vào phiếu đang lập (${D.lines.length} dòng)</button><button class="pri" id="nNew">Tạo phiếu mới</button></div>`;
-  const build=()=>{const L=[];rows.forEach((x,k)=>{if(!x.s)return;const R=x.R;const q=toNum(box.querySelector(`[data-nq="${k}"]`).value);const qty=isNaN(q)||q<=0?x.s.qty:q;
-    const sel=box.querySelector(`[data-nk="${k}"]`).value;const o=sel!==''?MR.stock.find(z=>z.i===+sel):null;
+   box.querySelectorAll('[data-ndel]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.ndel].del=true;draw()});
+   box.querySelectorAll('[data-nrestore]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.nrestore].del=false;draw()});
+   $('#nNew').onclick=()=>finish(true);$('#nAdd').onclick=()=>finish(false);
+  };
+  const build=()=>{keep();const L=[];rows.forEach(x=>{if(!x.s||x.del)return;const R=x.R;const q=toNum(x.qty);const qty=isNaN(q)||q<=0?x.s.qty:q;
+    const o=x.pick!==''?MR.stock.find(z=>z.i===+x.pick):null;
     if(o)L.push({desc:o.desc,item:o.item,heat:o.heat||R.heat||'',qReq:qty,unit:o.unit||'Sheet',qIss:qty,unit2:o.unit||'Sheet',remark:o.remark||S.remark,stock:o.qty,srcJob:o.job,mrRow:o.row,nest:R.file});
     else L.push({desc:`Plate ${fmtD(R.thk)} x ${fmtD(x.s.W)} x ${fmtD(x.s.L)}${R.grade?', '+R.grade:''}`,item:'',heat:R.heat||'',qReq:qty,unit:'Sheet',qIss:qty,unit2:'Sheet',remark:S.remark,stock:'',srcJob:R.job||'',nest:R.file})});return L};
-  const finish=(fresh)=>{const L=build();if(!L.length){toast('Không có dòng nào để đưa vào phiếu','warn');return}
+  const finish=(fresh)=>{const L=build();if(!L.length){toast('Không có tấm nào để đưa vào phiếu (mọi tấm đã bị bỏ)','warn');return}
     const job=$('#nJob').value.trim();
     if(fresh){if(D.lines.length&&!D.histId&&!confirm('Phiếu đang lập chưa lưu vào lịch sử. Bỏ phiếu đó và tạo phiếu mới từ file nesting?'))return;D=blankDraft()}
     D.lines.push(...L);if(job&&(fresh||!D.job))D.job=job;
-    save(LS.draft,D);closeModal();$('#modal .dlg').classList.remove('wide');go('B');renderStock();
+    save(LS.draft,D);closeModal();go('B');renderStock();
     const miss=L.filter(l=>!l.item).length;toast(`Đã đưa ${L.length} dòng tấm từ ${NEST.length} file nesting vào phiếu`+(miss?` · ${miss} dòng chưa có Mã hạng mục / Heat`:''),miss?'warn':'ok',5000)};
-  $('#nNew').onclick=()=>finish(true);$('#nAdd').onclick=()=>finish(false);
+  draw();
 }
 $('#nestFile').onchange=e=>{const fs=[...e.target.files];e.target.value='';nestOpen(fs).catch(err=>toast('Lỗi đọc nesting: '+(err.message||err),'err',7000))};
 $('#aNest').onclick=()=>$('#nestFile').click();$('#bNest').onclick=()=>$('#nestFile').click();
