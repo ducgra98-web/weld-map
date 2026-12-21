@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.6.1</title>
+<title>JEN LIFTING PLAN GENERATOR v1.6.2</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -433,7 +433,7 @@ body.dark .mask{background:#000a}
 #cadBar{display:flex;gap:4px;flex-wrap:wrap;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}#cadBar[hidden]{display:none}#cadBar .cadsep{width:8px}#cadHint{flex-basis:100%;opacity:.8}
 #cadBar button.on,#cadBtn.on{background:#1f4e79;color:#fff;border-color:#1f4e79}#vDraw.cad #sheet [data-i]{cursor:pointer}#vDraw.cadline #sheet svg,#vDraw.cadtext #sheet svg{cursor:crosshair}
 #sheet g.csel line,#sheet g.csel polyline,#sheet g.csel polygon,#sheet g.csel circle,#sheet g.csel rect{stroke:#ff6a00!important;stroke-width:.6px!important}#sheet g.csel text{fill:#ff6a00!important}#sheet g.csel image{opacity:.55}
-#sheet .ohh{cursor:move}#vDraw.pick,#vDraw.pick #sheet svg{cursor:crosshair}
+#sheet .ohh,#sheet .ohb{cursor:move}#vDraw.pick,#vDraw.pick #sheet svg{cursor:crosshair}
 /* v1.4: job cards show the client's AFC lifting view */
 .card .jthumb{position:relative;height:190px;background:#fff;border:1px solid #e3e9f1;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .card .jthumb img{max-width:100%;max-height:100%;object-fit:contain;display:block}
@@ -445,7 +445,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.1 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.2 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -510,7 +510,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.6.1';
+LP.VERSION = '1.6.2';
 LP.BUILD = '2026-12-19';
 
 /* ---------- source data injected by build ---------- */
@@ -1889,7 +1889,7 @@ LP.toSVG = function (dw, opt) {
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${opt.w || '420mm'}" height="${opt.h || '297mm'}" font-family="Arial, Helvetica, sans-serif">`);
   o.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`);
   const col = ly => ly === 'OHC' ? '#7a2414' : ly === 'OHCT' ? '#ffffff' : ly === 'SLING' ? '#0097a7' : ly === 'SETUP' ? '#c00000' : ly === 'HATCH' ? '#8a8a8a' : ly === 'STATUS' ? '#b3261e' : ly === 'RIGGING' ? '#a01818' : ly === 'DIM' ? '#0b5394' : ly === 'COG' ? '#000' : '#000';
-  let ci = 0; const op = t => o.push(opt.cad ? `<g data-i="${ci}">${t}</g>` : t);
+  let ci = 0; const op = t => { const g = dw.p[ci] && dw.p[ci].gk; o.push(opt.cad ? `<g data-i="${ci}">${t}</g>` : opt.ohb && g && /^crane:/.test(g) ? `<g class="ohb" data-k="h:${g.slice(6)}">${t}</g>` : t); };
   for (; ci < dw.p.length; ci++) {
     const p = dw.p[ci];
     const c = col(p.ly), w = p.w || 0.18;
@@ -3244,7 +3244,7 @@ function renderDrawing() {
   const sh = LP.buildSheet(S.prj, S.R); S.sheet = sh;
   const pages = drawPages(); if (S.page >= pages.length) S.page = 0;
   const cur = pages[S.page], W = 420 * 3 + 'px', H = 297 * 3 + 'px';
-  const so = { w: W, h: H, editable: true, cad: CAD.on };
+  const so = { w: W, h: H, editable: true, cad: CAD.on, ohb: !CAD.on && !!sh.ohd }; // ohb: kéo cả cụm cầu trục (dầm + xe con + móc)
   $('#sheet').innerHTML = cur.k === 's1' ? (sh.ohd && !CAD.on ? LP.toSVG(sh.dw, so).replace(/<\/svg>\s*$/, ohdHandles(sh.ohd) + '</svg>') : LP.toSVG(sh.dw, so)) : cur.k === 's2' ? LP.toSVG(LP.buildProcSheet(S.prj, S.R).dw, so) : cdSheetSVG(cur.p, W, H);
   if (CAD.on) cadMark();
   const sq = $('#suQ'); if (sq) { sq.checked = !!(S.prj.setup && S.prj.setup.on); $('#suQuick').style.display = cur.k === 's1' ? '' : 'none'; }
@@ -3296,7 +3296,7 @@ function craneRows(P) {
       ${fld('Góc dầm', 'ohDraw.cr.' + h.id + '.ang', { n: 1, u: '°, 0 = nằm ngang', ph: dn.ang != null ? dn.ang + ' (tự)' : 'tự' })}
       ${fld('Dài dầm bên trái móc', 'ohDraw.cr.' + h.id + '.la', { n: 1, u: 'mm trên bản vẽ A3', ph: dn.la != null ? dn.la + ' (tự)' : 'tự' })}
       ${fld('Dài dầm bên phải móc', 'ohDraw.cr.' + h.id + '.lb', { n: 1, u: 'mm trên bản vẽ A3', ph: dn.lb != null ? dn.lb + ' (tự)' : 'tự' })}</div></div>`;
-  }).join('') + `<div class="mini" style="margin-top:3px">Di chuyển cầu trục: kéo ô đỏ (móc) trên bản vẽ, hoặc nhập vị trí / góc / độ dài ở trên. Ô để trống = tool tự tính.</div>`;
+  }).join('') + `<div class="mini" style="margin-top:3px">Di chuyển cầu trục: kéo dầm cầu trục hoặc ô đỏ (móc) trên bản vẽ – cả cụm dời theo, cáp vẫn nối vào tai nâng; hoặc nhập vị trí / góc / độ dài ở trên. Ô để trống = tool tự tính.</div>`;
 }
 function bindOhd(root) {
   const P = S.prj;
@@ -3375,6 +3375,11 @@ function initPanZoom() {
     if (CAD.on && e.button === 0 && cadDown(e)) return;
     const hh = e.target.closest && e.target.closest('.ohh');
     if (hh && e.button === 0) { e.preventDefault(); hd = { k: hh.dataset.k, el: hh, x: e.clientX, y: e.clientY, mv: false }; return; }
+    const hb = e.target.closest && e.target.closest('#sheet .ohb');
+    if (hb && e.button === 0) { // kéo dầm cầu trục: cả cụm cầu trục + móc dời theo, cáp vẫn nối vào tai nâng
+      e.preventDefault(); const k = hb.dataset.k, id = k.slice(2), hp = LP.ohdPos(S.prj).hooks.find(x => x.id === id), uv0 = ohdUV(e);
+      if (hp && uv0) { hd = { k, grp: [...$$('#sheet .ohb')].filter(g => g.dataset.k === k).concat($$('#sheet .ohh').filter(g => g.dataset.k === k)), x: e.clientX, y: e.clientY, mv: false, uv0, hk0: [hp.u, hp.v] }; return; }
+    }
     if (S.ohPick != null && e.button === 0 && e.target.closest && e.target.closest('#sheet svg')) {
       e.preventDefault(); const uv = ohdUV(e), pts = S.prj.load.points; if (!uv) return;
       ohdSet('p:' + pts[S.ohPick].id, uv); S.ohPick++;
@@ -3387,13 +3392,13 @@ function initPanZoom() {
   window.addEventListener('mousemove', e => {
     if (CAD.drag) { cadDragMove(e); return; }
     if (CAD.box) { cadBoxMove(e); return; }
-    if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; hd.el.setAttribute('transform', `translate(${(e.clientX - hd.x) / r.width * 420} ${(e.clientY - hd.y) / r.height * 297})`); } return; }
+    if (hd) { const sv = $('#sheet svg'), r = sv && sv.getBoundingClientRect(); if (r && r.width) { hd.mv = hd.mv || Math.abs(e.clientX - hd.x) + Math.abs(e.clientY - hd.y) > 2; const tf = `translate(${(e.clientX - hd.x) / r.width * 420} ${(e.clientY - hd.y) / r.height * 297})`; (hd.grp || [hd.el]).forEach(g => g.setAttribute('transform', tf)); } return; }
     if (d) { S.panX = e.clientX - d.x; S.panY = e.clientY - d.y; applyZoom(); }
   });
   window.addEventListener('mouseup', e => {
     if (CAD.drag) { cadUp(e); return; }
     if (CAD.box) { cadBoxUp(); return; }
-    if (hd) { const h0 = hd; hd = null; if (h0.mv) { const uv = ohdUV(e); if (uv) { ohdSet(h0.k, uv); recalc(true); } } return; }
+    if (hd) { const h0 = hd; hd = null; if (h0.mv) { const uv = ohdUV(e); if (uv) { ohdSet(h0.k, h0.grp ? [Math.round((h0.hk0[0] + uv[0] - h0.uv0[0]) * 10000) / 10000, Math.round((h0.hk0[1] + uv[1] - h0.uv0[1]) * 10000) / 10000] : uv); recalc(true); } } return; }
     d = null; v.classList.remove('drag');
   });
   document.addEventListener('keyup', e => { if (e.key === ' ') CAD.space = false; });
