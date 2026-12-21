@@ -2340,7 +2340,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   };
 
   // one plate with all dimensions at (ox, oy); returns the footprint height/width used
-  CAD.drawPlate = function (W, p, ox, oy) {
+  CAD.drawPlate = function (W, p, ox, oy, opt) {
     const F = CAD.plateFacts(p); if (!F) return null;
     const s = pickScale(Math.max(F.L, F.W)), step = 7 * s, o0 = 10 * s;
     SPC.drawPlateDXF(W, p, ox, oy, false, { centers: true });
@@ -2376,6 +2376,10 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const seenR = {}; F.arcs.forEach(a => { const k = r1(a.R); seenR[k] = (seenR[k] || 0) + 1; if (seenR[k] === 1) W.dimRad(X(a.cx), Y(a.cy), X(a.px), Y(a.py), s, 'DIM'); });
       const rl = Object.entries(seenR).filter(([, n]) => n > 1).map(([k, n]) => n + 'xR' + k); if (rl.length) W.text(X(0), Y(F.W) + o0 + (pts.length ? step : 0), 2.5 * s, 'BO GOC: ' + rl.join(', '), 'DIM');
     }
+    if (opt && opt.noLabel) { // khung chiếm chỗ (không gồm dòng nhãn bên dưới)
+      const hp = !F.circ && (F.holes.length || F.cut.length), ex = F.circ ? 0 : 1;
+      return { x0: ox - (F.circ ? 4 * s : o0 + step * ((F.nvy || 0) + ex) + 5 * s), y0: oy - (F.circ ? 4 * s : o0 + step * ((F.nvx || 0) + ex) + 3 * s) - 5 * s, x1: ox + F.L + (F.circ ? F.D * 0.45 + 14 * s : hp ? o0 + 24 * s : 4 * s), y1: oy + F.W + (F.circ ? F.D * 0.45 + 6 * s : hp ? o0 + step + 6 * s : 4 * s) + (F.arcs.length ? step : 0), s, ok: CAD.labels(p, F).ok };
+    }
     // label + AFC ↔ geometry check
     const th = 3.5 * s, { lines, ok } = CAD.labels(p, F);
     const ty = oy - o0 - step * ((F.nvx || 0) + 1.5) - th;
@@ -2400,7 +2404,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     return { lines, ok };
   };
   // all plates laid out in rows, each inside a light frame
-  CAD.platesDXF = function (plates, proj) {
+  CAD.platesDXFrows = function (plates, proj) {
     const W = CAD.writer(); let x = 0, y = 0, rowH = 0, maxW = 0;
     const res = { n: 0, ok: 0, bad: 0, none: 0, skipped: [] };
     const ROWW = 9000;
@@ -2420,6 +2424,92 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     W.text(0, 60, 25, 'STEEL CUTTING TOOL - XUAT AUTOCAD (DIM) - ' + (proj && proj.project || '') + ' - ' + new Date().toISOString().slice(0, 10) + ' - ' + res.n + ' tam - don vi mm, ty le 1:1', 'TEXT');
     W.text(0, 25, 12, 'DIM la doi tuong DIMENSION: chon DIM > Properties > Measurement de doi chieu. Layer DIM = bien dang, DIM_HOLE = lo / lo khoet, CHECK_ERR = AFC MTO lech hinh hoc.', 'TEXT');
     return { dxf: W.toString(CAD.LAYERS), res };
+  };
+
+  // ---- v2: cột theo loại tấm + vật liệu, chữ TEN/PL/SL/VL/HN nằm trong tấm ----
+  CAD.matShort = m => String(m || '').trim().replace(/^GR(ADE)?\.?\s*/i, '').toUpperCase();
+  CAD.plateKind = p => { const t = p.thk != null ? +p.thk : null, perf = /PERF/i.test(p.desc || ''); return { key: (t == null ? '?' : t) + '|' + (perf ? 'P' : '') + '|' + CAD.matShort(p.material), t, perf, head: (t == null ? '?' : r1(t)) + ' THK' + (perf ? ' PERFORATED SHEET' : ''), mat: CAD.matShort(p.material) || '-' }; };
+  CAD.tagLines = (p, heat) => [['TEN: ', p.item], ['PL: ', p.desc || ''], ['SL: ', p.qty != null ? p.qty : ''], ['VL: ', CAD.matShort(p.material)], ['HN: ', heat || '']].map(([k, v]) => k + String(v == null ? '' : v).trim());
+  const CHW = 0.72, LSP = 1.6;                                            // bề rộng 1 ký tự / chiều cao chữ, giãn dòng
+  const pip = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
+  // chọn cỡ + vị trí khối chữ sao cho nằm trọn trong biên dạng (tránh lỗ / lỗ khoét)
+  CAD.fitTag = function (F, lines) {
+    const n = lines.length, mc = Math.max(...lines.map(l => l.length), 4);
+    const boxOf = th => ({ w: mc * CHW * th, h: (n - 1) * LSP * th + th });
+    const ok = (x0, y0, b) => {
+      const pts = []; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) pts.push([x0 + b.w * i / 4, y0 + b.h * j / 4]);
+      if (F.circ) { const c = F.D / 2; return pts.every(([x, y]) => Math.hypot(x - c, y - c) < c * 0.96 && (!F.ID || Math.hypot(x - c, y - c) > F.ID / 2 * 1.04)); }
+      if (!pts.every(([x, y]) => pip(F.verts, x, y))) return false;
+      const m = b.h * 0.15;
+      if (F.holes.some(h => h.x + h.d / 2 > x0 - m && h.x - h.d / 2 < x0 + b.w + m && h.y + h.d / 2 > y0 - m && h.y - h.d / 2 < y0 + b.h + m)) return false;
+      return !F.cut.some(k => { const r = k.circle ? { x0: k.x - k.d / 2, y0: k.y - k.d / 2, x1: k.x + k.d / 2, y1: k.y + k.d / 2 } : k.pts ? k.pts.reduce((a, q) => ({ x0: Math.min(a.x0, q.x), y0: Math.min(a.y0, q.y), x1: Math.max(a.x1, q.x), y1: Math.max(a.y1, q.y) }), { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }) : { x0: k.x, y0: k.y, x1: k.x + k.w, y1: k.y + k.h }; return r.x1 > x0 - m && r.x0 < x0 + b.w + m && r.y1 > y0 - m && r.y0 < y0 + b.h + m; });
+    };
+    const L = F.L, Wd = F.W;
+    let th = Math.min(Wd * 0.8 / ((n - 1) * LSP + 1), L * 0.86 / (mc * CHW), Math.max(Wd, L) / 14);
+    for (let k = 0; k < 40 && th > 0.05; k++, th *= 0.85) {
+      const b = boxOf(th), mg = th * 0.8;
+      const cand = [[mg, Wd - mg - b.h], [(L - b.w) / 2, (Wd - b.h) / 2], [mg, mg], [L - mg - b.w, Wd - mg - b.h], [L - mg - b.w, mg], [(L - b.w) / 2, Wd - mg - b.h], [(L - b.w) / 2, mg]];
+      for (let gx = 0; gx <= 6; gx++) for (let gy = 0; gy <= 6; gy++) cand.push([mg + (L - 2 * mg - b.w) * gx / 6, mg + (Wd - 2 * mg - b.h) * (6 - gy) / 6]);
+      const c = cand.find(([x, y]) => x >= 0 && y >= 0 && x + b.w <= L + 1e-6 && y + b.h <= Wd + 1e-6 && ok(x, y, b));
+      if (c) return { th, x: c[0], y: c[1] + b.h - th, inside: true };
+    }
+    th = Math.max(0.05, Math.min(Wd, L) / (n * 2.2)); return { th, x: 0, y: Wd - th, inside: false };
+  };
+  CAD.drawTag = function (W, F, lines, ox, oy) {
+    const t = CAD.fitTag(F, lines); lines.forEach((s, i) => W.text(ox + t.x, oy + t.y - i * LSP * t.th, t.th, s, 'ITEM_TEXT')); return t;
+  };
+  CAD.platesDXF = function (plates, proj, opt) {
+    opt = opt || {}; const heat = opt.heat || {};
+    const W = CAD.writer(), res = { n: 0, ok: 0, bad: 0, none: 0, skipped: [], small: [], cols: 0 };
+    const groups = new Map();
+    plates.forEach(p => { const F = CAD.plateFacts(p); if (!F) { res.skipped.push(p.item); return; } const k = CAD.plateKind(p); if (!groups.has(k.key)) groups.set(k.key, Object.assign(k, { list: [] })); groups.get(k.key).list.push({ p, F }); });
+    const cols = [...groups.values()].sort((a, b) => ((a.t == null ? 1e9 : a.t) - (b.t == null ? 1e9 : b.t)) || (a.perf - b.perf) || a.mat.localeCompare(b.mat));
+    // đo khung từng tấm (vẽ thử vào writer tạm)
+    cols.forEach(c => c.list.forEach(it => { const r = CAD.drawPlate(CAD.writer(), it.p, 0, 0, { noLabel: true }); it.bx = r; it.s = r.s; }));
+    const GAP = it => Math.max(80, 14 * it.s);
+    cols.forEach(c => { c.innerW = Math.max(...c.list.map(it => it.bx.x1 - it.bx.x0)); c.pad = Math.max(60, c.innerW * 0.06); c.w = c.innerW + 2 * c.pad; });
+    const hth = cols.length ? Math.max(30, Math.min(90, Math.max(...cols.map(c => c.w)) / 30)) : 30, HH = hth * 4.2;
+    cols.forEach(c => { const need = Math.max(c.head.length, c.mat.length) * CHW * hth + 2 * hth; if (c.w < need) { c.pad += (need - c.w) / 2; c.w = need; } });
+    let x = 0; const top = 0, bodyTop = top - HH;
+    let bottom = bodyTop;
+    cols.forEach(c => {
+      W.text(x + c.pad * 0.5, top - hth * 1.5, hth, c.head, 'TABLE_TEXT'); W.text(x + c.pad * 0.5, top - hth * 1.5 - hth * 1.6, hth, c.mat, 'TABLE_TEXT');
+      let y = bodyTop - c.pad;
+      c.list.forEach(it => {
+        const b = it.bx, ox = x + c.pad - b.x0, oy = y - b.y1;
+        const r = CAD.drawPlate(W, it.p, ox, oy, { noLabel: true });
+        const tg = CAD.drawTag(W, it.F, CAD.tagLines(it.p, heat[it.p.item]), ox, oy); if (!tg.inside) res.small.push(it.p.item);
+        const lb = CAD.labels(it.p, it.F); W.text(ox, oy + b.y0 + 1.5 * it.s, 2.5 * it.s, lb.lines[2][0], lb.lines[2][1]);
+        res.n++; if (r.ok === true) res.ok++; else if (r.ok === false) res.bad++; else res.none++;
+        y = oy + b.y0 - GAP(it);
+      });
+      c.bottom = y + GAP(c.list[c.list.length - 1]) - c.pad; bottom = Math.min(bottom, c.bottom);
+      c.x = x; x += c.w;
+    });
+    // khung bảng
+    if (cols.length) {
+      W.line(0, top, x, top, 'TABLE'); W.line(0, bodyTop, x, bodyTop, 'TABLE'); W.line(0, bottom, x, bottom, 'TABLE');
+      cols.forEach(c => W.line(c.x, top, c.x, bottom, 'TABLE')); W.line(x, top, x, bottom, 'TABLE');
+    }
+    res.cols = cols.length;
+    W.text(0, top + hth * 2.6, hth * 0.8, 'STEEL CUTTING TOOL - XUAT AUTOCAD (DIM) - ' + (proj && proj.project || '') + ' - ' + new Date().toISOString().slice(0, 10) + ' - ' + res.n + ' tam - don vi mm, ty le 1:1', 'TEXT');
+    W.text(0, top + hth * 1.2, hth * 0.45, 'Cot = loai tam + vat lieu. Chu TEN/PL/SL/VL/HN (layer ITEM_TEXT) nam trong tam; sua HN trong AutoCAD roi Save, cong cu tu luu lai. DIM: Properties > Measurement de doi chieu. CHECK_ERR = AFC MTO lech hinh hoc.', 'TEXT');
+    return { dxf: W.toString(CAD.LAYERS.concat([['ITEM_TEXT', 7], ['TABLE', 7], ['TABLE_TEXT', 7]])), res };
+  };
+  // đọc lại DXF đã sửa trong AutoCAD: lấy chữ TEN/SL/VL/HN theo từng tấm
+  CAD.readTags = function (txt) {
+    const L = String(txt).split(/\r?\n/), T = [];
+    for (let i = 0; i + 1 < L.length; i += 2) {
+      if (L[i].trim() !== '0' || !/^(TEXT|MTEXT|ATTRIB)$/.test(L[i + 1].trim())) continue;
+      const e = { x: 0, y: 0, h: 1, s: '' };
+      for (let j = i + 2; j + 1 < L.length && L[j].trim() !== '0'; j += 2) { const c = L[j].trim(), v = L[j + 1]; if (c === '10') e.x = +v; else if (c === '20') e.y = +v; else if (c === '40') e.h = +v || 1; else if (c === '1' || c === '3') e.s += v.replace(/\\P/g, '\n').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, ''); }
+      e.s.split('\n').forEach((s, k) => T.push({ x: e.x, y: e.y - k * e.h * LSP, h: e.h, s: s.trim() }));
+    }
+    const tens = T.filter(t => /^TEN\s*:/i.test(t.s)).map(t => Object.assign(t, { item: t.s.replace(/^TEN\s*:\s*/i, '').trim(), f: {} }));
+    T.forEach(t => { const m = t.s.match(/^(PL|SL|VL|HN)\s*:\s*(.*)$/i); if (!m) return;
+      let best = null, bd = 1e18; tens.forEach(n => { const dx = Math.abs(t.x - n.x), dy = n.y - t.y; if (dx < n.h * 1.5 && dy > -n.h * 0.2 && dy < n.h * LSP * 6 && dy + dx < bd) { bd = dy + dx; best = n; } });
+      if (best && best.f[m[1].toUpperCase()] == null) best.f[m[1].toUpperCase()] = m[2].trim(); });
+    return tens.filter(n => n.item).map(n => ({ item: n.item, pl: n.f.PL, sl: n.f.SL, vl: n.f.VL, hn: n.f.HN }));
   };
 
   G.CAD = CAD;
@@ -2987,7 +3077,7 @@ VIEWS.recog = function () {
   const ps = allPlates(); const sp = ST.sel && ps.find(x => x.item === ST.sel);
   if (sp && !sp.fromDXF && ST.viewer.focus !== sp) { ST.viewer.page = sp.srcPage; ST.viewer.focus = sp; }
   $('#view').innerHTML = `<div class="three"><div class="pane"><div class="hd">Drawings &amp; items <input id="tf" placeholder="filter…" style="margin-left:auto;width:90px" oninput="UI.tree()"></div><div class="bd tree" id="tree"></div></div>
-  <div class="pane"><div class="hd"><span id="vhd">AFC drawing</span><span style="margin-left:auto"></span><button class="sm" onclick="UI.zoom(1/1.25)">−</button><button class="sm" onclick="UI.zoom(1.25)">+</button><button class="sm" onclick="UI.pageStep(-1)">◀</button><button class="sm" onclick="UI.pageStep(1)">▶</button></div><div id="viewer"></div></div>
+  <div class="pane"><div class="hd" style="flex-wrap:wrap"><span id="vhd" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46%">AFC drawing</span><span class="notr" style="display:flex;gap:4px;align-items:center;min-width:0"><button class="sm acc" onclick="EXP.cadAll()" title="Xuất toàn bộ tấm ra AutoCAD (DXF 1:1 có DIM, chữ TEN/PL/SL/VL/HN trong từng tấm, chia cột theo loại tấm + vật liệu). Chrome/Edge: ghi đè cùng một file và tự lưu lại khi AutoCAD Save.">Xuất CAD</button><button class="sm${ACS.on ? ' acc' : ''}" id="acsBtn" onclick="UI.acsToggle()" title="Theo dõi file DXF: mỗi lần AutoCAD lưu (Ctrl+S, dạng DXF, đúng file đó) công cụ tự lưu lại bản CAD vào dự án và đọc HN (heat no)">${ACS.on ? '⟳ AutoCAD: BẬT' : '⟳ Đồng bộ AutoCAD'}</button><span id="acsSt" class="small" style="max-width:220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer" title="Bấm để tải bản CAD đã lưu" onclick="UI.cadSavedDl()">${esc(ACS.msg || (ST.S.cad ? 'Bản CAD đã lưu: ' + new Date(ST.S.cad.saved).toLocaleString() : ''))}</span></span><span style="margin-left:auto"></span><button class="sm${ST.viewer.multi ? ' acc' : ''}" id="mvBtn" onclick="UI.multiToggle()" title="Hiện nhiều tờ PDF cùng lúc (lăn chuột để zoom, bấm đúp một tờ để mở riêng)">▦ Nhiều tờ</button><button class="sm" onclick="UI.zoom(1/1.25)">−</button><button class="sm" onclick="UI.zoom(1.25)">+</button><button class="sm" onclick="UI.pageStep(-1)">◀</button><button class="sm" onclick="UI.pageStep(1)">▶</button></div><div id="viewer"></div></div>
   <div class="pane"><div class="hd">Extracted plate data</div><div class="bd" id="pdata"></div></div></div>`;
   UI.tree(); UI.renderViewer(); UI.renderPlateData();
 };
@@ -3018,8 +3108,8 @@ UI.pickBalloon = function (k) {
   ST.hlItem = k; UI.renderViewer();
   if (r) toast(`${r.mark || r.item} — ${r.desc}${r.qty != null ? ' · SL ' + r.qty : ''}${r.len != null ? ' · L ' + r.len + ' mm' : ''} · ${r.kind && r.kind.plate ? 'thép tấm' : PRF.parseSection(r.desc) ? 'thép hình' : (r.kind && r.kind.why) || ''}`);
 };
-UI.showPage = n => { ST.viewer.page = n; ST.viewer.focus = null; UI.renderViewer(); };
-UI.zoom = f => { ST.viewer.zoom = Math.max(0.4, Math.min(6, ST.viewer.zoom * f)); UI.renderViewer(); };
+UI.showPage = n => { ST.viewer.page = n; ST.viewer.focus = null; if (ST.viewer.multi) { ST.viewer.multi = false; const b = $('#mvBtn'); if (b) b.classList.remove('acc'); } UI.renderViewer(); };
+UI.zoom = f => { if (ST.viewer.multi) { ST.viewer.mz = Math.max(0.05, Math.min(3, (ST.viewer.mz || 0.3) * f)); UI.renderViewer(); return; } ST.viewer.zoom = Math.max(0.4, Math.min(6, ST.viewer.zoom * f)); UI.renderViewer(); };
 UI.pageStep = d => { const n = (ST.viewer.page || 1) + d; if (n >= 1 && n <= ST.pages.length) UI.showPage(n); };
 UI.renderViewer = async function () {
   const box = $('#viewer'); if (!box) return;
@@ -3076,7 +3166,7 @@ UI.renderPlateData = function () {
   const pagesBtns = [...new Set([p.srcPage, p.mtoPage].concat(p.calloutPages || []).filter(Boolean))].map(n => `<button class="sm" onclick="UI.showPage(${n})">sh ${(ST.pages.find(x => x.page === n) || { tb: {} }).tb.sheet || n}</button>`).join(' ');
   el.innerHTML = `<div class="row" style="margin-bottom:6px"><b style="font-size:15px">${esc(p.item)}</b><span class="st ${plateStatus(p)}">${p.status === 'APPROVED' ? 'APPROVED' : SPC.releaseBlocked(p) ? 'BLOCKED' : 'REVIEW'}</span><span class="mute small">${esc(p.shape)}</span></div>
   ${p.fromDXF ? '' : `<div class="small mute" style="margin-bottom:6px">Go to: ${pagesBtns}</div>`}
-  <div class="kv"><div>Description</div><div>${esc(p.desc)}</div><div>Material</div><div>${esc(p.material) || '<span style="color:var(--err)">missing</span>'}</div><div>Thickness</div><div>${f1(p.thk)} mm</div><div>Quantity (AFC)</div><div>${p.qty != null ? p.qty : '<span style="color:var(--err)">not read</span>'}</div>
+  <div class="kv"><div>Description</div><div>${esc(p.desc)}</div><div>Material</div><div>${esc(p.material) || '<span style="color:var(--err)">missing</span>'}</div><div>Thickness</div><div>${f1(p.thk)} mm</div><div>Quantity (AFC)</div><div>${p.qty != null ? p.qty : '<span style="color:var(--err)">not read</span>'}</div><div class="notr">HN (heat no)</div><div class="notr"><input value="${esc(heatOf(p.item))}" placeholder="trống" style="width:140px" title="Ghi vào dòng HN: trong file CAD; sửa HN trong AutoCAD rồi Save cũng tự cập nhật ô này" onchange="UI.setHeat('${esc(p.item)}',this.value)"></div>
   <div>Drawing / rev / sh</div><div>${esc(p.drawingNo)} / ${esc(p.rev)} / ${esc(p.sheet)}</div><div>AFC MTO size</div><div>${p.mto && p.mto.a ? p.mto.a + ' × ' + p.mto.b : p.mto && p.mto.dia ? 'Ø' + p.mto.dia : '—'}</div>
   <div>Detail read</div><div>${d ? `${esc(d.label)} · L ${f1(d.L)} · W ${f1(d.W)} · conf ${Math.round(d.confidence * 100)}%` : p.fromDXF ? 'DXF' : '<span style="color:var(--warn)">no detail view found</span>'}</div>
   <div>Geometry source</div><div class="small">${esc(p.geomSource)}</div>
@@ -3198,7 +3288,7 @@ EXP.afcDetail = function (p) {
 };
 EXP.cad = function (plates) {
   plates = (plates || []).filter(Boolean); if (!plates.length) { toast('Không có tấm nào để xuất'); return; }
-  const { dxf, res } = CAD.platesDXF(plates, projInfo());
+  const { dxf, res } = CAD.platesDXF(plates, projInfo(), { heat: ST.S.heat || {} });
   if (!res.n) { toast('Các tấm này chưa có hình học để xuất'); return; }
   const name = safeName((plates.length === 1 ? 'CAD_DIM_' + plates[0].item : 'CAD_DIM_' + res.n + 'tam') + (plates.every(p => p.status === 'APPROVED') ? '' : '_UNVERIFIED')) + '.dxf';
   download(dxf, name, 'application/dxf');
@@ -3211,6 +3301,149 @@ EXP.dxfZip = async function (plates, tag) {
   const z = new JSZip(); plates.forEach(p => { if (SHEET.plateLoops(p)) z.file(safeName('CUT_' + p.item + (p.status === 'APPROVED' ? '' : '_UNVERIFIED')) + '.dxf', SPC.plateDXF(p, projInfo())); });
   download(await z.generateAsync({ type: 'blob' }), 'DXF_' + (tag || 'set') + '.zip');
 };
+
+/* ---------- C. Xuất CAD + đồng bộ AutoCAD (giống Weld Map Generator) + xem nhiều tờ PDF ---------- */
+ST.S.heat = ST.S.heat || {};
+const heatOf = item => ((ST.S.heat || {})[item]) || '';
+const ACS = { h: null, on: false, timer: null, last: 0, size: -1, pend: null, busy: false, wrote: 0, msg: '' };
+const acsOk = () => !!(window.showSaveFilePicker && window.showOpenFilePicker) && window.isSecureContext !== false && !(window.claude && claude.use);
+function acsStatus(msg, lvl) { ACS.msg = msg; ACS.lvl = lvl; const el = $('#acsSt'); if (el) { el.textContent = msg; el.style.color = lvl === 'bad' ? 'var(--err)' : lvl === 'ok' ? 'var(--ok,#1f9d55)' : ''; el.title = msg; } const b = $('#acsBtn'); if (b) { b.textContent = ACS.on ? '⟳ AutoCAD: BẬT' : '⟳ Đồng bộ AutoCAD'; b.classList.toggle('acc', ACS.on); } }
+async function acsPerm(h) { try { const o = { mode: 'readwrite' }; if (h.queryPermission && await h.queryPermission(o) === 'granted') return true; if (h.requestPermission) return (await h.requestPermission(o)) === 'granted'; return true; } catch (e) { return true; } }
+function cadAllPlates() { return allPlates().filter(p => CAD.plateFacts(p)); }
+function cadBuild() { const ps = cadAllPlates(); return ps.length ? Object.assign(CAD.platesDXF(ps, projInfo(), { heat: ST.S.heat || {} }), { ps }) : null; }
+const cadName = () => safeName(((ST.A && ST.A.sheets && ST.A.sheets[0] && ST.A.sheets[0].drawingNo) || (ST.S.tb && ST.S.tb.drawingNo) || 'PLATES') + '_CAD_DIM') + '.dxf';
+// ghi DXF ra file (cùng một file mỗi lần, để AutoCAD mở / lưu đè)
+EXP.cadAll = async function () {
+  const r = cadBuild(); if (!r) { toast('Chưa có tấm nào có hình học để xuất'); return; }
+  const done = () => { log(`Xuất CAD: ${r.res.n} tấm · ${r.res.cols} cột (loại tấm + vật liệu)` + (r.res.small.length ? ` · chữ thu nhỏ hết cỡ: ${r.res.small.join(', ')}` : '')); };
+  if (!acsOk()) { await download(r.dxf, cadName(), 'application/dxf'); done(); return; }
+  try {
+    if (ACS.h) {
+      if (!await acsPerm(ACS.h)) { toast('Chưa được cấp quyền ghi file'); return; }
+      const f = await ACS.h.getFile();
+      if (f.lastModified > ACS.wrote + 1500 && ACS.wrote && !(await dlgChoice('Xuất CAD', `File <b>${esc(ACS.h.name)}</b> đã được lưu lại trong AutoCAD sau lần xuất trước. Ghi đè bằng bản mới từ công cụ? (HN đã nhập trong AutoCAD vẫn được giữ nếu đã đồng bộ.)`, 'Ghi đè', 'Huỷ'))) return;
+    } else {
+      ACS.h = await window.showSaveFilePicker({ id: 'steelcad', suggestedName: cadName(), types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }] });
+    }
+    const w = await ACS.h.createWritable(); await w.write(new Blob([r.dxf], { type: 'application/dxf' })); await w.close();
+    const f = await ACS.h.getFile(); ACS.wrote = f.lastModified; ACS.last = f.lastModified; ACS.size = f.size; ACS.pend = null;
+    done(); toast('Đã ghi ' + ACS.h.name + ' — mở file này trong AutoCAD');
+    if (!ACS.on) acsStart(); else acsStatus(`Đã ghi ${ACS.h.name} lúc ${new Date().toLocaleTimeString()} · đang theo dõi`, 'ok');
+  } catch (e) { if (e && e.name === 'AbortError') return; console.warn(e); await download(r.dxf, cadName(), 'application/dxf'); done(); }
+};
+function dlgChoice(title, html, yes, no) {
+  return new Promise(res => { const m = document.createElement('div'); m.style.cssText = 'position:fixed;inset:0;z-index:2000;background:#0008;display:flex;align-items:center;justify-content:center';
+    m.innerHTML = `<div class="card" style="max-width:520px;background:var(--panel,#fff);color:var(--ink,#111)"><b>${esc(title)}</b><div style="margin:10px 0">${html}</div><div class="row" style="justify-content:flex-end"><button class="pri">${esc(yes)}</button>${no ? `<button>${esc(no)}</button>` : ''}</div></div>`;
+    document.body.appendChild(m); const bs = m.querySelectorAll('button'); bs[0].onclick = () => { m.remove(); res(true); }; if (bs[1]) bs[1].onclick = () => { m.remove(); res(false); }; });
+}
+function acsStart() {
+  ACS.on = true; clearInterval(ACS.timer); ACS.timer = setInterval(acsTick, 1500);
+  acsStatus(`Đang theo dõi ${ACS.h.name}: sửa trong AutoCAD rồi Save (DXF, đúng file này), công cụ tự lưu lại`, 'ok');
+  log(`Đồng bộ AutoCAD: theo dõi ${ACS.h.name}. Mỗi lần AutoCAD lưu file, công cụ tự lưu lại bản CAD vào dự án và đọc lại HN (heat no).`);
+}
+function acsStop(msg) { clearInterval(ACS.timer); ACS.timer = null; ACS.on = false; ACS.pend = null; acsStatus(msg || ''); if (msg) toast(msg); }
+UI.acsToggle = async function () {
+  if (ACS.on) return acsStop('Đã tắt đồng bộ AutoCAD');
+  if (!acsOk()) return dlgChoice('Đồng bộ AutoCAD', 'Trình duyệt này không cho trang web theo dõi file trên máy (cần <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> bản mới). Vẫn dùng được nút <b>Xuất CAD</b> để tải file DXF.', 'Đóng');
+  if (!ACS.h) {
+    const nw = await dlgChoice('Đồng bộ AutoCAD', 'Chọn file DXF dùng chung giữa công cụ và AutoCAD.<ul class="small"><li><b>Tạo file mới</b>: công cụ xuất toàn bộ tấm (có DIM, chữ TEN/PL/SL/VL/HN) ra file, rồi mở file đó trong AutoCAD.</li><li><b>Chọn file có sẵn</b>: file DXF đã xuất từ công cụ trước đây.</li></ul>', 'Tạo file mới', 'Chọn file có sẵn');
+    if (nw) { await EXP.cadAll(); return; }
+    try { [ACS.h] = await window.showOpenFilePicker({ id: 'steelcad', types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }], multiple: false }); } catch (e) { return; }
+  }
+  if (!await acsPerm(ACS.h)) return toast('Chưa được cấp quyền đọc / ghi file');
+  try { const f = await ACS.h.getFile(); ACS.last = f.lastModified; ACS.size = f.size; } catch (e) { return toast('Không đọc được file: ' + (e.message || e)); }
+  acsStart();
+};
+async function acsTick() {
+  if (!ACS.on || ACS.busy || !ACS.h) return; ACS.busy = true;
+  try {
+    const f = await ACS.h.getFile();
+    if (f.lastModified === ACS.last && f.size === ACS.size) { ACS.pend = null; return; }
+    if (!ACS.pend || ACS.pend.t !== f.lastModified || ACS.pend.s !== f.size) { ACS.pend = { t: f.lastModified, s: f.size }; acsStatus('AutoCAD đang lưu file…'); return; }
+    ACS.last = f.lastModified; ACS.size = f.size; ACS.pend = null;
+    await cadKeep(f, true);
+  } catch (e) { console.warn(e); acsStatus('Không đọc được file: ' + (e.message || e) + ' — sẽ thử lại', 'bad'); }
+  finally { ACS.busy = false; }
+}
+// lưu lại bản CAD (DXF đã sửa trong AutoCAD) vào dự án + đọc HN theo TEN
+async function cadKeep(f, auto) {
+  const txt = await f.text();
+  if (!/\bSECTION\b/.test(txt) || !/\bENTITIES\b/.test(txt)) { acsStatus(`${f.name} không phải DXF dạng chữ — trong AutoCAD lưu dạng DXF (không phải DWG)`, 'bad'); return; }
+  const tags = CAD.readTags(txt), known = new Set(allPlates().map(p => p.item)); let nh = 0, unk = [];
+  ST.S.heat = ST.S.heat || {};
+  tags.forEach(t => { if (!known.has(t.item)) { unk.push(t.item); return; } const v = (t.hn || '').trim(); if (v !== (ST.S.heat[t.item] || '')) { if (v) ST.S.heat[t.item] = v; else delete ST.S.heat[t.item]; nh++; } });
+  ST.S.cad = { name: f.name, saved: f.lastModified, size: f.size, dxf: txt, tags: tags.length };
+  const tm = new Date(f.lastModified).toLocaleTimeString();
+  acsStatus(`Đã lưu bản CAD lúc ${tm} · ${tags.length} tấm đọc được${nh ? ', cập nhật HN ' + nh + ' tấm' : ''}`, 'ok');
+  log(`Lưu lại CAD từ AutoCAD (${f.name}, ${tm}): ${tags.length} khối chữ TEN, HN đổi ${nh}` + (unk.length ? ` · TEN không có trong dự án: ${unk.slice(0, 8).join(', ')}` : ''));
+  if (typeof autosave === 'function') try { autosave(); } catch (e) { }
+  if (ST.view === 'recog') UI.renderPlateData();
+}
+UI.cadSavedDl = () => { const c = ST.S.cad; if (!c || !c.dxf) return toast('Chưa có bản CAD nào được lưu từ AutoCAD'); download(c.dxf, c.name || cadName(), 'application/dxf'); };
+UI.cadImport = async f => { if (!f) return; await cadKeep(f, false); };
+UI.setHeat = (item, v) => { ST.S.heat = ST.S.heat || {}; v = String(v || '').trim(); if (v) ST.S.heat[item] = v; else delete ST.S.heat[item]; log(`HN ${item}: ${v || '(trống)'}`); };
+
+/* xem nhiều tờ PDF cùng lúc + lăn chuột zoom */
+ST.viewer.multi = false; ST.viewer.mz = null;
+UI.multiToggle = () => { ST.viewer.multi = !ST.viewer.multi; const b = $('#mvBtn'); if (b) b.classList.toggle('acc', ST.viewer.multi); UI.renderViewer(); };
+UI.renderMulti = function () {
+  const box = $('#viewer'); if (!box) return;
+  const pages = ST.pages.filter(pg => PDFDOCS[pg.file]); if (!pages.length) { box.innerHTML = '<div style="color:#fff;padding:20px">Chưa có PDF.</div>'; return; }
+  const maxW = Math.max(...pages.map(p => p.W)); if (!ST.viewer.mz) ST.viewer.mz = Math.max(0.15, (box.clientWidth - 40) / 2 / maxW);
+  const z = ST.viewer.mz, cur = ST.viewer.page || pages[0].page;
+  $('#vhd').textContent = `${pages.length} tờ PDF · lăn chuột để zoom · bấm đúp một tờ để mở riêng`;
+  box.innerHTML = `<div class="mgrid" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:flex-start;padding:12px;width:max-content;min-width:100%;box-sizing:border-box">${pages.map(pg => `<div class="mp" data-p="${pg.page}" style="position:relative;width:${pg.W * z}px;height:${pg.H * z}px;background:#fff;box-shadow:0 1px 6px #0006;${pg.page === cur ? 'outline:3px solid #f5a623;' : ''}"><canvas style="width:100%;height:100%;display:block"></canvas><div style="position:absolute;left:0;top:0;background:#0f1d33cc;color:#fff;font-size:11px;padding:2px 6px">Tờ ${esc(pg.tb.sheet || '?')} / ${esc(pg.tb.total || '?')} · ${esc(pg.tb.drawingNo || pg.file)}</div></div>`).join('')}</div>`;
+  box.querySelectorAll('.mp').forEach(el => { el.ondblclick = () => { ST.viewer.multi = false; const b = $('#mvBtn'); if (b) b.classList.remove('acc'); UI.showPage(+el.dataset.p); }; el.onclick = () => { ST.viewer.page = +el.dataset.p; box.querySelectorAll('.mp').forEach(x => x.style.outline = x === el ? '3px solid #f5a623' : ''); }; });
+  UI.multiObserve();
+};
+UI.multiObserve = function () {
+  const box = $('#viewer'); if (!box) return; if (UI._mo) UI._mo.disconnect();
+  const rid = UI._mrid = (UI._mrid || 0) + 1;
+  const draw = async el => {
+    const z = ST.viewer.mz, key = String(z); if (el.dataset.r === key) return; el.dataset.r = key;
+    const pg = ST.pages.find(x => x.page === +el.dataset.p), pdf = pg && PDFDOCS[pg.file]; if (!pdf) return;
+    const page = await pdf.getPage(pg.filePage), base = page.getViewport({ scale: 1 }), dpr = Math.min(3, window.devicePixelRatio || 1);
+    const vp = page.getViewport({ scale: Math.min(6, (pg.W * z / base.width) * dpr) }); if (rid !== UI._mrid || el.dataset.r !== key) return;
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.cssText = 'width:100%;height:100%;display:block';
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.catch(() => { });
+    if (rid !== UI._mrid || el.dataset.r !== key) return; const old = el.querySelector('canvas'); old ? old.replaceWith(c) : el.prepend(c);
+  };
+  if (typeof IntersectionObserver === 'undefined') { box.querySelectorAll('.mp').forEach(draw); return; }
+  UI._mo = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) draw(e.target); }), { root: box, rootMargin: '300px' });
+  box.querySelectorAll('.mp').forEach(el => UI._mo.observe(el));
+};
+// lăn chuột = zoom quanh vị trí con trỏ (một tờ hoặc nhiều tờ); kéo chuột trái / giữa để di chuyển
+UI.viewerWheel = function (box) {
+  if (box._wz) return; box._wz = true;
+  box.addEventListener('wheel', e => {
+    if (e.shiftKey) return; e.preventDefault();
+    const f = e.deltaY < 0 ? 1.15 : 1 / 1.15, r = box.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    const ax = box.scrollLeft + px, ay = box.scrollTop + py;
+    if (ST.viewer.multi) {
+      const z0 = ST.viewer.mz || 0.3, z1 = Math.max(0.05, Math.min(3, z0 * f)), k = z1 / z0; if (k === 1) return; ST.viewer.mz = z1;
+      box.querySelectorAll('.mp').forEach(el => { const pg = ST.pages.find(x => x.page === +el.dataset.p); el.style.width = pg.W * z1 + 'px'; el.style.height = pg.H * z1 + 'px'; });
+      box.scrollLeft = ax * k - px; box.scrollTop = ay * k - py;
+      clearTimeout(UI._mzt); UI._mzt = setTimeout(UI.multiObserve, 180);
+    } else {
+      const z0 = ST.viewer.zoom, z1 = Math.max(0.4, Math.min(6, z0 * f)), k = z1 / z0; if (k === 1) return; ST.viewer.zoom = z1;
+      const pgEl = box.querySelector('.pg'); if (pgEl) { const w = parseFloat(pgEl.style.width) * k, h = parseFloat(pgEl.style.height) * k; pgEl.style.width = w + 'px'; pgEl.style.height = h + 'px'; pgEl.querySelectorAll('canvas,svg').forEach(c => { c.style.width = w + 'px'; c.style.height = h + 'px'; if (c.tagName.toLowerCase() === 'svg') { c.setAttribute('width', w); c.setAttribute('height', h); } }); }
+      box.scrollLeft = ax * k - px; box.scrollTop = ay * k - py;
+      ST.viewer.keep = { l: box.scrollLeft, t: box.scrollTop };
+      clearTimeout(UI._wzt); UI._wzt = setTimeout(() => UI.renderViewer(), 220);
+    }
+  }, { passive: false });
+  let drag = null;
+  box.addEventListener('mousedown', e => { if (e.button !== 1 && e.button !== 0) return; if (e.button === 0 && e.target.closest && e.target.closest('.bl,button,input,a')) return; drag = { x: e.clientX, y: e.clientY, l: box.scrollLeft, t: box.scrollTop, m: false }; if (e.button === 1) e.preventDefault(); });
+  window.addEventListener('mousemove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.m && Math.hypot(dx, dy) < 4) return; drag.m = true; box.scrollLeft = drag.l - dx; box.scrollTop = drag.t - dy; box.style.cursor = 'grabbing'; });
+  window.addEventListener('mouseup', () => { if (drag) { box.style.cursor = ''; drag = null; } });
+};
+{ const orig = UI.renderViewer; UI.renderViewer = async function () {
+  const box = $('#viewer'); if (box) UI.viewerWheel(box);
+  if (ST.viewer.multi) return UI.renderMulti();
+  const keep = ST.viewer.keep; ST.viewer.keep = null;
+  await orig.apply(this, arguments);
+  if (keep && box) { box.scrollLeft = keep.l; box.scrollTop = keep.t; }
+}; }
 
 /* ---------- bent plates ---------- */
 VIEWS.bent = function () {
