@@ -30,8 +30,8 @@ button,.btn{padding:6px 14px;border:1px solid var(--line);background:#fff;border
 <header><a href="../" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><div class="brand">✉ AI MAIL ASSISTANT<small>Google Apps Script</small></div></header>
 <main><div class="card" id="box"></div></main>
 <script>
-/* Trang này không chứa địa chỉ web app. Địa chỉ chỉ lưu trong trình duyệt của bạn (localStorage).
-   Quyền mở ứng dụng do Google kiểm tra: web app triển khai "Only myself" chỉ mở được bằng tài khoản của bạn. */
+/* Link công ty (COMPANY) mở cho mọi người; quyền mở do Google kiểm tra: triển khai "Mọi người trong alpha-ecc.com",
+   chạy bằng tài khoản người mở. Máy nào đã lưu link riêng (localStorage) thì dùng link đó. */
 (function () {
   'use strict';
   var KEY = 'fabtools-aimail';
@@ -39,7 +39,9 @@ button,.btn{padding:6px 14px;border:1px solid var(--line);background:#fff;border
   var box = document.getElementById('box');
   function get() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var url = get(), setup = /setup/.test(location.hash);
+  /* Link web app của công ty: mọi người dùng chung, mỗi người đăng nhập bằng mail alpha-ecc.com của mình. */
+  var COMPANY = 'https://script.google.com/a/macros/alpha-ecc.com/s/AKfycbzaV1IgUX39BMEUFSil8Ckt_VaXz4fCIi1PD5xK7QLwvBUXSr6bHUFXFz-S0brDUa_9tA/exec';
+  var url = RX.test(get()) ? get() : COMPANY, setup = /setup/.test(location.hash);
 
   if (RX.test(url) && !setup) {
     box.innerHTML = '<h2>Đang mở AI Mail Assistant…</h2>' +
