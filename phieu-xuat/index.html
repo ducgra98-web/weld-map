@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Phiếu xuất vật tư v1.4</title>
+<title>Phiếu xuất vật tư v1.5</title>
 <style>
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;
 --pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--need:#6a3fb5;--pend:#7a8294;--head:#0f1d33;--rel:#0b5cab}
@@ -69,6 +69,9 @@ details.card summary{cursor:pointer}
 .kj-f{display:block;width:100%;text-align:left;margin-top:4px;white-space:normal}
 #toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:60}.toast{background:#1d2733;color:#fff;padding:8px 12px;border-radius:6px;max-width:420px;box-shadow:0 2px 8px #0003}.toast.ok{background:var(--pass)}.toast.warn{background:var(--warn)}.toast.err{background:var(--err)}
 #printArea{display:none}
+#linkBar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 14px;background:#e8f4ef;border-bottom:1px solid #b9dccd;color:#0b4d40;font-size:12.5px}
+#linkBar[hidden]{display:none}#linkBar.wait{background:#f4f8fd;border-color:#d3e2f5;color:#2b4366}#linkBar.off{background:#fff3d6;border-color:#f0cf86;color:#7a4a00}
+#linkBar .lt{flex:1;min-width:240px}#linkBar button{min-height:28px;padding:3px 10px}
 #mtRow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 6px;padding:5px 8px;background:#f4f8fd;border:1px solid #d3e2f5;border-radius:6px;font-size:12.5px}
 #mtRow[hidden]{display:none}#mtRow label{display:flex;gap:5px;align-items:center;color:#2b4366}
 #mtRow select{max-width:230px}select.on{border-color:var(--pri);background:#e8f0fb;font-weight:600;color:var(--pri)}
@@ -121,7 +124,7 @@ td.mtc{font-variant-numeric:tabular-nums}
 <body>
 <header class="no-print">
   <a id="hHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a>
-  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.4 · HTML</small></div>
+  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.5 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>MR KHO JOB (EXCEL · SHEET MAIN INPUT) + FILE NESTING PDF</b> → ĐẦU RA: <b>PHIẾU XUẤT VẬT TƯ MRIV (PDF A4 + EXCEL)</b></div>
   <div class="act">
     <button id="hSave" title="Lưu phiếu đang lập vào lịch sử">Lưu phiếu</button>
@@ -129,6 +132,7 @@ td.mtc{font-variant-numeric:tabular-nums}
     <button id="hHelp">Hướng dẫn</button>
   </div>
 </header>
+<div id="linkBar" class="no-print" hidden><span class="lt" id="linkTxt"></span><button class="sm" id="linkNest" hidden>📐 Đọc lại nesting</button><button class="sm" id="linkPdf">⬇ Tải PDF</button><button class="sm pri" id="linkSend" hidden>✉ Gửi phiếu về AI Mail</button></div>
 <div class="wrap no-print">
   <nav id="nav"></nav>
   <main>
@@ -192,7 +196,7 @@ td.mtc{font-variant-numeric:tabular-nums}
 
     <!-- ================= C. XEM & IN ================= -->
     <section class="sec" id="sC">
-      <div class="sh"><h2>C. XEM &amp; IN</h2><span class="grow"></span><button class="pri" id="btnPrint">🖨 In / Lưu PDF</button><button id="btnXlsx">⬇ Xuất Excel</button><button id="btnSave">💾 Lưu vào lịch sử</button></div>
+      <div class="sh"><h2>C. XEM &amp; IN</h2><span class="grow"></span><button class="pri" id="btnMail" hidden>✉ Gửi phiếu về AI Mail</button><button class="pri" id="btnPrint">🖨 In / Lưu PDF</button><button id="btnPdf" title="Tạo tệp PDF A4 của phiếu (giống bản in, kèm chữ ký đã đóng)">⬇ Tải PDF</button><button id="btnXlsx">⬇ Xuất Excel</button><button id="btnSave">💾 Lưu vào lịch sử</button></div>
       <div class="hint"><b>Bước 3:</b> bấm <b>In / Lưu PDF</b>, ở hộp in của Chrome chọn <b>Lưu dưới dạng PDF</b>, khổ <b>A4</b>, lề <b>Không</b>. Tên file gợi ý theo Job và số phiếu.</div>
       <div id="cWarn"></div><div class="previewWrap"><div id="preview"></div></div>
     </section>
@@ -510,7 +514,7 @@ $('#mrHeader').onchange=e=>{MR.header=Math.max(0,(parseInt(e.target.value)||1)-1
 
 function openBuf(buf,name,src){
   $('#mrInfo').textContent='Đang đọc '+name+'…';
-  setTimeout(()=>{try{
+  return new Promise(done=>setTimeout(()=>{try{
     MR.buf=buf;MR.name=name;MR.src=src;
     const nb=XLSX.read(buf,{type:'array',bookSheets:true});MR.names=nb.SheetNames;
     $('#mrSheet').innerHTML=MR.names.map(n=>`<option>${esc(n)}</option>`).join('');
@@ -518,7 +522,8 @@ function openBuf(buf,name,src){
     if(!pick&&savedMap.sheet&&MR.names.includes(savedMap.sheet))pick=savedMap.sheet;
     if(!pick){let bs=-1;MR.names.slice(0,12).forEach(n=>{const h=detectHeader(sheetRows(n));if(h.score>bs){bs=h.score;pick=n}})}
     $('#mrSheet').value=pick;useSheet(pick,true);$('#mapBox').hidden=false;
-  }catch(err){$('#mrInfo').textContent='';toast('Không đọc được file '+name+': '+(err.message||err)+(/\.xls$/i.test(name)?' (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx/.xlsm)':''),'err',8000)}},20);
+  }catch(err){$('#mrInfo').textContent='';toast('Không đọc được file '+name+': '+(err.message||err)+(/\.xls$/i.test(name)?' (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx/.xlsm)':''),'err',8000)}
+  done();if(LINK.pendingNest&&MR.stock.length){const fs=LINK.pendingNest;LINK.pendingNest=null;setTimeout(()=>nestOpen(fs).catch(e=>toast('Lỗi đọc nesting: '+(e.message||e),'err',7000)),50)}},20));
 }
 const rowsCache={};
 function sheetRows(name){
@@ -1044,8 +1049,10 @@ $('#hHelp').onclick=()=>modal('Hướng dẫn – Phiếu xuất vật tư',`<ol
 <li><b>C. Xem &amp; in:</b> <b>In / Lưu PDF</b> (Chrome: Lưu dưới dạng PDF, A4, lề Không) hoặc <b>Xuất Excel</b>.</li>
 <li><b>File nesting → phiếu:</b> bấm <b>📐 File nesting → phiếu</b> (hoặc kéo thả 1 hay nhiều file PDF nesting vào trang). Công cụ đọc độ dày, mác, khổ tấm và số tấm (Bystronic Job list, file nesting "Thông tin tấm", file STOCK DETAILS), tìm dòng tấm cùng Job trong MR đang mở để lấy Mã hạng mục và Heat, rồi tạo phiếu.</li>
 <li><b>Chữ ký:</b> ở bước B, mục <b>Chữ ký</b> lấy ảnh chữ ký từ thư viện của công cụ <b>Ký duyệt bản vẽ</b> trên cùng máy. Chữ ký người lập phiếu tự đóng; chữ ký người duyệt, thủ kho, người nhận chỉ đóng khi tích <b>Đóng chữ ký</b>.</li>
-<li>Bấm <b>Lưu phiếu</b> để giữ trong mục <b>D. Lịch sử</b>; số phiếu tự tăng cho phiếu sau.</li></ol>
-<p class="small muted">Mọi dữ liệu nằm trong trình duyệt này trên máy này, không gửi đi đâu.</p>`);
+<li>Bấm <b>Lưu phiếu</b> để giữ trong mục <b>D. Lịch sử</b>; số phiếu tự tăng cho phiếu sau.</li>
+<li><b>Nối với AI Mail:</b> trong AI Mail (màn J. Phiếu xuất) bấm <b>📐 Lập phiếu bằng tool Phiếu xuất</b>. Tool mở ở tab mới, tự nạp PDF nesting và MR mới nhất từ mail. Lập phiếu như mọi khi rồi bấm <b>✉ Gửi phiếu về AI Mail</b> (thanh xanh trên cùng hoặc bước C): AI Mail lưu phiếu PDF vào thư mục job và tạo nháp gửi người ký, mail chỉ đi khi bạn duyệt trong AI Mail.</li>
+<li><b>⬇ Tải PDF</b> (bước C): tạo tệp PDF A4 giống bản in, kèm chữ ký đã đóng.</li></ol>
+<p class="small muted">Mọi dữ liệu nằm trong trình duyệt này trên máy này. Chỉ khi bạn bấm <b>Gửi phiếu về AI Mail</b>, tệp phiếu được gửi sang đúng tab AI Mail đã mở tool này.</p>`);
 
 /* ---------- Khởi động ---------- */
 /* ---------- File nesting PDF → phiếu xuất tấm ---------- */
@@ -1108,7 +1115,7 @@ function nestDialog(){
       <td class="r"><input class="n" data-nq="${k}" value="${esc(x.qty)}" style="width:56px;text-align:right"></td>
       <td><select data-nk="${k}" style="max-width:420px"><option value="">— không lấy từ MR (chỉ ghi mô tả) —</option>${x.c.map(c=>`<option value="${c.o.i}" ${String(c.o.i)===x.pick?'selected':''}>${esc((c.o.item||'(không mã)')+' · '+(c.o.heat||'-')+' · tồn '+fmtN(c.o.qty)+' · '+(c.o.job||'')+(c.sameJob?'':' (Job khác)')+(c.gok?'':' (mác khác)')+' · '+c.o.desc)}</option>`).join('')}</select>${x.c.length?'':`<div class="muted small">${noMr?'':'MR không có tấm này'}</div>`}</td></tr>`}).join('')+
    `</tbody></table></div>
-   <div class="bar" style="margin-top:10px"><label class="inl">Job phiếu <input id="nJob" value="${esc(jobs[0]||$('#f_job').value||'')}" style="width:110px"></label>${jobs.length>1?`<span class="small" style="color:var(--warn)">Các file thuộc ${jobs.length} Job: ${esc(jobs.join(', '))}</span>`:''}
+   <div class="bar" style="margin-top:10px"><label class="inl">Job phiếu <input id="nJob" value="${esc(jobs[0]||(LINK.flow&&LINK.flow.job)||$('#f_job').value||'')}" style="width:110px"></label>${jobs.length>1?`<span class="small" style="color:var(--warn)">Các file thuộc ${jobs.length} Job: ${esc(jobs.join(', '))}</span>`:''}
     <span class="small muted">${nOn} tấm xuất${nDel?` · ${nDel} tấm bỏ`:''}</span>
     <span class="grow"></span><button id="nAdd" ${D.lines.length?'':'hidden'}>Thêm vào phiếu đang lập (${D.lines.length} dòng)</button><button class="pri" id="nNew">Tạo phiếu mới</button></div>`;
    box.querySelectorAll('[data-ndel]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.ndel].del=true;draw()});
@@ -1122,7 +1129,7 @@ function nestDialog(){
   const finish=(fresh)=>{const L=build();if(!L.length){toast('Không có tấm nào để đưa vào phiếu (mọi tấm đã bị bỏ)','warn');return}
     const job=$('#nJob').value.trim();
     if(fresh){if(D.lines.length&&!D.histId&&!confirm('Phiếu đang lập chưa lưu vào lịch sử. Bỏ phiếu đó và tạo phiếu mới từ file nesting?'))return;D=blankDraft()}
-    D.lines.push(...L);if(job&&(fresh||!D.job))D.job=job;
+    D.lines.push(...L);if(job&&(fresh||!D.job))D.job=job;if(LINK.flow)D.aimailFlow=LINK.flow.flowId;
     save(LS.draft,D);closeModal();go('B');renderStock();
     const miss=L.filter(l=>!l.item).length;toast(`Đã đưa ${L.length} dòng tấm từ ${NEST.length} file nesting vào phiếu`+(miss?` · ${miss} dòng chưa có Mã hạng mục / Heat`:''),miss?'warn':'ok',5000)};
   draw();
@@ -1130,7 +1137,124 @@ function nestDialog(){
 $('#nestFile').onchange=e=>{const fs=[...e.target.files];e.target.value='';nestOpen(fs).catch(err=>toast('Lỗi đọc nesting: '+(err.message||err),'err',7000))};
 $('#aNest').onclick=()=>$('#nestFile').click();$('#bNest').onclick=()=>$('#nestFile').click();
 
-showSet();renderSlip();renderStock();loadSigLib();
+
+/* ---------- PDF phiếu (v1.5): chụp đúng các trang phiếu như bản in → PDF A4 ---------- */
+const PDFLIBS={h2c:'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',jspdf:'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'};
+async function slipPdf(d){
+  if(!window.html2canvas)await loadScript(PDFLIBS.h2c);
+  if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(PDFLIBS.jspdf);
+  const host=document.createElement('div');host.setAttribute('aria-hidden','true');
+  host.style.cssText='position:fixed;left:-12000px;top:0;width:210mm;background:#fff;z-index:-1';
+  host.innerHTML=sheetsHTML(d);document.body.appendChild(host);
+  try{
+    await Promise.all([...host.querySelectorAll('img')].map(im=>im.complete?0:new Promise(r=>{im.onload=im.onerror=r;setTimeout(r,4000)})));
+    if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait',compress:true});
+    const sheets=[...host.querySelectorAll('.sheet')];
+    for(let i=0;i<sheets.length;i++){const sh=sheets[i];sh.style.margin='0';sh.style.boxShadow='none';sh.style.minHeight='296mm';
+      const c=await window.html2canvas(sh,{scale:2.5,backgroundColor:'#ffffff',logging:false,useCORS:true,windowWidth:900});
+      if(i)pdf.addPage('a4','portrait');
+      let w=210,h=210*c.height/c.width;if(h>297){h=297;w=297*c.width/c.height}
+      pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,0,w,h,undefined,'FAST')}
+    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.5'});
+    return pdf.output('arraybuffer');
+  }finally{host.remove()}
+}
+function dlBuf(buf,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function downloadPdf(btn){
+  saveDraft();if(!D.lines.length&&!confirm('Phiếu chưa có dòng vật tư. Vẫn tạo PDF?'))return;
+  const old=btn?btn.textContent:'';if(btn){btn.disabled=true;btn.textContent='Đang tạo PDF…'}
+  try{const buf=await slipPdf(D);dlBuf(buf,fname(D)+'.pdf');toast('Đã tạo '+fname(D)+'.pdf','ok')}
+  catch(e){toast('Không tạo được PDF: '+(e.message||e)+'. Dùng 🖨 In / Lưu PDF thay thế.','err',8000)}
+  finally{if(btn){btn.disabled=false;btn.textContent=old}}
+}
+$('#btnPdf').onclick=()=>downloadPdf($('#btnPdf'));$('#linkPdf').onclick=()=>downloadPdf($('#linkPdf'));
+
+/* ---------- Nối với AI Mail (v1.5) ----------
+   AI Mail (Apps Script) mở trang này ở tab mới với #aimail=<mã phiên>. Hai bên nói chuyện bằng postMessage:
+   tool → pxk-hello; AI Mail → pxk-load (PDF nesting + MR); tool → pxk-got; tool → pxk-slip (phiếu PDF); AI Mail → pxk-ack.
+   Chỉ nhận tin từ đúng cửa sổ đã mở trang này (window.opener), từ khung Apps Script (*.googleusercontent.com), đúng mã phiên. */
+const LINK={token:'',origin:'',flow:null,loaded:false,timer:0,pendingNest:null,files:null,ackT:0,sending:false};
+const LK='pxk_aimail';
+function linkSave(){try{sessionStorage.setItem(LK,JSON.stringify({token:LINK.token,origin:LINK.origin,flow:LINK.flow,loaded:LINK.loaded}))}catch(e){}}
+function linkBar(kind,html){const b=$('#linkBar');b.hidden=false;b.className='no-print '+(kind||'');$('#linkTxt').innerHTML=html;
+  const on=kind===''&&!!LINK.flow;$('#linkSend').hidden=!on;$('#btnMail').hidden=!on;$('#linkNest').hidden=!(on&&LINK.files&&LINK.files.length)}
+function flowTxt(){const f=LINK.flow||{};return `🔗 Nối với <b>AI Mail</b> · quy trình <b>${esc(f.job||'?')}</b>${f.subject?' · '+esc(f.subject):''}${f.slipNo&&f.status==='SLIP_DRAFTED'?` · đã có phiếu ${esc(f.slipNo)} (gửi phiếu mới sẽ thay phiếu cũ)`:''}`}
+function okOrigin(o){let h='';try{h=new URL(o).hostname}catch(e){}return /\.googleusercontent\.com$/.test(h)}
+function aimailInit(){
+  let tok='',st=null;const m=/(?:^|[#&])aimail=([a-f0-9]{24,64})/.exec(location.hash);
+  if(m){tok=m[1];try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+  try{st=JSON.parse(sessionStorage.getItem(LK)||'null')}catch(e){}
+  if(!tok&&st&&st.token){Object.assign(LINK,{token:st.token,origin:st.origin||'',flow:st.flow||null,loaded:!!st.loaded})}
+  else if(tok){LINK.token=tok;linkSave()}
+  if(!LINK.token)return;
+  if(!window.opener){linkBar('off','Tab này không còn nối với AI Mail (AI Mail đã đóng hoặc tải lại). Mở lại từ AI Mail: màn J, bấm <b>📐 Lập phiếu bằng tool Phiếu xuất</b>. Phiếu đang lập vẫn giữ nguyên.');return}
+  if(LINK.loaded&&LINK.flow){linkBar('',flowTxt()+' · phiếu đang lập vẫn giữ nguyên.');hello(true);return}
+  linkBar('wait','🔗 Đang nhận PDF nesting và MR từ AI Mail…');
+  let n=0;LINK.timer=setInterval(()=>{if(LINK.loaded||!window.opener){clearInterval(LINK.timer);return}hello(false);
+    if(++n>120){clearInterval(LINK.timer);linkBar('off','AI Mail chưa gửi dữ liệu sang (có thể đang bận lấy file MR lớn). Bấm lại <b>📐 Lập phiếu bằng tool Phiếu xuất</b> trong AI Mail.')}},1000);
+  hello(false);
+}
+function hello(have){try{window.opener.postMessage({type:'pxk-hello',token:LINK.token,have:!!have,v:1},LINK.origin||'*')}catch(e){}}
+window.addEventListener('message',e=>{
+  const d=e.data;if(!LINK.token||!d||typeof d!=='object'||d.token!==LINK.token)return;
+  if(!window.opener||e.source!==window.opener||!okOrigin(e.origin))return;
+  if(LINK.origin&&e.origin!==LINK.origin)return;
+  if(d.type==='pxk-load')aimailLoad(d,e.origin).catch(err=>toast('Lỗi nhận dữ liệu từ AI Mail: '+(err.message||err),'err',8000));
+  else if(d.type==='pxk-ack')aimailAck(d);
+});
+const cleanStr=(v,n)=>String(v==null?'':v).slice(0,n||200);
+async function aimailLoad(d,origin){
+  if(LINK.loaded&&LINK.files)return;
+  LINK.loaded=true;clearInterval(LINK.timer);LINK.origin=origin;
+  const f=d.flow||{};LINK.flow={flowId:cleanStr(f.flowId,80),status:cleanStr(f.status,30),job:cleanStr(f.job,40),subject:cleanStr(f.subject,200),slipNo:cleanStr(f.slipNo,80),signer:cleanStr(f.signer,60)};
+  linkSave();try{window.opener.postMessage({type:'pxk-got',token:LINK.token},origin)}catch(e){}
+  const files=(Array.isArray(d.files)?d.files:[]).filter(x=>x&&x.data instanceof ArrayBuffer&&x.data.byteLength>0).slice(0,40)
+    .map(x=>{const buf=x.data;return {name:cleanStr(x.name,180).replace(/[\\/]/g,'_')||'nesting.pdf',type:'application/pdf',size:buf.byteLength,arrayBuffer:()=>Promise.resolve(buf.slice(0))}});
+  LINK.files=files;
+  linkBar('',flowTxt()+` · ${files.length} PDF nesting`+(d.mr&&d.mr.data?' · MR '+esc(cleanStr(d.mr.name,120)):''));
+  if(d.mr&&d.mr.data instanceof ArrayBuffer){go('A');await openBuf(d.mr.data,cleanStr(d.mr.name,180)||'MR.xlsm','AI Mail (mail MR)')}
+  const keep=D.aimailFlow===LINK.flow.flowId&&D.lines.length;
+  if(keep){toast('Phiếu đang lập cho quy trình này vẫn còn. Bấm ✉ Gửi phiếu về AI Mail khi xong, hoặc 📐 Đọc lại nesting.','ok',8000);go('B');return}
+  if(!files.length){toast('AI Mail không gửi kèm PDF nesting nào.','warn',6000);return}
+  if(!MR.stock.length){LINK.pendingNest=files;toast('AI Mail không gửi được MR'+(d.mrError?' ('+cleanStr(d.mrError,160)+')':'')+'. Chọn MR từ Kho Job, tool sẽ mở nesting ngay sau đó.','warn',9000);go('A');$('#aKho').click();return}
+  await nestOpen(files);
+}
+$('#linkNest').onclick=()=>{if(LINK.files&&LINK.files.length)nestOpen(LINK.files).catch(e=>toast('Lỗi đọc nesting: '+(e.message||e),'err',7000))};
+async function aimailSend(btn){
+  const f=LINK.flow;if(!f||!LINK.origin){toast('Tab này chưa nối với AI Mail','warn');return}
+  if(!window.opener||window.opener.closed){linkBar('off','Tab AI Mail đã đóng hoặc tải lại nên không gửi về được. Mở lại từ AI Mail (màn J, bấm <b>📐 Lập phiếu bằng tool Phiếu xuất</b>): phiếu đang lập vẫn giữ, chỉ cần bấm Gửi lại. Hoặc bấm <b>⬇ Tải PDF</b> rồi nhận tệp ở AI Mail.');return}
+  if(LINK.sending)return;
+  saveDraft();
+  if(!D.lines.length){toast('Phiếu chưa có dòng vật tư.','warn');return}
+  if(hasErr()&&!confirm('Phiếu còn cảnh báo đỏ (xem bước B). Vẫn gửi về AI Mail?'))return;
+  if(D.job&&f.job&&!jobEq(D.job,f.job)&&!confirm(`Phiếu ghi Job ${D.job}, còn quy trình bên AI Mail là ${f.job}. Vẫn gửi?`))return;
+  let replace=false;
+  if(f.status==='SLIP_DRAFTED'){if(!confirm(`Quy trình này đã có phiếu ${f.slipNo||''} và nháp mail gửi người ký chưa đi. Thay bằng phiếu ${D.no}? Nháp cũ sẽ bị hủy.`))return;replace=true}
+  else if(f.status&&!['DETECTED','NEED_FILES','REVIEW'].includes(f.status)){toast('Quy trình bên AI Mail đã qua bước lập phiếu, không nhận phiếu mới.','err',7000);return}
+  LINK.sending=true;const bs=[$('#linkSend'),$('#btnMail')];bs.forEach(b=>{b.disabled=true});
+  linkBar('wait',flowTxt()+' · <b>Đang tạo PDF phiếu '+esc(D.no)+'…</b>');
+  try{
+    const pdf=await slipPdf(D);
+    D.aimailFlow=f.flowId;saveHist();
+    const meta={no:D.no,job:D.job,project:D.project,drawing:D.drawing,req:D.req,appr:D.appr,store:D.store,keeper:D.keeper,recv:D.recv,date:D.reqDate,
+      lines:D.lines.map(l=>({desc:l.desc,item:l.item,heat:l.heat,qReq:l.qReq,unit:l.unit,qIss:l.qIss,remark:l.remark,srcJob:l.srcJob||''}))};
+    linkBar('wait',flowTxt()+' · <b>Đang gửi phiếu '+esc(D.no)+' về AI Mail…</b>');
+    window.opener.postMessage({type:'pxk-slip',token:LINK.token,flowId:f.flowId,replace,meta,name:fname(D)+'.pdf',pdf},LINK.origin,[pdf]);
+    clearTimeout(LINK.ackT);
+    LINK.ackT=setTimeout(()=>{LINK.sending=false;bs.forEach(b=>{b.disabled=false});
+      linkBar('off','AI Mail chưa trả lời sau 2 phút. Xem màn J trong AI Mail: nếu chưa có phiếu, bấm Gửi lại, hoặc <b>⬇ Tải PDF</b> rồi nhận tệp ở AI Mail.');$('#linkSend').hidden=false},120000);
+  }catch(e){LINK.sending=false;bs.forEach(b=>{b.disabled=false});linkBar('',flowTxt());toast('Không tạo được PDF để gửi: '+(e.message||e),'err',9000)}
+}
+function aimailAck(d){
+  clearTimeout(LINK.ackT);LINK.sending=false;[$('#linkSend'),$('#btnMail')].forEach(b=>{b.disabled=false});
+  if(d.ok){LINK.flow.status=cleanStr(d.status,30)||'SLIP_DRAFTED';LINK.flow.slipNo=cleanStr(d.slipNo,80);linkSave();
+    linkBar('','✔ '+esc(cleanStr(d.msg,400))+' Bạn có thể đóng tab này.');$('#linkSend').hidden=true;$('#btnMail').hidden=true;toast('AI Mail đã nhận phiếu '+LINK.flow.slipNo,'ok',8000)}
+  else{linkBar('',flowTxt());toast('AI Mail chưa nhận phiếu: '+cleanStr(d.msg,300),'err',10000)}
+}
+$('#linkSend').onclick=()=>aimailSend();$('#btnMail').onclick=()=>aimailSend();
+
+showSet();renderSlip();renderStock();loadSigLib();aimailInit();
 })();
 </script>
 </body>
