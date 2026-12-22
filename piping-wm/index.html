@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIPING WM AM 1.4.0-beta</title>
+<title>PIPING WM AM 1.4.1-beta</title>
 <meta name="claude:search" content="Công cụ tạo Weld Map (WM) cho spool đường ống từ bản vẽ ISO / AFC dạng PDF và file MTO Excel. Người dùng nạp bản vẽ, tool tự đặt số mối hàn, piecemark, tên spool, tính cut length, rồi xuất WM PDF, DXF và Excel. Giao diện nhiều bước với khung xem bản vẽ và chỉnh sửa kiểu CAD.">
 <style>/* theme taken from the user's Weld Map Generator (JEN-AEC-TP v2.47): light + dark */
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--head:#0f1d33;--auto:#e8590c}
@@ -408,7 +408,7 @@ body.dark footer .log{color:#5fd38a}
 </head>
 <body class="dark">
 <header>
-  <div class="brand">PIPING WM AM <small>v1.4.0-beta · HTML · AL-5627 · CAD</small></div>
+  <div class="brand">PIPING WM AM <small>v1.4.1-beta · HTML · AL-5627 · CAD</small></div>
   <span class="mode" id="hdrInfo">Chưa có dữ liệu</span>
   <div class="act">
     <button id="hUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="hRedo" title="Làm lại (Ctrl+Y)">↷</button>
@@ -851,6 +851,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 /* ============================================================
  * MTO PARSER
  *  - GE multi-level BOM (columns AM / LOCATION / UNIT / Level / MLI / PF1..PF5 /
+ *    or a per-module BOM without AM / LOCATION / UNIT – v1.4.1 /
  *    Part Name / Qty / UOM / Type / Document Name / Description / Part Type ...)
  *  - Generic flat MTO (Line, Spool, Size, Description, Material, Sch, Qty, Unit)
  * Input: array-of-arrays (sheet rows). Output: normalised project model.
@@ -878,7 +879,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   /** Header info lines above the table (JOB / Project / BOM Revision / Skid Qty / MLI / PE) */
   function headInfo(rows, hi) {
     const info = {};
-    for (let i = 0; i < hi; i++) { const r = rows[i] || []; for (let j = 0; j < r.length - 1; j++) { const k = S(r[j]); if (k && S(r[j + 1]) && /[A-Z]/i.test(k) && k.length < 20) info[k.replace(/\s+$/, '')] = S(r[j + 1]); } }
+    for (let i = 0; i < hi; i++) { const r = rows[i] || []; for (let j = 0; j < r.length - 1; j++) { const k = S(r[j]); if (k && S(r[j + 1]) && /[A-Z]/i.test(k) && k.length < 20) { info[k.replace(/\s+/g, ' ')] = S(r[j + 1]); j++; } } }
+    // v1.4.1: normalised fields of a per-module GE BOM (AM30 …): JOB / BOM Revision / MLI / Project / Skid Qty / PE
+    const pick = re => { const k = Object.keys(info).find(x => re.test(x)); return k ? info[k] : ''; };
+    info._job = pick(/^JOB\b/i); info._bomRev = pick(/^BOM\s*REV/i); info._project = pick(/^PROJECT/i); info._pe = pick(/^PE$/i);
+    info._mli = pick(/^MLI$/i); info._am = (info._mli.match(/\bAM\s*\d+\w*/i) || [''])[0].replace(/\s+/g, '').toUpperCase();
+    info._skidQty = N(pick(/^SKID\s*Q/i)) || 0;
     return info;
   }
 
@@ -889,19 +895,29 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       am: colIdx(hdr, ['AM']), loc: colIdx(hdr, ['LOCATION']), unit: colIdx(hdr, ['UNIT']), level: colIdx(hdr, ['LEVEL']), mli: colIdx(hdr, ['MLI']),
       pf: [1, 2, 3, 4, 5].map(k => colIdx(hdr, ['PF' + k])), part: colIdx(hdr, ['PART NAME']), prev: colIdx(hdr, ['PART REVISION']), qty: colIdx(hdr, ['QTY']),
       uom: colIdx(hdr, ['UOM']), type: colIdx(hdr, ['TYPE']), doc: colIdx(hdr, ['DOCUMENT NAME']), drev: colIdx(hdr, ['DOCUMENT REVISION']),
-      desc: colIdx(hdr, ['DESCRIPTION']), ptype: colIdx(hdr, ['PART TYPE']), vendor: colIdx(hdr, ['VENDOR']), vtr: colIdx(hdr, ['VENDOR TRACKER']), rem: colIdx(hdr, ['REMARKS'])
+      desc: colIdx(hdr, ['DESCRIPTION']), ptype: colIdx(hdr, ['PART TYPE']), vendor: colIdx(hdr, ['VENDOR']), vtr: colIdx(hdr, ['VENDOR TRACKER']), rem: colIdx(hdr, ['REMARKS', 'REMARK'])
     };
     const info = headInfo(rows, hi);
+    // v1.4.1: per-module BOM (JEN BOM / ALPHA BOM of one AM, e.g. AM30) has no AM / LOCATION / UNIT columns:
+    // AM comes from the "MLI  AM30 7HA.03" line above the table (else the level-1 row), UNIT = Skid Qty.
+    const noAm = c.am < 0;
+    let amDef = info._am;
+    if (noAm && !amDef) { const r1 = rows.slice(hi + 1).find(r => r && N(r[c.level]) === 1 && S(r[c.mli])); amDef = r1 ? S(r[c.mli]).toUpperCase() : 'AM'; }
+    const unitDef = info._skidQty || 1;
+    if (noAm) info._perModule = true;
+    // per-module BOM: MLI / PF cells typed as numbers in Excel (format 0000) come in as 909, 2 … – keep the 4-digit text the BOM shows
+    const T4 = v => (noAm && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 10000) ? String(v).padStart(4, '0') : S(v);
     const parts = []; let last = null;
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i]; if (!r) continue;
-      const am = S(r[c.am]); if (!am) continue;
-      const pfs = c.pf.map(k => S(r[k]));
-      const path = [S(r[c.mli]), ...pfs].filter(Boolean);
+      if (noAm && !S(r[c.level]) && !S(r[c.mli])) continue;
+      const am = noAm ? amDef : S(r[c.am]); if (!am) continue;
+      const pfs = c.pf.map(k => T4(r[k]));
+      const path = [T4(r[c.mli]), ...pfs].filter(Boolean);
       const typ = S(r[c.type]);
       if (/^Part$/i.test(typ) && S(r[c.part])) {
         last = {
-          row: i + 1, am, location: S(r[c.loc]), unit: N(r[c.unit]) || 1, level: N(r[c.level]), mli: S(r[c.mli]), path, pathKey: path.join('-'),
+          row: i + 1, am, location: S(r[c.loc]), unit: c.unit >= 0 ? (N(r[c.unit]) || 1) : unitDef, level: N(r[c.level]), mli: T4(r[c.mli]), path, pathKey: path.join('-'),
           item: pfs.filter(Boolean).slice(-1)[0] || '', part: S(r[c.part]), rev: S(r[c.prev]), qty: N(r[c.qty]), uom: S(r[c.uom]), desc: S(r[c.desc]),
           partType: S(r[c.ptype]), vendor: S(r[c.vendor]), vendorTracker: S(r[c.vtr]), remarks: S(r[c.rem]), docs: []
         };
@@ -3850,6 +3866,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       S.mto = { name: f.name, buf, sheets };
       const sel = $('selSheet'); sel.innerHTML = sheets.map(s => `<option>${esc(s)}</option>`).join(''); sel.disabled = false; $('btnReadSheet').disabled = false;
       sel.value = sheets.find(s => /^JEN\d+_/i.test(s)) || sheets.find(s => /BOM|MTO/i.test(s)) || sheets[0];
+      if (!sheets.some(s => /^JEN\d+_/i.test(s) || /BOM|MTO/i.test(s)) && sheets.length > 1 && sheets[0] !== 'CSV') { // v1.4.1: no named sheet – take the one with the most rows
+        try { const wb = XLSX.read(buf, { type: 'array' }); let best = sel.value, n = -1; sheets.forEach(s => { const ref = (wb.Sheets[s] || {})['!ref']; const k = ref ? XLSX.utils.decode_range(ref).e.r : 0; if (k > n) { n = k; best = s; } }); sel.value = best; } catch (e) { }
+      }
       log('INFO', 'MTO ' + f.name + ': ' + sheets.length + ' sheet');
       busy(false); await readSheet();
     } catch (err) { busy(false); log('ERROR', 'Không đọc được MTO: ' + err.message); modal('<b>Lỗi đọc MTO:</b> ' + esc(err.message)); }
@@ -3867,13 +3886,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       S.rows = rows; S.sheetName = name;
       parseModel();
       const m = S.model;
+      // v1.4.1: per-module BOM (AM30 …) – take Job from the BOM's JOB line
+      const bi = m.info || {};
+      if (bi._perModule && bi._job && $('s_job').value.trim() !== bi._job) { const old = $('s_job').value.trim(); $('s_job').value = bi._job; saveSettings(); log('INFO', `Job lấy từ BOM: ${bi._job}` + (old ? ` (trước là ${old})` : '')); }
       const ams = [...new Set(m.spools.map(s => s.am))];
       const pairs = new Set(m.spools.map(s => s.am + '|' + s.location));
       $('selAm').innerHTML = ams.map(a => `<option>${esc(a)}</option>`).join(''); $('selAm').disabled = false;
       const locGuess = m.locations.find(l => name.toUpperCase().includes(String(l).toUpperCase())) || '';
       $('selAm').value = ams.find(a => pairs.has(a + '|' + locGuess)) || ams[0] || '';
       fillLoc(locGuess);
-      $('mtoInfo').innerHTML = `${esc(S.mto.name)} / <b>${esc(name)}</b>: ${rows.length} dòng, ${m.spools.length} spool, ${m.supports.length} support (mọi AM / location).`;
+      const bomTxt = bi._perModule ? ` · BOM ${esc(bi._am || '')}${bi._job ? ' Job <b>' + esc(bi._job) + '</b>' : ''}${bi._project ? ' – ' + esc(bi._project) : ''}${bi._bomRev ? ' · Rev ' + esc(bi._bomRev) : ''} · ${bi._skidQty || 1} skid (UNIT)` : '';
+      $('mtoInfo').innerHTML = `${esc(S.mto.name)} / <b>${esc(name)}</b>: ${rows.length} dòng, ${m.spools.length} spool, ${m.supports.length} support (mọi AM / location)${bomTxt}.`;
+      if (!m.parts.length) log('WARN', 'Sheet "' + name + '" không có dòng Part nào – kiểm tra đúng sheet BOM chưa.');
       $('btnRun').disabled = false;
       busy(false); badges();
       if (S.pending) applySession(S.pending);
@@ -5341,7 +5365,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const fonts = { reg: await out.embedFont(PDFLib.StandardFonts.Helvetica), bold: await out.embedFont(PDFLib.StandardFonts.HelveticaBold) };
       const P = proj(); let n = 0, skipped = [];
       for (const { u, st } of list) { n++; busy(true, `Đang tạo WM PDF ${n}/${list.length}: ${u.key}`); if (n % 4 === 0) await tick(); if (!st.view) skipped.push(u.key + (st.src ? ' (' + st.src.name + ' tờ ' + st.src.page + ')' : '')); PA.WM.addPdfPage(PDFLib, out, u, st, P, fonts, sheetNoOf(u, st)); }
-      out.setTitle('Weld map ' + fileBase()); out.setCreator('Piping WM Tool 1.4.0-beta'); out.setProducer('pdf-lib');
+      out.setTitle('Weld map ' + fileBase()); out.setCreator('Piping WM Tool 1.4.1-beta'); out.setProducer('pdf-lib');
       const bytes = await out.save();
       const name = UL.length === 1 ? PA.WM.wmNo(UL[0], P) + '.pdf' : (P.job || 'JOB') + '-WM-' + (P.am || 'AM') + '.pdf';
       download(name, new Blob([bytes], { type: 'application/pdf' }));
@@ -5427,7 +5451,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     try {
       const out = await PDFLib.PDFDocument.create(); const fonts = { reg: await out.embedFont(PDFLib.StandardFonts.Helvetica), bold: await out.embedFont(PDFLib.StandardFonts.HelveticaBold) };
       sh.sheets.forEach(s => { const pg = out.addPage([sh.W, sh.H]); PA.CAD.toPdf(PDFLib, pg, s.all, fonts.reg, { bold: fonts.bold }); });
-      out.setTitle('Pipe cutting plan ' + fileBase()); out.setCreator('Piping WM Tool 1.4.0-beta'); out.setProducer('pdf-lib');
+      out.setTitle('Pipe cutting plan ' + fileBase()); out.setCreator('Piping WM Tool 1.4.1-beta'); out.setProducer('pdf-lib');
       const bytes = await out.save(), P = proj(), name = (P.job || 'JOB') + '-' + (P.am || 'AM') + '_Cutting_Plan.pdf';
       download(name, new Blob([bytes], { type: 'application/pdf' })); log('INFO', `Cutting plan PDF: ${sh.sheets.length} tờ → ${name}`); toast('Đã xuất ' + name, 'ok');
     } catch (err) { console.error(err); modal('Lỗi tạo PDF cutting plan: ' + esc(err.message)); }
@@ -5460,7 +5484,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function saveProject() {
     if (!S.ran) return;
     const wm = {}; Object.entries(S.wm).forEach(([id, st]) => { const c = Object.assign({}, st); if (c.view) { c.view = Object.assign({}, c.view); if (!c.view.edited) delete c.view.ents; } delete c.afcFrame; delete c.afcTried; wm[id] = c; });
-    const j = { format: 'piping-wm-session', version: '1.4.0-beta', saved: new Date().toISOString(), mto: S.mto && S.mto.name, sheet: S.sheetName, am: $('selAm').value, location: $('selLoc').value, settings: settings(), bend: $('oBend').checked, cut: $('oCut').checked, viewPref: $('oView').value, frameSrc: $('oFrame').value, cutOpt: S.cutOpt, lib: S.lib, spec: PA.Codes.currentOverrides(), edits: S.edits, frame: S.frame, xedits: S.xedits, wm };
+    const j = { format: 'piping-wm-session', version: '1.4.1-beta', saved: new Date().toISOString(), mto: S.mto && S.mto.name, sheet: S.sheetName, am: $('selAm').value, location: $('selLoc').value, settings: settings(), bend: $('oBend').checked, cut: $('oCut').checked, viewPref: $('oView').value, frameSrc: $('oFrame').value, cutOpt: S.cutOpt, lib: S.lib, spec: PA.Codes.currentOverrides(), edits: S.edits, frame: S.frame, xedits: S.xedits, wm };
     download(fileBase() + '_WM_project.json', JSON.stringify(j), 'application/json'); log('INFO', 'Đã lưu dự án');
   }
   $('btnSave').onclick = saveProject; $('btnSave2').onclick = saveProject;
@@ -5539,6 +5563,10 @@ E. BẢNG EXCEL: xem và sửa trực tiếp từng sheet trước khi xuất (�
 F. XUẤT FILE: WM PDF (vector), Excel (PIPING, SHOP, cutting list có công thức, CUTTING PIPING, CUTTING PLAN, TONG HOP, WPS, WM LIST, CHECK REPORT), DXF (mm), file dự án JSON.
 G. CUTTING PLAN: xếp các đoạn ống của mọi spool vào cây ống tiêu chuẩn (mặc định 6000 mm), riêng từng nhóm cỡ / SCH / vật liệu; xem từng tờ, xuất Excel / PDF / DXF / JSON.
 
+MỚI TRONG v1.4.1:
+   • Đọc được BOM riêng từng module của GE (sheet JEN BOM / ALPHA BOM, ví dụ AM30 7HA.02 / 7HA.03): không có cột AM / LOCATION / UNIT. AM lấy ở dòng MLI phía trên bảng (AM30), UNIT = Skid Qty (x1, x2, x4), Job lấy ở dòng JOB và tự điền vào ô Job.
+   • Cột Type / Document Name / Phase / EID đứng ở vị trí nào cũng đọc được (đọc theo tên cột). Cột Remark hay Remarks đều nhận.
+   • Ở BOM này, ô MLI / PF lưu dạng số trong Excel (909, 2…) được đọc lại thành 0909, 0002 như BOM.
 MỚI TRONG v1.4.0:
    • Chữ piecemark <n> to hơn 150% (cao 13.5 pt) trên tờ WM, PDF và DXF.
    • Piecemark tự đặt không đè lên chữ, nét vẽ hay tag khác: tìm chỗ trống gần nhất quanh vị trí muốn đặt (trên số dim, cạnh đoạn ống, cạnh balloon ống).
