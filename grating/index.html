@@ -616,8 +616,27 @@ const AV = (() => {
       out.push({v: +m[1], x: t.cx, y: t.cy, dir: r < 10 || r > 170 ? "H" : Math.abs(r - 90) < 10 ? "V" : "?"}); } return out; }
   function pageScale(texts) { const c = {}; texts.map(t => t.s).join(" ").replace(/SCALE\s*[:\-]?\s*1\s*:\s*(\d+)/gi, (m, n) => (c[n] = (c[n] || 0) + 1, m));
     const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return best ? +best[0] : 0; }
-  function tagHits(texts, tags) { const out = {}; const re = new RegExp("(?:^|[^A-Z0-9])(" + tags.map(t => t.replace(/[-]/g, "\\-")).sort((a, b) => b.length - a.length).join("|") + ")(?![0-9A-Z])");
-    for (const t of texts) { const m = t.s.match(re); if (m) (out[m[1]] ||= []).push(t); } return out; }
+  const NUMT = /^\d{1,3}$/;
+  function tagHits(texts, tags, geom) { const out = {}, alpha = tags.filter(t => !NUMT.test(t)), nums = new Set(tags.filter(t => NUMT.test(t)).map(t => String(+t)));
+    const re = alpha.length ? new RegExp("(?:^|[^A-Z0-9])(" + alpha.map(t => t.replace(/[-]/g, "\\-")).sort((a, b) => b.length - a.length).join("|") + ")(?![0-9A-Z])") : null;
+    for (const t of texts) { const m = re && t.s.match(re); if (m) { (out[m[1]] ||= []).push(t); continue; }
+      const n = nums.size && t.s.match(/^0*(\d{1,3})$/); if (n && nums.has(String(+n[1])) && (!geom || ringed(geom, t))) { const k = tags.find(x => NUMT.test(x) && +x === +n[1]); (out[k] ||= []).push(t); } }
+    return out; }
+  // text drawn inside a circle (mark balloon): curved segments at one radius all around the text centre
+  function ringed(geom, t) { const h = t.h || 6;
+    if (!geom._cv) { geom._cv = new Map(); for (const s of geom.segs) if (s.curve) { const k = Math.round((s.x1 + s.x2) / 40) + "," + Math.round((s.y1 + s.y2) / 40); if (!geom._cv.has(k)) geom._cv.set(k, []); geom._cv.get(k).push(s); } }
+    const cx = t.cx, cy = t.cy, gx = Math.round(cx / 20), gy = Math.round(cy / 20), cs = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) for (const s of geom._cv.get((gx + dx) + "," + (gy + dy)) || []) cs.push(s);
+    const ds = [...new Set(cs)].map(s => ({d: Math.hypot((s.x1 + s.x2) / 2 - cx, (s.y1 + s.y2) / 2 - cy), a: Math.atan2((s.y1 + s.y2) / 2 - cy, (s.x1 + s.x2) / 2 - cx)})).filter(o => o.d > 0.45 * h && o.d < 2.6 * h);
+    if (ds.length < 8) return false; const sorted = ds.map(o => o.d).sort((p, q) => p - q), r = sorted[sorted.length >> 1];
+    // the centre of a number is a little off the circle centre: allow 30 % of the radius
+    const on = ds.filter(o => Math.abs(o.d - r) < 0.3 * r), bins = new Set(on.map(o => Math.floor((o.a + Math.PI) / (Math.PI / 6)) % 12));
+    return on.length >= 8 && bins.size >= 10; }
+  // number balloon of a view title "GRATING PANEL (1) DETAIL": the balloon sits just left of the word DETAIL, a little above its baseline
+  function titleTags(geom, tags) { const out = [], hits = tagHits(geom.texts, tags, geom);
+    for (const D of geom.texts) { if (!/^DETAIL\b/i.test(D.s) || D.rot % 360) continue;
+      for (const tag in hits) for (const t of hits[tag]) { if (t.rot % 360) continue; const gap = D.x - (t.x + t.w); if (gap > -1 && gap < 3 * D.h && Math.abs(t.cy - D.cy) < 1.2 * D.h) out.push({tag, t, D}); } }
+    return out; }
 
   // label with underline + leader: follow the leader to the point it marks
   function leaderEnd(segs, t) {
@@ -636,7 +655,8 @@ const AV = (() => {
   function analysePlan(geom, recs) {
     const tags = recs.map(r => r.tag).filter(Boolean); if (!tags.length) return {};
     const syms = symbols(geom.segs, geom.fills); if (syms.length < 2) return {};
-    const hits = tagHits(geom.texts, tags), blobs = hatchBlobs(geom.segs), nums = numbers(geom.texts), scale = pageScale(geom.texts), MM = 25.4 / 72 * (scale || 0);
+    const hits = tagHits(geom.texts, tags, geom), ttl = new Set(titleTags(geom, tags).map(o => o.t)); for (const k in hits) hits[k] = hits[k].filter(t => !ttl.has(t));
+    const blobs = hatchBlobs(geom.segs), nums = numbers(geom.texts), scale = pageScale(geom.texts), MM = 25.4 / 72 * (scale || 0);
     const axis = geom.segs.filter(s => !s.curve && (Math.abs(s.x1 - s.x2) < 0.2 || Math.abs(s.y1 - s.y2) < 0.2));
     // every occurrence of a tag on the plan (a tag with qty > 1 may be drawn several times)
     const occ = [], pairs = [];
@@ -696,6 +716,7 @@ const AV = (() => {
       for (const tag of tags) { const m = txt.match(new RegExp("(?:^|[^A-Z0-9])" + tag.replace(/-/g, "\\-") + "\\s*DETAIL\\b", "i")); if (!m) continue;
         const it = row.it.find(t => t.s.includes(tag)) || row.it[0], lx = it.cx, ly = it.y, r = recs.find(q => q.tag === tag);
         const res = outlineAbove(geom, lx, ly, r, nums); if (res) out[tag] = res; } }
+    for (const {tag, t, D} of titleTags(geom, tags.filter(t => NUMT.test(t) && !out[t]))) { const r = recs.find(q => q.tag === tag), res = outlineAbove(geom, t.cx, Math.min(D.y, t.y), r, nums); if (res && !out[tag]) out[tag] = res; }
     // tags written inside a closed panel outline (no "DETAIL" label)
     const left = tags.filter(t => !out[t]); if (!left.length) return out;
     const hits = tagHits(geom.texts, left); if (!Object.keys(hits).length) return out;
@@ -753,7 +774,8 @@ const AV = (() => {
     const W = best.orient === "AB" ? a : b, L = best.orient === "AB" ? b : a, s = (W / best.bw + L / best.bh) / 2;
     const nearNums = nums.filter(n => n.x > best.x0 - 60 && n.x < best.x0 + best.bw + 60 && n.y > best.y0 - 60 && n.y < best.y0 + best.bh + 60).map(n => n.v);
     const snap = v => { const n = nearNums.filter(x => Math.abs(x - v) <= 1.5).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; return n !== undefined ? n : Math.round(v); };
-    const snapC = (v, T) => { if (Math.abs(v) < 1.5) return 0; if (Math.abs(v - T) < 1.5) return T; const c = nearNums.flatMap(n => [n, T - n]).filter(x => Math.abs(x - v) <= 1.5).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; return c !== undefined ? c : Math.round(v); };
+    const nn = [...new Set(nearNums)].slice(0, 60), sums = nn.flatMap((p, i) => nn.slice(i).map(q => p + q));
+    const snapC = (v, T) => { if (Math.abs(v) < 1.5) return 0; if (Math.abs(v - T) < 1.5) return T; const c = nearNums.flatMap(n => [n, T - n]).filter(x => Math.abs(x - v) <= 1.5).length ? null : sums.filter(x => x < T && Math.abs(x - v) <= 1.2).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; if (c != null) return c; const c2 = nearNums.flatMap(n => [n, T - n]).filter(x => Math.abs(x - v) <= 1.5).sort((p, q) => Math.abs(p - v) - Math.abs(q - v))[0]; return c2 !== undefined ? c2 : Math.round(v); };
     let V = best.P.map(([x, y]) => [snapC((x - best.x0) * s, W), snapC((y - best.y0) * s, L)]);
     // simplify collinear points
     V = V.filter((p, i) => { const A = V[(i + V.length - 1) % V.length], B = V[(i + 1) % V.length]; return Math.abs((p[0]-A[0])*(B[1]-A[1]) - (p[1]-A[1])*(B[0]-A[0])) > 1; });
@@ -778,6 +800,7 @@ const AV = (() => {
     const curv = geom.segs.filter(sg => sg.curve && Math.min(sg.x1, sg.x2) > best.x0 && Math.max(sg.x1, sg.x2) < best.x0 + best.bw && Math.min(sg.y1, sg.y2) > best.y0 && Math.max(sg.y1, sg.y2) < best.y0 + best.bh);
     const groups = []; for (const sg of curv) { const g = groups.find(g => Math.abs(g.x - sg.x1) < 30 && Math.abs(g.y - sg.y1) < 30 && g.pts.some(p => Math.hypot(p[0] - sg.x1, p[1] - sg.y1) < 0.6)); if (g) g.pts.push([sg.x1, sg.y1], [sg.x2, sg.y2]); else groups.push({x: sg.x1, y: sg.y1, pts: [[sg.x1, sg.y1], [sg.x2, sg.y2]]}); }
     for (const g of groups) { const gx = g.pts.map(p => p[0]), gy = g.pts.map(p => p[1]), w = Math.max(...gx) - Math.min(...gx), h = Math.max(...gy) - Math.min(...gy);
+      const gcx = (Math.max(...gx) + Math.min(...gx)) / 2, gcy = (Math.max(...gy) + Math.min(...gy)) / 2; if (geom.texts.some(t => Math.hypot(t.cx - gcx, t.cy - gcy) < w / 2)) continue;
       if (g.pts.length >= 16 && w > 1 && Math.abs(w - h) < 0.1 * w) cuts.push({kind: "hole", anchor: "XY", x: snap(((Math.max(...gx) + Math.min(...gx)) / 2 - best.x0) * s), y: snap(((Math.max(...gy) + Math.min(...gy)) / 2 - best.y0) * s), w: snap(w * s)}); }
     const sy = symbols(geom.segs, geom.fills).filter(q => q.x > best.x0 && q.x < best.x0 + best.bw && q.y > best.y0 && q.y < best.y0 + best.bh);
     return {orient: best.orient, W, L, cuts, sym: sy.length === 1 ? sy[0].ax : null};
@@ -810,7 +833,7 @@ const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs
 const PDFJS_W = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs";
 const PDFLIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const VERSION = "2.1.3";
+const VERSION = "2.2.0";
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? (n/1024).toFixed(0)+" KB" : n+" B";
@@ -1128,7 +1151,9 @@ function rowsFromItems(items) {
   for (const r of rows) r.it.sort((a, b) => a.x - b.x);
   return rows;
 }
-const MAT_LIKE = /^(SS|S|Q|A|SA|ASTM|AISI|SUS|JIS|EN|GB)\s?-?\d|GALV|HDG|STAINLESS|ALUMIN|FRP|GRP/i;
+const MAT_LIKE = /^(?:GR\.?\s?)?(SS|S|Q|A|SA|ASTM|AISI|SUS|JIS|EN|GB)\s?-?\d|GALV|HDG|STAINLESS|ALUMIN|FRP|GRP/i;
+// plain item numbers of the MTO ITEM column (1, 2 ... 17) are grating marks too, but "32" of "32 THK GRATING" is not
+const NUM_TAG = /^\d{1,3}$/, isTagAt = (T, i) => TAG_RE.test(T[i]) || (NUM_TAG.test(T[i]) && +T[i] > 0 && !/^(MM\.?|THK\.?|MMTHK)$/i.test(T[i + 1] || "") && !/^[xX×*]$/.test(T[i - 1] || ""));
 // text of the MATERIAL cell of grating row r: texts right of the unit/size token, left of the next column, on the row or half a line above/below it
 function colMaterial(rows, r, lastTok) {
   const it = r.it, wOf = u => u.w || u.s.length * u.h * 0.55, lastI = it.findIndex(u => u.s.replace(/\s+/g, "").includes((lastTok || "").replace(/\s+/g, "")));
@@ -1150,15 +1175,15 @@ function parseGratingRows(rows, src) {
       if (/^\d+(\.\d+)?$/.test(a) && /^[xX×*]$/.test(b || "") && /^\d+(\.\d+)?$/.test(c || "")) { T.push(a + "X" + c); i += 2; continue; }
       T.push(a); }
     for (let i = 0; i < T.length; i++) {
-      if (!TAG_RE.test(T[i])) continue;
+      if (!isTagAt(T, i)) continue;
       let j = -1; for (let k = i + 1; k <= Math.min(i + 6, T.length - 1); k++) if (/GRATING/i.test(T[k])) { j = k; break; }
       if (j < 0) continue;
       const spec = T.slice(i + 1, j + 1).join(" ");
-      if (T.slice(i + 1, j).some(t => TAG_RE.test(t) && !/THK/i.test(t))) continue;
+      if (T.slice(i + 1, j).some((t, q) => (TAG_RE.test(t) && !/THK/i.test(t)) || (NUM_TAG.test(T[i]) && isTagAt(T, i + 1 + q)))) continue;
       let k = j + 1; const qty = T[k]; if (!/^\d{1,4}$/.test(qty || "")) continue; k++;
       const m = (T[k] || "").match(SIZE_RE); if (!m) continue; k++;
       let unit = ""; if (UNIT_RE.test(T[k] || "")) { unit = T[k]; k++; }
-      const kU = k; let mat = ""; if (T[k] && !(TAG_RE.test(T[k]) && /GRATING/i.test(T.slice(k + 1, k + 4).join(" ")))) { mat = T[k]; k++; if (T[k] && MATX_RE.test(T[k])) { mat += " " + T[k]; k++; } }
+      const kU = k; let mat = ""; if (T[k] && !(isTagAt(T, k) && /GRATING/i.test(T.slice(k + 1, k + 4).join(" ")))) { mat = T[k]; k++; if (T[k] && MATX_RE.test(T[k])) { mat += " " + T[k]; k++; } }
       // material cell written on 2 lines (above/below the row) or mis-read as the next column's item -> read the MATERIAL column itself
       if (!mat || /^-/.test(mat) || (TAG_RE.test(mat) && !MAT_LIKE.test(mat))) { mat = colMaterial(rows, r, T[kU - 1]); if (TAG_RE.test(T[kU] || "") && !MAT_LIKE.test(T[kU])) k = kU; }
       const thk = (spec.match(/(\d+(?:\.\d+)?)\s*(?:MM\s*)?THK/i) || [])[1] || "";
@@ -1169,25 +1194,32 @@ function parseGratingRows(rows, src) {
   return out;
 }
 // bolt / nut / washer / grating clip rows of the AFC MTO (quantities per unit): "GR203 | 1/4" BOLT | 48 | 1- 1/4" | NO'S | SS304"
-const FIX_DESC = /(\d\s*\/\s*\d\s*["”“'’]*\s*(?:HEX\s*)?(?:BOLTS?|NUTS?|WASHERS?)|\d+(?:\.\d+)?\s*THK\.?\s*(?:GRATING\s*)?CLIPS?)\s*$/i;
+const FIX_DESC = /(\d\s*\/\s*\d\s*["”“'’]*\s*(?:HEX\s*)?(?:BOLTS?|NUTS?|WASHERS?)|\d+(?:\.\d+)?\s*THK\.?\s*(?:GRATING\s*)?CLIPS?|\bM\d{1,2}\b.{0,40}?\b(?:BOLTS?|SCREWS?)(?:\s*(?:WITH|C\/W)\s*(?:NUTS?|WASHERS?)(?:\s*(?:&|AND|,|\+)?\s*(?:NUTS?|WASHERS?))?)?)\s*$/i;
 function parseFixRows(rows, src) { const out = [], all = rows.flatMap(r => r.it), wOf = u => u.w || u.s.length * u.h * 0.55;
   for (const r of rows) for (let a = 0; a < r.it.length; a++) for (let b = a; b < Math.min(a + 3, r.it.length); b++) {
     const seg = r.it.slice(a, b + 1), txt = seg.map(u => u.s.trim()).join(" ").replace(/\s+/g, " ").trim(), m = txt.match(FIX_DESC);
-    if (!m || m.index > 0 || /\bLG\b|WITH|\bx\b/i.test(txt) || out.some(o => o._it === seg[0])) continue;
+    const metric = /^M\d{1,2}\b/i.test(txt); if (!m || m.index > 0 || (!metric && /\bLG\b|WITH|\bx\b/i.test(txt)) || out.some(o => o._it === seg[0])) continue;
     const last = seg[seg.length - 1], xe = last.x + wOf(last), h = last.h, y = last.y;
     const near = all.filter(u => u.x > xe - 0.5 && Math.abs(u.y - y) <= 1.6 * h && Math.abs(u.h - h) <= 0.5 * h && u.s.trim()), qi = near.filter(u => /^\d{1,5}$/.test(u.s.trim())).sort((p, q2) => p.x - q2.x)[0];
     if (!qi) continue; const q = [, qi.s.trim()], right = near.filter(u => u.x > qi.x && Math.abs(u.y - qi.y) <= 1.0 * h).sort((p, q2) => p.x - q2.x).map(u => u.s.trim());
     const rest = right.slice(0, 7).join(" ") + " ", mm = rest.match(/^(.*?)\s*(NO'?S|NOS|PCS|EA|SETS?)\s+(.*)$/i) || rest.match(/^(.*?)\s*(-)\s+(.*)$/);
     const mat = ((mm ? mm[3] : rest).split(" ").find(t => MAT_LIKE.test(t)) || "");
-    const desc = txt.replace(/(\d)\s*\/\s*(\d)/g, "$1/$2").replace(/\s*["”“'’]+\s*/g, '" ').replace(/\s+/g, " ").trim().toUpperCase();
-    out.push({_it: seg[0], y, h, x: seg[0].x, desc, q: +q[1], len: mm ? (mm[1].replace(/[”“]/g, '"').replace(/(\d)\s*\/\s*(\d)/g, "$1/$2").replace(/\s+"/g, '"').trim() || "-") : "-", unit: mm ? mm[2].toUpperCase().replace("NOS", "NO'S") : "", mat, src: `${src.file} p.${src.page}`}); break; }
+    let desc = txt.replace(/(\d)\s*\/\s*(\d)/g, "$1/$2").replace(/\s*["”“'’]+\s*/g, '" ').replace(/\s+/g, " ").trim().toUpperCase(), len = mm ? (mm[1].replace(/[”“]/g, '"').replace(/(\d)\s*\/\s*(\d)/g, "$1/$2").replace(/\s+"/g, '"').trim() || "-") : "-";
+    // metric bolt: the cell may go on below ("WITH NUT WASHER"); the length is written in the description ("x 30 LG")
+    if (metric) { const nx = all.filter(u => u !== seg[0] && Math.abs(u.x - seg[0].x) < 3 * h && u.y < y - 0.3 * h && u.y > y - 2.2 * h && /^(WITH|C\/W|&|AND|\+)\b/i.test(u.s.trim())).sort((p, q2) => q2.y - p.y)[0];
+      if (nx && !/WITH|C\/W/i.test(desc)) desc += " " + nx.s.trim().replace(/\s+/g, " ").toUpperCase();
+      const lg = txt.match(/[xX×]\s*(\d+(?:\.\d+)?)\s*(?:MM\s*)?L(?:G|ONG)\b/i); if (lg && (len === "-" || !len)) len = lg[1]; }
+    // plain ITEM number of the MTO row (no GR.. code on the drawing) = the code
+    const itemNo = all.filter(u => /^\d{1,3}$/.test(u.s.trim()) && u.x < seg[0].x && seg[0].x - u.x < 12 * h && Math.abs(u.y - y) <= 0.9 * h).sort((p, q2) => q2.x - p.x)[0];
+    out.push({_it: seg[0], y, h, x: seg[0].x, desc, q: +q[1], len, item: itemNo ? itemNo.s.trim() : "", unit: mm ? mm[2].toUpperCase().replace("NOS", "NO'S") : "", mat, src: `${src.file} p.${src.page}`}); break; }
   // item code (GR203...) sits in a merged cell left of the descriptions: bolt + nut + washer share one code (nearest to the set's centre), a clip has its own
   // rows of other item codes (e.g. WK202 socket head bolt / spring washer of the walkway) are left out: only GR... codes are grating fixings
   const codes = all.filter(u => /^[A-Z]{1,4}\d{2,4}$/i.test(u.s.trim())), pick = (y, x, h) => codes.filter(u => u.x < x && x - u.x < 40 * h && Math.abs(u.y - y) < 6 * h).sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0];
   if (codes.some(u => /^GR/i.test(u.s.trim()))) for (let i = out.length - 1; i >= 0; i--) { const c = pick(out[i].y, out[i].x, out[i].h); if (c && !/^GR/i.test(c.s.trim())) out.splice(i, 1); }
   const set = out.filter(o => !/CLIP/i.test(o.desc)); if (set.length) { const c = pick(set.reduce((a, o) => a + o.y, 0) / set.length, Math.min(...set.map(o => o.x)), set[0].h); set.forEach(o => o.code = c ? c.s.trim().toUpperCase() : ""); }
   out.filter(o => /CLIP/i.test(o.desc)).forEach(o => { const c = pick(o.y, o.x, o.h); o.code = c ? c.s.trim().toUpperCase() : ""; });
-  return out.map(({_it, y, h, x, ...o}) => o); }
+  if (!codes.length) out.forEach(o => { if (!o.code && o.item) o.code = o.item; });
+  return out.map(({_it, y, h, x, item, ...o}) => o); }
 // bolt / nut / washer / clip lost (data restored from an older version / saved project, or read before the parser could read them):
 // read only those rows again from the AFC files that are loaded and checked; the grating table is not touched
 async function ensureFix() {
@@ -1241,7 +1273,8 @@ const SPEC_RX = {bb_size: [/BEARING\s*BARS?[\s\S]{0,20}?(\d{2,3})\s*[xX×]\s*(\d
   cb: [/(\d{1,2})\s*mm\s*SQ(?:UARE|\.)?\s*TWISTED(?:\s*CROSS\s*BARS?)?/i, m => m[1] + " SQ. TWISTED"],
   edge: [/((?:PERIPHERAL\s*)?EDGE\s*BARS?)[\s\S]{0,20}?(\d{2,3})\s*[xX×]\s*(\d{1,2}(?:\.\d)?)/i, m => m[2] + "x" + m[3]],
   serr: [/\bSERRATED\b/i, () => "SERRATED"],
-  fixing: [/(\d+(?:\.\d+)?)\s*THK\.?\s*GRATING\s*CLIPS?/i, m => m[1] + " THK GRATING CLIP"]};
+  fixing: [/(\d+(?:\.\d+)?)\s*THK\.?\s*GRATING\s*CLIPS?/i, m => m[1] + " THK GRATING CLIP"],
+  bolt: [/\b(M\d{1,2}\s*[xX×]\s*\d+(?:\.\d+)?\s*(?:MM\s*)?LG\.?\s*(?:HEX\.?\s*)?(?:HD\.?\s*)?BOLTS?(?:\s*(?:WITH|C\/W)\s*NUTS?(?:\s*(?:&|AND|,|\+)?\s*WASHERS?)?)?)/i, m => m[1].replace(/\s+/g, " ").toUpperCase()]};
 function specFromText(txt, src, out) { for (const [k, [re, f]] of Object.entries(SPEC_RX)) if (!out[k]) { const m = txt.match(re); if (m) out[k] = {v: f(m), src}; } }
 async function extractFromDxf(f) {
   const d = parseDxf(f.dxfText ?? await f.file.text()), items = [];
