@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Phiếu xuất vật tư v1.5</title>
+<title>Phiếu xuất vật tư v1.6</title>
 <style>
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;
 --pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--need:#6a3fb5;--pend:#7a8294;--head:#0f1d33;--rel:#0b5cab}
@@ -124,7 +124,7 @@ td.mtc{font-variant-numeric:tabular-nums}
 <body>
 <header class="no-print">
   <a id="hHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a>
-  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.5 · HTML</small></div>
+  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.6 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>MR KHO JOB (EXCEL · SHEET MAIN INPUT) + FILE NESTING PDF</b> → ĐẦU RA: <b>PHIẾU XUẤT VẬT TƯ MRIV (PDF A4 + EXCEL)</b></div>
   <div class="act">
     <button id="hSave" title="Lưu phiếu đang lập vào lịch sử">Lưu phiếu</button>
@@ -688,7 +688,11 @@ function renderLines(){
     l[k]=v;save(LS.draft,D);renderPreview();renderWarns();
   });
   const mv=(i,j)=>{if(j<0||j>=D.lines.length)return;[D.lines[i],D.lines[j]]=[D.lines[j],D.lines[i]];save(LS.draft,D);renderSlip()};
-  $$('#lineTbl [data-del]').forEach(b=>b.onclick=()=>{D.lines.splice(+b.dataset.del,1);save(LS.draft,D);renderSlip()});
+  $$('#lineTbl [data-del]').forEach(b=>b.onclick=()=>{const l=D.lines[+b.dataset.del];
+    /* v1.6: dòng tấm không có Mã hạng mục (MR không có vật tư) → bỏ khỏi phiếu nhưng giữ lại để AI Mail ghi vào "Tôn chưa làm phiếu xuất" */
+    if(l&&!String(l.item||'').trim()&&/plate|tấm|tôn|\bPL\b/i.test(String(l.desc||''))){D.wait=(D.wait||[]).concat([{desc:l.desc,qReq:l.qReq,srcJob:l.srcJob||D.job||'',item:''}]).slice(-50);
+      toast('Đã bỏ dòng '+l.desc+' khỏi phiếu. Khi gửi phiếu về AI Mail, tấm này vào thẻ "Tôn chưa làm phiếu xuất" ở Dashboard.','ok',6000)}
+    D.lines.splice(+b.dataset.del,1);save(LS.draft,D);renderSlip()});
   $$('#lineTbl [data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));
   $$('#lineTbl [data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
   $('#bStats').textContent=D.lines.length?D.lines.length+' dòng vật tư':'';
@@ -1156,7 +1160,7 @@ async function slipPdf(d){
       if(i)pdf.addPage('a4','portrait');
       let w=210,h=210*c.height/c.width;if(h>297){h=297;w=297*c.width/c.height}
       pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,0,w,h,undefined,'FAST')}
-    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.5'});
+    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.6'});
     return pdf.output('arraybuffer');
   }finally{host.remove()}
 }
@@ -1238,7 +1242,7 @@ async function aimailSend(btn){
     const pdf=await slipPdf(D);
     D.aimailFlow=f.flowId;saveHist();
     const meta={no:D.no,job:D.job,project:D.project,drawing:D.drawing,req:D.req,appr:D.appr,store:D.store,keeper:D.keeper,recv:D.recv,date:D.reqDate,
-      lines:D.lines.map(l=>({desc:l.desc,item:l.item,heat:l.heat,qReq:l.qReq,unit:l.unit,qIss:l.qIss,remark:l.remark,srcJob:l.srcJob||''}))};
+      lines:D.lines.map(l=>({desc:l.desc,item:l.item,heat:l.heat,qReq:l.qReq,unit:l.unit,qIss:l.qIss,remark:l.remark,srcJob:l.srcJob||''})),wait:(D.wait||[]).map(l=>({desc:l.desc,item:'',qReq:l.qReq,srcJob:l.srcJob||''}))};
     linkBar('wait',flowTxt()+' · <b>Đang gửi phiếu '+esc(D.no)+' về AI Mail…</b>');
     window.opener.postMessage({type:'pxk-slip',token:LINK.token,flowId:f.flowId,replace,meta,name:fname(D)+'.pdf',pdf},LINK.origin,[pdf]);
     clearTimeout(LINK.ackT);
