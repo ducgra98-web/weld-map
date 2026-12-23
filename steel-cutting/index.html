@@ -2429,7 +2429,8 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   // ---- v2: cột theo loại tấm + vật liệu, chữ TEN/PL/SL/VL/HN nằm trong tấm ----
   CAD.matShort = m => String(m || '').trim().replace(/^GR(ADE)?\.?\s*/i, '').toUpperCase();
   CAD.plateKind = p => { const t = p.thk != null ? +p.thk : null, perf = /PERF/i.test(p.desc || ''); return { key: (t == null ? '?' : t) + '|' + (perf ? 'P' : '') + '|' + CAD.matShort(p.material), t, perf, head: (t == null ? '?' : r1(t)) + ' THK' + (perf ? ' PERFORATED SHEET' : ''), mat: CAD.matShort(p.material) || '-' }; };
-  CAD.tagLines = (p, heat) => [['TEN: ', p.item], ['PL: ', p.desc || ''], ['SL: ', p.qty != null ? p.qty : ''], ['VL: ', CAD.matShort(p.material)], ['HN: ', heat || '']].map(([k, v]) => k + String(v == null ? '' : v).trim());
+  CAD.thkNum = p => { let t = p.thk != null && p.thk !== '' ? +p.thk : NaN; if (isNaN(t)) { const m = String(p.desc || '').match(/(\d+(?:\.\d+)?)\s*(?:MM)?\s*\.?\s*THK/i) || String(p.desc || '').match(/\bPL\s*(\d+(?:\.\d+)?)\b/i); t = m ? +m[1] : NaN; } return isNaN(t) ? (p.desc || '') : String(Math.round(t * 100) / 100); };   // dòng PL: chỉ ghi số độ dày (vd 5, 4.5, 12.7)
+  CAD.tagLines = (p, heat) => [['TEN: ', p.item], ['PL: ', CAD.thkNum(p)], ['SL: ', p.qty != null ? p.qty : ''], ['VL: ', CAD.matShort(p.material)], ['HN: ', heat || '']].map(([k, v]) => k + String(v == null ? '' : v).trim());
   const CHW = 1.0, LSP = 1.6;   // AutoCAD txt.shx: mỗi ký tự rộng ~1 lần chiều cao chữ (tính dư cho chắc nằm trong tấm)                                            // bề rộng 1 ký tự / chiều cao chữ, giãn dòng
   const pip = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
   // chọn cỡ + vị trí khối chữ sao cho nằm trọn trong biên dạng (tránh lỗ / lỗ khoét)
