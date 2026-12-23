@@ -34,7 +34,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0 · chỉ đọc ổ O:</small></div></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0.1 · chỉ đọc ổ O:</small></div></header>
 <main>
   <div class="bar" id="linkBar" hidden></div>
   <div class="card">
@@ -91,20 +91,27 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 
   var DWG = /\.(pdf|dwg|dxf)$/i, SKIP = /^(~\$|\.|thumbs\.db)/i, SKIPDIR = /^(\.|\$|~|old|superseded|backup|bak|archive)/i;
   function jobOf(path) { var m = /\b(AL|JOB)[\s_.-]*(\d{4})\b/i.exec(path); return m ? (m[1] + '-' + m[2]).toUpperCase() : path.split('\\')[0]; }
+  // Một thư mục hay tệp không đọc được (bị đổi tên/xóa lúc đang dò, đường dẫn quá dài, không có quyền) thì bỏ qua, dò tiếp.
   async function walk(dir, rel, out, depth, cnt) {
     if (depth > 7 || cnt.n > 60000) return;
-    for await (var e of dir.values()) {
-      cnt.n++;
-      if (cnt.n % 400 === 0) $('#scanMsg').textContent = 'Đang dò… ' + cnt.n + ' mục, ' + out.length + ' bản vẽ';
-      var p = rel ? rel + '\\' + e.name : e.name;
-      if (e.kind === 'directory') { if (!SKIPDIR.test(e.name)) await walk(e, p, out, depth + 1, cnt); }
-      else if (DWG.test(e.name) && !SKIP.test(e.name)) out.push({ path: p, h: e });
+    try {
+      for await (var e of dir.values()) {
+        cnt.n++;
+        if (cnt.n % 400 === 0) $('#scanMsg').textContent = 'Đang dò… ' + cnt.n + ' mục, ' + out.length + ' bản vẽ';
+        var p = rel ? rel + '\\' + e.name : e.name;
+        if (e.kind === 'directory') { if (!SKIPDIR.test(e.name)) await walk(e, p, out, depth + 1, cnt); }
+        else if (DWG.test(e.name) && !SKIP.test(e.name)) out.push({ path: p, h: e });
+      }
+    } catch (err) {
+      cnt.skip++;
+      if (cnt.skipped.length < 20) cnt.skipped.push((rel || '(gốc)') + ' – ' + (err && err.name || 'lỗi'));
+      if (!rel) throw err;   // không đọc được chính thư mục gốc: báo lỗi
     }
   }
   async function scan() {
     if (!ST.ok || ST.busy) return;
     ST.busy = true; drawRoot(); $('#result').innerHTML = '';
-    var t0 = Date.now(), out = [], cnt = { n: 0 };
+    var t0 = Date.now(), out = [], cnt = { n: 0, skip: 0, skipped: [] };
     try {
       await walk(ST.root, '', out, 1, cnt);
       var prev = await idbGet('snap'), first = !prev || prev.root !== ST.root.name;
@@ -125,8 +132,13 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
       list.sort(function (a, b) { return b.mtime - a.mtime; });
       show(list, out.length, first, prev);
       report(list, out.length, first);
-      $('#scanMsg').textContent = 'Đã dò ' + out.length + ' bản vẽ trong ' + Math.round((Date.now() - t0) / 1000) + ' giây' + (prev && !first ? ' · lần dò trước ' + dt(prev.at) : '') + '.';
-    } catch (e) { toast('Không dò được: ' + (e.message || e), 'e'); $('#scanMsg').textContent = ''; }
+      $('#scanMsg').innerHTML = esc('Đã dò ' + out.length + ' bản vẽ trong ' + Math.round((Date.now() - t0) / 1000) + ' giây' + (prev && !first ? ' · lần dò trước ' + dt(prev.at) : '') + '.') +
+        (cnt.skip ? ' <span class="w">Bỏ qua ' + cnt.skip + ' thư mục không đọc được</span> <details style="display:inline"><summary class="small">xem</summary><div class="small">' + cnt.skipped.map(esc).join('<br>') + '</div></details>' : '');
+    } catch (e) {
+      var nf = e && e.name === 'NotFoundError';
+      toast(nf ? 'Không mở được thư mục gốc trên ổ O:. Bấm Đổi thư mục và chọn lại 1. ON-GOING PROJECTS.' : 'Không dò được: ' + (e.message || e), 'e');
+      $('#scanMsg').textContent = '';
+    }
     ST.busy = false; drawRoot();
   }
   function show(list, total, first, prev) {
