@@ -34,7 +34,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0.1 · chỉ đọc ổ O:</small></div></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0.2 · chỉ đọc ổ O:</small></div></header>
 <main>
   <div class="bar" id="linkBar" hidden></div>
   <div class="card">
@@ -165,6 +165,32 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     var n = 0; LINK.timer = setInterval(function () { if (LINK.loaded || !window.opener || ++n > 120) { clearInterval(LINK.timer); return; } hello(); }, 1000); hello();
   }
   function hello() { try { window.opener.postMessage({ type: 'od-hello', token: LINK.token, v: 1 }, '*'); } catch (e) { } }
+  // v1.0.2: AI Mail xin đọc vài PDF bản vẽ AFC để tự nesting so MR. Chỉ đọc, không ghi gì lên ổ O:.
+  async function fileAt(path) {
+    var parts = String(path || '').split('\\').filter(Boolean), dir = ST.root;
+    if (!parts.length || parts.some(function (x) { return x === '..' || x === '.'; })) throw new Error('đường dẫn lạ');
+    for (var i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]);
+    return (await dir.getFileHandle(parts[parts.length - 1])).getFile();
+  }
+  window.addEventListener('message', async function (e) {
+    var d = e.data;
+    if (!d || typeof d !== 'object' || d.type !== 'od-get' || !LINK.loaded || d.token !== LINK.token) return;
+    if (!window.opener || e.source !== window.opener || e.origin !== LINK.origin || !ST.root) return;
+    var paths = (Array.isArray(d.paths) ? d.paths : []).slice(0, 8), files = [], total = 0;
+    bar('', '📐 AI Mail đang đọc ' + paths.length + ' bản vẽ của ' + esc(d.job || '') + ' để nesting… giữ tab này mở.');
+    for (var i = 0; i < paths.length; i++) {
+      if (!/\.pdf$/i.test(paths[i])) continue;
+      try {
+        var f = await fileAt(paths[i]);
+        if (total + f.size > 18 * 1048576) continue;
+        total += f.size; files.push({ name: f.name, data: await f.arrayBuffer() });
+      } catch (err) { }
+    }
+    try {
+      window.opener.postMessage({ type: 'od-files', token: LINK.token, id: String(d.id || ''), job: d.job, files: files }, LINK.origin, files.map(function (x) { return x.data; }));
+      bar('ok', '✔ Đã gửi ' + files.length + ' bản vẽ ' + esc(d.job || '') + ' để nesting. Giữ tab mở tới khi AI Mail báo xong.');
+    } catch (err) { bar('off', 'Không gửi được bản vẽ về AI Mail: ' + esc(err.message || err)); }
+  });
   window.addEventListener('message', function (e) {
     var d = e.data;
     if (!LINK.token || !d || typeof d !== 'object' || d.token !== LINK.token || d.type !== 'od-load' || LINK.loaded) return;
@@ -177,7 +203,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     try {
       window.opener.postMessage({ type: 'od-scan', token: LINK.token, root: ST.root.name, total: total, first: first, at: Date.now(),
         files: list.slice(0, 300).map(function (x) { return { job: x.job, name: x.name, path: x.path, mtime: x.mtime, size: x.size }; }) }, LINK.origin);
-      bar('ok', '✔ Đã gửi ' + list.length + ' bản vẽ mới về AI Mail. Bạn có thể đóng tab này.');
+      bar('ok', '✔ Đã gửi ' + list.length + ' bản vẽ mới về AI Mail. Giữ tab mở thêm chút: AI Mail có thể xin đọc bản vẽ AFC để tự nesting.');
     } catch (e) { bar('off', 'Không gửi được về AI Mail: ' + esc(e.message || e)); }
   }
 
