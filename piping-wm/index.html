@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIPING WM AM 1.4.1-beta</title>
+<title>PIPING WM AM 1.5.0-beta</title>
 <meta name="claude:search" content="Công cụ tạo Weld Map (WM) cho spool đường ống từ bản vẽ ISO / AFC dạng PDF và file MTO Excel. Người dùng nạp bản vẽ, tool tự đặt số mối hàn, piecemark, tên spool, tính cut length, rồi xuất WM PDF, DXF và Excel. Giao diện nhiều bước với khung xem bản vẽ và chỉnh sửa kiểu CAD.">
 <style>/* theme taken from the user's Weld Map Generator (JEN-AEC-TP v2.47): light + dark */
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--head:#0f1d33;--auto:#e8590c}
@@ -320,6 +320,12 @@ table.mini td,table.mini th{padding:2px 4px}table.mini input{min-height:24px;pad
 #wmView{flex:1;position:relative;overflow:hidden;background:#5d6673;border:1px solid var(--line);border-radius:6px;cursor:default}
 #wmView.add{cursor:crosshair}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0;box-shadow:0 2px 12px rgba(0,0,0,.45)}
+#nbWrap{position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
+#nbWrap .nbS{position:absolute;left:0;top:0;transform-origin:0 0;cursor:pointer;box-shadow:0 2px 12px rgba(0,0,0,.45);opacity:.9}
+#nbWrap .nbS:hover{opacity:1;outline:3px solid #3f7fd1}
+#nbWrap .nbS canvas{display:block;background:#fff}
+#nbWrap .nbL{position:absolute;left:0;top:-20px;color:#fff;font-size:12px;white-space:nowrap;text-shadow:0 1px 2px #000;pointer-events:none}
+#nbWrap #nbCurLbl{left:0;top:0;color:#9fd0ff;font-weight:bold}
 #cv{display:block;background:#fff}
 #ov{position:absolute;left:0;top:0;overflow:visible}
 #viewMsg{position:absolute;left:12px;top:10px;color:#fff;font-size:13px;text-shadow:0 1px 2px #000;pointer-events:none}
@@ -408,7 +414,7 @@ body.dark footer .log{color:#5fd38a}
 </head>
 <body class="dark">
 <header>
-  <div class="brand">PIPING WM AM <small>v1.4.1-beta · HTML · AL-5627 · CAD</small></div>
+  <div class="brand">PIPING WM AM <small>v1.5.0-beta · HTML · AL-5627 · CAD</small></div>
   <span class="mode" id="hdrInfo">Chưa có dữ liệu</span>
   <div class="act">
     <button id="hUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="hRedo" title="Làm lại (Ctrl+Y)">↷</button>
@@ -466,11 +472,12 @@ body.dark footer .log{color:#5fd38a}
               <label class="chk"><input type="checkbox" id="oBlack" checked> In hình 3D màu đen</label><label class="chk"><input type="checkbox" id="oArrow" checked> Mũi tên ở đầu leader</label>
               <button id="btnSetReset" class="sm">Về mặc định</button></div></div>
         </div>
-        <div class="card"><h4>Khung bản vẽ (khung Grating – SOUTHERN PETROLEUM CONSTRUCTION / ALPHA ECC)</h4>
-          <div class="small muted">Chữ trong khung áp cho mọi tờ WM. Ô để trống: PROJECT TITLE theo mẫu dự án, DRAWING NO. = số WM tự động, SHEET tự đánh "x OF n". Khung mẫu này dùng khi chọn "Khung WM: Khung mẫu ALPHA ECC", hoặc khi bản vẽ AFC dim không nhận được khung; tờ cutting plan cũng dùng khung này.</div>
+        <div class="card"><h4>Khung tên bản vẽ (khung SOUTHERN PETROLEUM CONSTRUCTION / ALPHA ECC)</h4>
+          <div class="bar" id="frmTabs"><button class="sm on" data-ft="wm">Khung Weld Map</button><button class="sm" data-ft="cut">Khung Cutting</button></div>
+          <div class="small muted" id="frmNote"></div>
           <div class="fgrid" id="frmGrid"></div>
-          <div class="subh">Bảng revision (dòng 1 nằm dưới cùng, tối đa 5 dòng)</div>
-          <table class="mini" id="revT"></table><div class="bar"><button class="sm" id="revAdd">+ Thêm dòng rev</button><label class="chk"><input type="checkbox" id="frmColor"> Giữ màu xanh của mẫu (mặc định in đen)</label><button class="sm" id="frmDef">Lưu làm mặc định (máy này)</button></div>
+          <div class="subh">Bảng revision (rev mới nhất ở trên, như trên khung tên; tối đa 5 dòng)</div>
+          <table class="mini" id="revT"></table><div class="bar"><button class="sm" id="revAdd" title="Lên rev: thêm dòng rev mới phía trên dòng rev cũ, ô REV của khung tên theo rev mới">+ Lên rev (thêm dòng)</button><label class="chk"><input type="checkbox" id="frmColor"> Giữ màu xanh của mẫu (mặc định in đen)</label><button class="sm" id="frmDef">Lưu làm mặc định (máy này)</button></div>
           <canvas id="frmPrev" width="1191" height="300" class="prev"></canvas>
         </div>
       </div>
@@ -479,7 +486,7 @@ body.dark footer .log{color:#5fd38a}
     <section class="sec" id="secC">
       <div class="sh"><h2>C. Đánh dấu mối hàn</h2><select id="selUnit" class="grow" style="max-width:520px"></select><button id="uPrev" class="sm">◀</button><button id="uNext" class="sm">▶</button><button id="cFocus" class="sm" title="Thu gọn cột bước + danh sách spool để bản vẽ to hơn">⇤ Thu gọn</button><span class="grow"></span><button class="acc" data-go="D">Sang bước D →</button></div>
       <div class="vtools" id="tools">
-        <button id="zOut" class="sm">−</button><span id="zLbl" class="small mono">100%</span><button id="zIn" class="sm">+</button><button id="zFit" class="sm">Vừa khung</button><span class="sep"></span>
+        <button id="zOut" class="sm">−</button><span id="zLbl" class="small mono">100%</span><button id="zIn" class="sm">+</button><button id="zFit" class="sm">Vừa khung</button><button id="stripBtn" class="sm" title="Hiện các tờ của spool xếp ngang cạnh tờ đang sửa (bấm tờ bên cạnh để mở)">▤ Các tờ ngang</button><span class="sep"></span>
         <span id="modes"><button data-m="sel" class="sm on" title="V">Chọn / kéo</button><button data-m="weld" class="sm" title="W">+ Mối hàn</button><select id="newType" class="sm"></select><button data-m="piece" class="sm" title="P – đặt piecemark chưa đặt; đã đặt hết thì thêm piecemark ống mới. Bấm đúp vào piecemark để đổi tên">+ Piecemark</button><button data-m="lt" class="sm" title="L">+ Tên spool</button><button data-m="bal" class="sm" title="B">+ Balloon</button><button data-m="elb" class="sm" title="E – bấm vào chỗ ống bend / cần thêm elbow: thêm elbow theo cỡ ống vào BOM + balloon">⊕ Elbow</button><select id="elbKind" class="sm" title="Loại elbow cho nút ⊕ Elbow"><option value="ELBOW90LR">90° LR</option><option value="ELBOW45">45° LR</option></select><button id="balBig" class="sm" title="Đổi số balloon của bản vẽ (vd 0001) thành số item BOM trên WM và vẽ to hơn; bấm lần nữa để bỏ">⊙ Balloon to</button></span><span class="sep"></span>
         <button id="aWeld" class="sm auto" title="Đặt các mối hàn chưa có vị trí theo điểm XYZ / balloon">⚡ Tự điền mối hàn</button><button id="aPiece" class="sm auto">⚡ Tự đặt piecemark</button><button id="aLt" class="sm auto">⚡ Tự đặt tên spool</button><button id="aAll" class="sm auto" title="Mối hàn + piecemark + tên spool + balloon elbow (BEND)">⚡ Tự điền tất cả</button><button id="aOk" class="sm" title="Xác nhận tất cả trong tờ này: vị trí tự điền (mối hàn, piecemark, tên spool, balloon), duyệt cut length các đoạn đủ số, ghi nhận cảnh báo đối chiếu">✔ Xác nhận tất cả</button><button id="aSnap" class="sm" title="Đưa đầu mũi tên mọi mối hàn đã đặt vào nét ống gần nhất (mối hàn ở BEND chỉ vào đường cắt), đổi chỗ các ô tự điền có mũi tên chéo nhau, đưa tên spool ra chỗ trống">📍 Mũi tên vào line</button><span class="sep"></span>
         <button id="cadBtn" class="sm" title="Sửa hình 3D như CAD">✎ CAD</button><button id="bomBtn" class="sm">Sửa bảng BOM</button><span class="grow"></span><label class="chk small"><input type="checkbox" id="cbInc" checked> Xuất tờ này</label>
@@ -487,12 +494,13 @@ body.dark footer .log{color:#5fd38a}
       <div class="vtools" id="cadBar" style="display:none">
         <b class="small">CAD:</b><button data-ct="select" class="sm on" title="S">Chọn</button><button data-ct="move" class="sm" title="M">Dời</button><button data-ct="copy" class="sm" title="C">Sao chép</button><button data-ct="scale" class="sm" title="K">Scale</button><button data-ct="line" class="sm" title="L">Line</button><button data-ct="pline" class="sm" title="P">Polyline</button><button data-ct="rect" class="sm" title="R">Chữ nhật</button><button data-ct="circle" class="sm" title="O">Tròn</button><button data-ct="text" class="sm" title="T">Chữ</button><button data-ct="measure" class="sm" title="D">Đo</button><button id="cadDel" class="sm dng">Xóa (Del)</button><span class="sep"></span>
         <label class="chk small"><input type="checkbox" id="cadSnap" checked> Snap (F3)</label><label class="chk small"><input type="checkbox" id="cadOrtho"> Ortho (F8)</label><span class="sep"></span>
-        <button id="cadRebuild" class="sm" title="Dựng lại hình 3D từ bản vẽ gốc (mất các sửa CAD)">↺ Dựng lại hình 3D</button><button id="cadFit" class="sm" title="Phóng lại hình 3D cho vừa vùng trống">⤢ Vừa khung</button>
+        <button id="cadRebuild" class="sm" title="Dựng lại hình 3D từ bản vẽ gốc (mất các sửa CAD)">↺ Dựng lại hình 3D</button><button id="cadFit" class="sm" title="Phóng lại hình 3D cho vừa vùng trống">⤢ Vừa khung</button><span class="sep"></span>
+        <button id="acadSend" class="sm pri" title="Ghi các tờ của spool đang mở ra 1 file DXF (mm) để mở trong AutoCAD">→ AutoCAD</button><button id="acadInBtn" class="sm" title="Nhập lại file DXF đã sửa và lưu trong AutoCAD">← Nhập DXF</button><input type="file" id="acadIn" accept=".dxf" style="display:none"><button id="acadSync" class="sm" title="Chrome / Edge: tool theo dõi file DXF, AutoCAD lưu (Ctrl+S) là tool tự cập nhật">⟳ Đồng bộ AutoCAD</button><span id="acadSt" class="small muted"></span>
       </div>
       <div class="hint" id="hint"></div>
       <div class="split">
         <div class="tw nopad" id="uListBox" style="flex:0 0 230px"><div id="uList"></div></div>
-        <div id="wmView"><div id="stage"><canvas id="cv"></canvas><svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="viewMsg"></div>
+        <div id="wmView"><div id="nbWrap"></div><div id="stage"><canvas id="cv"></canvas><svg id="ov" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="viewMsg"></div>
           <div id="afcPane" style="display:none"><div class="afcBar"><b id="afName"></b><span>Trang</span><select id="afPg" class="sm"></select><span>Kích thước</span><select id="afZ" class="sm"></select><button id="afZo" class="sm">−</button><button id="afZi" class="sm">+</button><label class="chk small"><input type="checkbox" id="afDims" checked> ô số kích thước</label><label class="chk small" title="Ghi tên piecemark (đỏ) cạnh số dim bằng chiều dài đoạn"><input type="checkbox" id="afPm" checked> tên piecemark</label><span class="grow"></span><span class="small muted" id="afTip"></span><button id="afClose" class="sm">✕ Về tờ WM</button></div>
             <div id="afV"><div id="afHost"><canvas id="afCv"></canvas></div></div></div></div>
         <div class="det wide" id="rPane">
@@ -533,7 +541,7 @@ body.dark footer .log{color:#5fd38a}
       <div class="sh"><h2>G. Cutting plan (xếp ống vào cây ống)</h2><span class="small muted" id="gState"></span><span class="grow"></span></div>
       <div class="gwrap">
         <div class="card"><h4>Thông số</h4>
-          <div class="frm"><label>Chiều dài cây ống (mm)</label><input id="gStock" type="number" step="100" value="6000"><label>Hao mỗi vết cắt (mm)</label><input id="gKerf" type="number" step="0.5" value="0"><label>Số UNIT (nhân SL)</label><input id="gUnits" type="number" min="1" value="1"><label>Số cây trên 1 tờ</label><input id="gPer" type="number" min="1" max="6" value="4"></div>
+          <div class="frm"><label>Chiều dài cây ống (mm)</label><input id="gStock" type="number" step="100" value="6000"><label>Hao mỗi vết cắt (mm)</label><input id="gKerf" type="number" step="0.5" value="0"><label>Số UNIT (nhân SL)</label><input id="gUnits" type="number" min="1" value="1"><label>Số cây trên 1 tờ</label><input id="gPer" type="number" min="1" max="20" value="4"><label title="Khoảng cách từ cây này tới cây kế tiếp trên giấy A3 (mm). 0 = tự giãn đều theo số cây trên 1 tờ">Khoảng cách giữa cây (mm, 0 = tự)</label><input id="gGap" type="number" min="0" max="150" step="1" value="0"><label title="Vật tư chỉ cần từ 1 tới số cây này thì in chung trang với vật tư khác (tiêu đề từng vật tư giữ như cũ). 0 = mỗi vật tư một trang riêng">Gộp vật tư dùng ≤ n cây vào 1 trang</label><input id="gMerge" type="number" min="0" max="20" value="2"></div>
           <label class="chk"><input type="checkbox" id="gOnly"> Chỉ các đoạn đã duyệt</label><label class="chk"><input type="checkbox" id="gSel"> Chỉ các tờ được chọn xuất (bước F)</label>
           <div class="bar" style="margin-top:6px"><button id="gMake" class="pri" disabled>▶ Tạo cutting plan</button></div>
           <div class="dl" style="margin-top:6px"><button id="gXls" disabled>⭳ Excel (có sheet CUTTING PLAN, TONG HOP)</button><button id="gPdf" disabled>⭳ PDF cutting plan</button><button id="gDxf" disabled>⭳ DXF cutting plan (mm)</button><button id="gJson" disabled>⭳ Dự án JSON</button></div>
@@ -2148,10 +2156,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   const REVC = { rev: [454.95, 472.5], date: [472.5, 506.39], desc: [506.39, 612.07], by: [612.07, 651.7], chk: [651.7, 691.33], appr: [691.33, 730.96], cchk: [730.96, 770.62] };
   const REVY = [39.1, 50.8, 62.5, 74.2, 85.9], REVH = 4.25;
   const INNER = [28.3, 13.4, 1176.84, 827.79], TBAREA = [454.9, 13.4, 1176.84, 92.6], TBTOP = 92.6;
-  const FIELDS = [['title', 'Tên bản vẽ (tiêu đề)'], ['project', 'PROJECT TITLE (để trống = tự theo mẫu dự án)'], ['drawingNo', 'DRAWING NO. (để trống = số WM tự động)'], ['jobNo', 'JOB NO.'], ['rev', 'REV'], ['scale', 'SCALE'], ['size', 'Khổ giấy'], ['company', 'Đơn vị lập (dưới BY/CHK\'D/APPR)'], ['client', 'Khách hàng (cột CHK\'D cuối)']];
+  const FIELDS = [['title', 'Tên bản vẽ (tiêu đề)'], ['project', 'PROJECT TITLE (để trống = tự theo mẫu dự án)'], ['drawingNo', 'DRAWING NO. (để trống = số WM tự động)'], ['jobNo', 'JOB NO.'], ['rev', 'REV (để trống = rev mới nhất trong bảng revision)'], ['scale', 'SCALE'], ['size', 'Khổ giấy'], ['company', 'Đơn vị lập (dưới BY/CHK\'D/APPR)'], ['client', 'Khách hàng (cột CHK\'D cuối)']];
   const RCOLS = [['rev', 'Rev', 34], ['date', 'Ngày', 70], ['desc', 'Mô tả', 190], ['by', 'BY', 60], ['chk', "CHK'D", 60], ['appr', 'APPR', 60], ['cchk', "CHK'D KH", 60]];
-  const DEF = { title: 'WELD MAP FOR PIPING', project: '', drawingNo: '', jobNo: 'AL-5627', rev: '0', scale: 'NTS', size: 'A3', company: 'ALPHA ECC', client: 'JEN', color: 'black',
+  const DEF = { title: 'WELD MAP FOR PIPING', project: '', drawingNo: '', jobNo: 'AL-5627', rev: '', scale: 'NTS', size: 'A3', company: 'ALPHA ECC', client: 'JEN', color: 'black',
     revs: [{ rev: '0', date: '29 MAY 26', desc: 'ISSUED FOR REVIEW AND APPROVAL', by: 'NTPD', chk: 'VMC', appr: 'NTD', cchk: '' }] };
+  /* v1.5.0: own frame for the cutting plan sheets (title PIPE CUTTING PLAN), edited apart from the WM frame */
+  const DEF_CUT = Object.assign(JSON.parse(JSON.stringify(DEF)), { title: 'PIPE CUTTING PLAN' });
+  /** v1.5.0: REV left blank = the newest row of the revision table (the top one) */
+  const lastRev = cfg => { const L = (cfg.revs || []).slice(0, REVY.length).filter(r => String(r.rev || '').trim()); return L.length ? String(L[L.length - 1].rev).trim() : ''; };
+  /** next revision mark: 0 -> 1, 00 -> 01, A -> B, Z -> AA, B1 -> B2 */
+  function nextRev(v) {
+    v = String(v == null ? '' : v).trim(); if (!v) return '0';
+    const m = v.match(/^(.*?)(\d+)$/); if (m) { const n = String(+m[2] + 1); return m[1] + (n.length < m[2].length ? n.padStart(m[2].length, '0') : n); }
+    if (/^[A-Z]+$/i.test(v)) { const up = v === v.toUpperCase(), a = v.toUpperCase().split(''); let i = a.length - 1; while (i >= 0) { if (a[i] === 'Z') { a[i] = 'A'; i--; } else { a[i] = String.fromCharCode(a[i].charCodeAt(0) + 1); break; } } if (i < 0) a.unshift('A'); const o = a.join(''); return up ? o : o.toLowerCase(); }
+    return v + '1';
+  }
   const r2 = v => Math.round(v * 100) / 100;
   function fit(e, x0, x1) { const C = PA.CAD; e.wf = 1; const avail = Math.max(1, x1 - x0 - 2.4), w0 = C.textW(e); if (w0 > avail) e.wf = Math.max(0.3, Math.round(avail / w0 * 1000) / 1000); e.x = r2((x0 + x1) / 2 - C.textW(e) / 2); return C.bbox(e); }
   /** frame entities. cfg = merged form values; vals = {project, drawingNo, sheet} fallbacks */
@@ -2161,6 +2180,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     // outer border a bit heavier (as on the GRATING drawing)
     out.push(C.bbox({ t: 'L', ly: 'WM_FRAME', fr: 1, c: '#000000', w: 0.8, s: true, f: null, cl: true, p: [INNER[0], INNER[1], INNER[2], INNER[1], INNER[2], INNER[3], INNER[0], INNER[3]] }));
     const v = Object.assign({}, cfg); ['project', 'drawingNo', 'sheet'].forEach(k => { if (!String(v[k] || '').trim()) v[k] = vals && vals[k] || ''; });
+    if (!String(v.rev == null ? '' : v.rev).trim()) v.rev = lastRev(cfg);
     const col = k => mono ? '#000000' : (/company|client/.test(k) ? '#00a000' : '#000000');
     Object.entries(CELLS).forEach(([k, c]) => { const s = String(v[k] == null ? '' : v[k]).trim(); if (s) out.push(fit({ t: 'T', ly: 'WM_FRAME', fr: 1, fk: k, c: col(k), w: 0, s: true, f: null, s2: s, x: 0, y: c[2], h: c[3], rot: 0, wf: 1 }, c[0], c[1])); });
     (cfg.revs || []).slice(0, REVY.length).forEach((r, i) => Object.entries(REVC).forEach(([k, c]) => { const s = String(r[k] || '').trim(); if (s) out.push(fit({ t: 'T', ly: 'WM_FRAME', fr: 1, fk: 'rev' + i + '.' + k, c: mono ? '#000000' : '#00a000', w: 0, s: true, f: null, s2: s, x: 0, y: REVY[i], h: REVH, rot: 0, wf: 1 }, c[0], c[1])); }));
@@ -2213,7 +2233,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const ents = keep.map(e => { const n = C.transform(e, k, dx, dy); n.ly = 'WM_FRAME'; n.fr = 1; n.c = '#000000'; if (n.f && !/^#f{6}$/i.test(n.f)) n.f = '#000000'; if (n.t !== 'T') n.w = Math.max(n.w || 0, 0.25); delete n.id; return C.bbox(n); });
     return { ents, inner: [X(I[0]), Y(I[1]), X(I[2]), Y(I[3])], tb: tb ? [X(tb[0]), Y(tb[1]), X(tb[2]), Y(tb[3])] : null, k: Math.round(k * 1e4) / 1e4, src: { keep, inner: I, tb } };
   }
-  PA.Frame = { TPL, CELLS, REVC, REVY, INNER, TBAREA, TBTOP, FIELDS, RCOLS, DEF, ents, fromPage, W: TPL.w, H: TPL.h };
+  PA.Frame = { TPL, CELLS, REVC, REVY, INNER, TBAREA, TBTOP, FIELDS, RCOLS, DEF, DEF_CUT, lastRev, nextRev, ents, fromPage, W: TPL.w, H: TPL.h };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -2623,29 +2643,40 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const rowsAll = bomRows(u);
     const rows = rowsAll.map(r => { const e = st.bomEdits[r.key] || {}; const rr = Object.assign({}, r, e); return { cells: BOM_F.map(f => rr[f]), key: r.key }; });
     const D = u.drawing || {};
-    let yt = pos.yt;
-    if (D.header) { out.push(T(pos.xr, yt - 9, D.header, 9, { anchor: 'end', ly: 'WM_TABLE' })); yt -= 14; }
-    const bt = table(out, pos.xr, yt, BOM_COLS, BOM_HDR, rows, { hh: 22, rh: 9 });
-    // weld table: right aligned under the BOM, split into columns when long
+    // v1.5.0: BOM (spec) table and weld (WM) table move and resize apart: st.tablePos / st.bomK for the BOM, st.weldPos / st.weldK for the weld table + notes
+    const bomK = Math.max(0.4, Math.min(2.5, +st.bomK || 1)), weldK = Math.max(0.4, Math.min(2.5, +st.weldK || 1));
+    const outB = []; let yt = pos.yt;
+    if (D.header) { outB.push(T(pos.xr, yt - 9, D.header, 9, { anchor: 'end', ly: 'WM_TABLE' })); yt -= 14; }
+    let bt = table(outB, pos.xr, yt, BOM_COLS, BOM_HDR, rows, { hh: 22, rh: 9 });
+    if (bomK !== 1) { const ax = pos.xr, ay = pos.yt; outB.forEach((e, i) => outB[i] = CAD().transform(e, bomK, ax * (1 - bomK), ay * (1 - bomK))); bt = { x: ax - (ax - bt.x) * bomK, y: ay - (ay - bt.y) * bomK, w: bt.w * bomK, h: bt.h * bomK }; }
+    out.push(...outB);
+    const bomBox = { x: Math.min(bt.x, ...outB.map(e => e.bb ? e.bb[0] : 1e9)), y: bt.y, x1: pos.xr, y1: pos.yt };
+    // weld table: right aligned under the BOM (or where the user put it), split into columns when long
+    const outW = [];
     const wrows = st.welds.map(w => ({ cells: [w.no, w.type, wpsOf(w, Pj), Pj.vt || ''] }));
-    const wW = WELD_COLS.reduce((a, c) => a + c.w, 0), rh = 8.5, wy = bt.y - 12;
-    const maxRows = Math.max(8, Math.floor((wy - (G.top + 160)) / rh) - 1);
+    const wpos = st.weldPos || null, wxr = wpos ? wpos.xr : pos.xr;
+    const wW = WELD_COLS.reduce((a, c) => a + c.w, 0), rh = 8.5, wy = wpos ? wpos.yt : bt.y - 12;
+    const maxRows = Math.max(8, Math.floor((wy - (G.top + 160)) / (rh * weldK)) - 1);
     let wt = null; const cols = [];
     for (let i = 0, k = 0; i < Math.max(1, wrows.length); i += maxRows, k++) cols.push(wrows.slice(i, i + maxRows));
-    cols.forEach((cr, k) => { const t = table(out, pos.xr - k * (wW + 6), wy, WELD_COLS, WELD_HDR, cr, { rh, size: 5.6 }); if (!wt) wt = t; else wt = { x: Math.min(wt.x, t.x), y: Math.min(wt.y, t.y), w: wt.x + wt.w - Math.min(wt.x, t.x), h: Math.max(wt.h, t.h) }; });
-    if (Pj.ndtNote) out.push(T(wt.x - 8, wy - 8, Pj.ndtNote, 7, { anchor: 'end' }));
-    // WM notes (BEND -> ELBOW, user notes)
+    cols.forEach((cr, k) => { const t = table(outW, wxr - k * (wW + 6), wy, WELD_COLS, WELD_HDR, cr, { rh, size: 5.6 }); if (!wt) wt = t; else wt = { x: Math.min(wt.x, t.x), y: Math.min(wt.y, t.y), w: wt.x + wt.w - Math.min(wt.x, t.x), h: Math.max(wt.h, t.h) }; });
+    if (Pj.ndtNote) outW.push(T(wt.x - 8, wy - 8, Pj.ndtNote, 7, { anchor: 'end' }));
+    // WM notes (BEND -> ELBOW, user notes): under the weld table, they move with it
     const notes = bendNotes(u, rowsAll).map(n => n.text).concat(Pj.bendCut !== false && bendCuts(u, st).length ? ['LINE ACROSS PIPE AT BEND = PIPE CUT LINE – STANDARD ELBOW WELDED IN, WELD TAG POINTS TO THE CUT'] : []).concat((st.notes || []).filter(Boolean));
     let nb = null;
     if (notes.length) {
-      const x0 = Math.min(wt.x, bt.x), y0 = wt.y - 14; out.push(T(x0, y0, 'WM NOTES:', 6.5, { anchor: 'start', bold: true }));
-      notes.forEach((s, i) => out.push(T(x0, y0 - 9 * (i + 1), (i + 1) + '. ' + s, 5.8, { anchor: 'start', maxW: pos.xr - x0 })));
-      nb = { x: x0, y: y0 - 9 * notes.length - 3, w: pos.xr - x0, h: 9 * notes.length + 12 };
+      const x0 = wpos ? wt.x : Math.min(wt.x, bt.x), y0 = wt.y - 14, nx1 = wpos ? wxr : pos.xr; outW.push(T(x0, y0, 'WM NOTES:', 6.5, { anchor: 'start', bold: true }));
+      notes.forEach((s, i) => outW.push(T(x0, y0 - 9 * (i + 1), (i + 1) + '. ' + s, 5.8, { anchor: 'start', maxW: nx1 - x0 })));
+      nb = { x: x0, y: y0 - 9 * notes.length - 3, w: nx1 - x0, h: 9 * notes.length + 12 };
     }
-    const ys = [bt.y, wt.y].concat(nb ? [nb.y] : []);
-    const box = { x: Math.min(bt.x, wt.x - (Pj.ndtNote ? CAD().measW(Pj.ndtNote, 7) + 10 : 0)), y: Math.min(...ys) - 4, x1: pos.xr, y1: pos.yt };
+    if (weldK !== 1) { const ax = wxr, ay = wy; outW.forEach((e, i) => outW[i] = CAD().transform(e, weldK, ax * (1 - weldK), ay * (1 - weldK))); const S2 = o => o && { x: ax - (ax - o.x) * weldK, y: ay - (ay - o.y) * weldK, w: o.w * weldK, h: o.h * weldK }; wt = S2(wt); nb = S2(nb); }
+    out.push(...outW);
+    const wb = outW.reduce((a, e) => e.bb ? [Math.min(a[0], e.bb[0]), Math.min(a[1], e.bb[1]), Math.max(a[2], e.bb[2]), Math.max(a[3], e.bb[3])] : a, [1e9, 1e9, -1e9, -1e9]);
+    const weldBox = { x: wb[0] - 2, y: wb[1] - 2, x1: wb[2] + 2, y1: wb[3] + 2 };
+    [bomBox, weldBox].forEach(b => { b.w = b.x1 - b.x; b.h = b.y1 - b.y; });
+    const box = { x: Math.min(bomBox.x, weldBox.x), y: Math.min(bomBox.y, weldBox.y) - 4, x1: Math.max(bomBox.x1, weldBox.x1), y1: Math.max(bomBox.y1, weldBox.y1) };
     box.w = box.x1 - box.x; box.h = box.y1 - box.y;
-    return { ents: out, box, bom: bt, weld: wt, notes: nb, rows: rowsAll };
+    return { ents: out, box, bom: bt, weld: wt, notes: nb, rows: rowsAll, bomBox, weldBox, split: !!wpos, weldAt: { xr: wxr, yt: wy } };
   }
 
   /* ---------- 3D view placement ---------- */
@@ -2809,7 +2840,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function occupiedBoxes(u, st, Pj, skip) {
     const occ = [], G = geo(st, Pj); occ.geo = G;
     if (G.afc && G.tb) occ.push([G.tb[0], G.tb[1], G.tb[2], G.tb[3] + 14]);
-    const tb = tables(u, st, Pj).box; occ.push([tb.x, tb.y, tb.x1, tb.y1]);
+    const tbs = tables(u, st, Pj), tb = tbs.box; if (tbs.bomBox) { occ.push([tbs.bomBox.x, tbs.bomBox.y, tbs.bomBox.x1, tbs.bomBox.y1], [tbs.weldBox.x, tbs.weldBox.y, tbs.weldBox.x1, tbs.weldBox.y1]); } else occ.push([tb.x, tb.y, tb.x1, tb.y1]);
     st.welds.forEach(w => { if (w.box && !(skip && skip(w))) { const b = weldBox(w); occ.push([b.x, b.y, b.x + b.w, b.y + b.h]); } });
     st.pieces.forEach(p => { if (p.at && !(skip && skip(p))) occ.push(pmBox(st, p.n, p.at)); });
     if (st.lineTag && st.lineTag.box && !(skip && skip(st.lineTag))) { const bw = tw(lineTag(u, Pj), 10) + 16; occ.push([st.lineTag.box.x - bw / 2, st.lineTag.box.y - 11, st.lineTag.box.x + bw / 2, st.lineTag.box.y + 11]); }
@@ -3542,7 +3573,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       { name: 'PIPING', title: t('PIPING (MTO rows in scope)'), headers: PIPING_H, rows: pipingRows(P), widths: [7, 16, 5, 5, 6, 6, 6, 6, 6, 6, 20, 7, 9, 9, 10, 7, 10, 40, 26, 8, 6, 7, 40, 18, 12, 12, 12, 16, 16, 14] },
       { name: 'SHOP', title: t('SHOP – components per spool, pipe by piece mark'), headers: SHOP_H, rows: shopRows(P), widths: [7, 16, 6, 6, 6, 6, 6, 6, 18, 6, 20, 10, 34, 8, 6, 40, 7, 10, 8, 11, 11], statusCol: 21 },
       { name: job + '-' + am, title: t('CUTTING LIST (PIPE LENGTH = TOTAL C/L − Σ TAKE-OUT + EXTRA)'), headers: CUT_H, rows: cutRows(P), statusCol: 32, widths: [9, 15, 5, 16, 9, 7, 6, 6, 30, 6, 11, 6, 6, 7, 8, 9, 11, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 11, 11, 26, 60, 60, 16, 16, 16], bold: [11, 31] },
-      { name: 'CUTTING PIPING', title: t('CUTTING PIPING – PIPE LENGTH = TOTAL C/L − Σ TAKE-OUT (END 1 + END 2 + OTHER) + EXTRA'), headers: CP_H, rows: cuttingPipingRows(P), statusCol: 24, widths: [5, 16, 30, 9, 16, 7, 6, 26, 30, 9, 30, 9, 9, 11, 10, 9, 11, 7, 6, 7, 11, 34, 18, 11, 60], bold: [17] },
       { name: 'WPS ' + am, title: t('WELD LIST (same numbering as the weld maps)'), headers: WPS_H, rows: weldRows(P), statusCol: 8, widths: [26, 9, 10, 20, 8, 40, 20, 22, 26, 26, 34] },
       { name: 'WM LIST', title: t('WELD MAP DRAWING LIST'), headers: DL_H, rows: drawingListRows(P), widths: [6, 5, 42, 8, 5, 11, 9, 22, 46, 7, 10] },
       { name: 'CHECK REPORT', title: t('CHECK REPORT – each check item of each drawing'), headers: CHK_H, rows: checkRows(P), statusCol: 7, widths: [40, 18, 8, 44, 4, 30, 10, 110] }
@@ -3603,101 +3633,306 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
     return { pieces: out, skipped };
   }
-  /** first-fit decreasing per group (size, SCH, material – never mixed). kerf = saw cut per piece (mm) */
+  /** first-fit decreasing per group (size, SCH, material – never mixed). kerf = saw cut per piece (mm).
+   *  v1.5.0: opt.stockBy = { 'size|SCH|material': mm } – stock length of one material (default opt.stock) */
+  const cutKey = (size, sch, mat) => [size, String(sch || '').toUpperCase(), mat || ''].join('|');
   function buildPlan(P, opt) {
-    opt = opt || {}; const stock = Math.max(100, +opt.stock || 6000), kerf = Math.max(0, +opt.kerf || 0);
+    opt = opt || {}; const stock0 = Math.max(100, +opt.stock || 6000), kerf = Math.max(0, +opt.kerf || 0), by = opt.stockBy || {};
     const { pieces, skipped } = cutPieces(P, opt), groups = new Map();
-    pieces.forEach(p => { const k = [p.size, p.sch.toUpperCase(), p.material].join('|'); if (!groups.has(k)) groups.set(k, { size: p.size, sch: p.sch.toUpperCase(), material: p.material, pcs: [] }); groups.get(k).pcs.push(p); });
+    pieces.forEach(p => { const k = cutKey(p.size, p.sch, p.material); if (!groups.has(k)) groups.set(k, { key: k, size: p.size, sch: p.sch.toUpperCase(), material: p.material, pcs: [] }); groups.get(k).pcs.push(p); });
     const plans = [...groups.values()].sort((a, b) => (+b.size || 0) - (+a.size || 0) || a.sch.localeCompare(b.sch) || a.material.localeCompare(b.material)).map(g => {
+      const stock = Math.max(100, +by[g.key] || stock0);
       const pcs = g.pcs.slice().sort((a, b) => b.L - a.L || a.mark.localeCompare(b.mark)), bars = [], over = [];
       pcs.forEach(pc => { if (pc.L + kerf > stock) { over.push(pc); return; } const b = bars.find(b => b.used + pc.L + kerf <= stock); if (b) { b.pcs.push(pc); b.used += pc.L + kerf; } else bars.push({ pcs: [pc], used: pc.L + kerf }); });
       const tot = pcs.filter(p => !over.includes(p)).reduce((a, p) => a + p.L, 0);
-      return { size: g.size, sch: g.sch, material: g.material, bars, over, pcs: pcs.length - over.length, total: tot, offcut: bars.length * stock - bars.reduce((a, b) => a + b.used, 0), util: bars.length ? tot / (bars.length * stock) : 0 };
+      return { key: g.key, size: g.size, sch: g.sch, material: g.material, stock, bars, over, pcs: pcs.length - over.length, total: tot, offcut: bars.length * stock - bars.reduce((a, b) => a + b.used, 0), util: bars.length ? tot / (bars.length * stock) : 0 };
     });
-    return { plans, stock, kerf, units: Math.max(1, Math.round(+opt.units || 1)), onlyApproved: !!opt.onlyApproved, skipped, date: new Date().toISOString().slice(0, 10) };
+    const mixed = plans.some(g => g.stock !== stock0);
+    return { plans, stock: stock0, mixed, kerf, units: Math.max(1, Math.round(+opt.units || 1)), onlyApproved: !!opt.onlyApproved, skipped, date: new Date().toISOString().slice(0, 10) };
   }
   const cutGName = g => `PIPE ${fs(g.size)}" (${CUT_NB[g.size] || '?'}NB) SCH ${String(g.sch).replace(/^SCH\s*/i, '')} – ${PA.Codes.printMat ? PA.Codes.printMat(g.material) : g.material}`;
-  /** plan -> A3 sheets as CAD entities (pt, y-up, same frame as the WM), for preview / PDF / DXF */
+  /** plan -> A3 sheets as CAD entities (pt, y-up, same frame as the WM), for preview / PDF / DXF.
+   *  v1.5.0: opt.perSheet = bars on one sheet (1..20), opt.gap = distance between bars on the paper (mm, 0 = spread evenly),
+   *  opt.mergeMax = materials needing at most this many bars share sheets (0 = every material on its own sheets) */
   function planSheets(plan, Pj, opt) {
-    opt = opt || {}; const C = PA.CAD, F = PA.Frame, W = F.W, Hh = F.H, I = F.INNER, top = F.TBTOP, BPS = Math.max(1, Math.min(6, +opt.perSheet || 4));
+    opt = opt || {}; const C = PA.CAD, F = PA.Frame, W = F.W, Hh = F.H, I = F.INNER, top = F.TBTOP, BPS = Math.max(1, Math.min(20, Math.round(+opt.perSheet || 4)));
+    const gapPt = Math.max(0, +opt.gap || 0) / C.PT2MM, mergeMax = Math.max(0, Math.round(opt.mergeMax == null ? 2 : +opt.mergeMax));
     const r2 = v => Math.round(v * 100) / 100, RED = '#cc0000', BLUE = '#0077aa', GRN = '#2e7d32';
     const Tx = (x, y, s, size, o) => { o = o || {}; s = String(s == null ? '' : s); const e = { t: 'T', ly: o.ly || 'CUT_TEXT', c: o.c || '#000000', w: 0, s: true, f: null, s2: s, x: 0, y: r2(y), h: r2(size * 0.716), rot: 0, wf: 1, bold: !!o.bold }; if (o.maxW) { const w0 = C.measW(s, size); if (w0 > o.maxW) e.wf = Math.max(0.5, o.maxW / w0); } const w = C.measW(s, size) * e.wf; e.x = r2(o.a === 'L' ? x : o.a === 'R' ? x - w : x - w / 2); return C.bbox(e); };
     const Ln = (p, o) => { o = o || {}; return C.bbox({ t: 'L', ly: o.ly || 'CUT_LINE', c: o.c || '#000000', w: o.w == null ? 0.5 : o.w, s: true, f: o.f || null, p: p.map(r2), cl: !!o.cl }); };
     const Rc = (x, y, w, h, o) => Ln([x, y, x + w, y, x + w, y + h, x, y + h], Object.assign({ cl: true }, o || {}));
     const sheets = [];
-    const head = (E, t1, t2) => { E.push(Tx(W / 2, I[3] - 34, 'PIPE CUTTING PLAN', 18, { bold: true, ly: 'CUT_TITLE' }), Tx(W / 2, I[3] - 54, t1, 11, { ly: 'CUT_TITLE' })); if (t2) E.push(Tx(W / 2, I[3] - 70, t2, 8.5, { ly: 'CUT_TITLE' })); };
+    const head = (E, t1, t2) => { E.push(Tx(W / 2, I[3] - 34, 'PIPE CUTTING PLAN', 18, { bold: true, ly: 'CUT_TITLE' })); if (t1) E.push(Tx(W / 2, I[3] - 54, t1, 11, { ly: 'CUT_TITLE' })); if (t2) E.push(Tx(W / 2, I[3] - 70, t2, 8.5, { ly: 'CUT_TITLE' })); };
     const nU = plan.units > 1 ? ' · QTY = SPOOL QTY × ' + plan.units + ' UNITS' : '';
+    const stockTxt = plan.mixed ? 'STOCK LENGTH PER MATERIAL (SEE TABLE)' : 'STOCK LENGTH ' + plan.stock + ' MM';
     { // summary
-      const E = []; head(E, 'SUMMARY OF PIPE REQUIREMENT', 'STOCK LENGTH ' + plan.stock + ' MM' + (plan.kerf ? ' · SAW CUT ' + plan.kerf + ' MM / PIECE' : '') + nU + (plan.onlyApproved ? ' · VERIFIED PIECES ONLY' : ''));
-      const hdr = ['NO.', 'SIZE', 'SCH', 'MATERIAL', 'PCS', 'TOTAL CUT (MM)', 'BARS', 'OFFCUT (MM)', 'UTILIZATION'], cw = [30, 80, 50, 230, 40, 95, 45, 90, 75];
+      const E = []; head(E, 'SUMMARY OF PIPE REQUIREMENT', stockTxt + (plan.kerf ? ' · SAW CUT ' + plan.kerf + ' MM / PIECE' : '') + nU + (plan.onlyApproved ? ' · VERIFIED PIECES ONLY' : ''));
+      const hdr = ['NO.', 'SIZE', 'SCH', 'MATERIAL', 'STOCK (MM)', 'PCS', 'TOTAL CUT (MM)', 'BARS', 'OFFCUT (MM)', 'UTILIZATION'], cw = [30, 80, 50, 210, 62, 40, 95, 45, 90, 75];
       const tw = cw.reduce((a, b) => a + b, 0), tx = (W - tw) / 2, ty = I[3] - 95, rh = 17, n = plan.plans.length + 2;
       for (let i = 0; i <= n; i++) E.push(Ln([tx, ty - i * rh, tx + tw, ty - i * rh], { w: i <= 1 || i >= n - 1 ? 0.8 : 0.4 }));
       let cx = tx; cw.concat([0]).forEach(w => { E.push(Ln([cx, ty, cx, ty - n * rh], { w: 0.5 })); cx += w; });
       const row = (i, v, o) => { let x = tx; cw.forEach((w, k) => { E.push(Tx(x + w / 2, ty - i * rh - rh * 0.68, v[k], 7.5, Object.assign({ maxW: w - 4 }, o || {}))); x += w; }); };
       row(0, hdr, { bold: true });
-      const T = [0, 0, 0, 0];
-      plan.plans.forEach((g, i) => { T[0] += g.pcs; T[1] += g.total; T[2] += g.bars.length; T[3] += g.offcut; row(i + 1, [i + 1, fs(g.size) + '" (' + (CUT_NB[g.size] || '?') + 'NB)', g.sch, PA.Codes.printMat ? PA.Codes.printMat(g.material) : g.material, g.pcs, g.total.toLocaleString('en'), g.bars.length, Math.round(g.offcut).toLocaleString('en'), g.bars.length ? (100 * g.util).toFixed(1) + '%' : '-']); });
-      row(n - 1, ['', 'TOTAL', '', '', T[0], T[1].toLocaleString('en'), T[2], Math.round(T[3]).toLocaleString('en'), T[2] ? (100 * T[1] / (T[2] * plan.stock)).toFixed(1) + '%' : '-'], { bold: true });
+      const T = [0, 0, 0, 0, 0];
+      plan.plans.forEach((g, i) => { T[0] += g.pcs; T[1] += g.total; T[2] += g.bars.length; T[3] += g.offcut; T[4] += g.bars.length * g.stock; row(i + 1, [i + 1, fs(g.size) + '" (' + (CUT_NB[g.size] || '?') + 'NB)', g.sch, PA.Codes.printMat ? PA.Codes.printMat(g.material) : g.material, g.stock, g.pcs, g.total.toLocaleString('en'), g.bars.length, Math.round(g.offcut).toLocaleString('en'), g.bars.length ? (100 * g.util).toFixed(1) + '%' : '-']); });
+      row(n - 1, ['', 'TOTAL', '', '', '', T[0], T[1].toLocaleString('en'), T[2], Math.round(T[3]).toLocaleString('en'), T[4] ? (100 * T[1] / T[4]).toFixed(1) + '%' : '-'], { bold: true });
       let y = ty - n * rh - 22;
       const over = plan.plans.flatMap(g => g.over.map(p => p.mark + ' = ' + p.L));
       if (over.length) { E.push(Tx(tx, y, 'LONGER THAN STOCK (NOT NESTED): ' + over.slice(0, 30).join(', ') + (over.length > 30 ? ' …' : ''), 7, { a: 'L', c: RED, maxW: tw })); y -= 12; }
       if (plan.skipped.length) E.push(Tx(tx, y, 'NOT NESTED – NO CUT LENGTH: ' + plan.skipped.slice(0, 30).join(', ') + (plan.skipped.length > 30 ? ' …' : ''), 7, { a: 'L', c: RED, maxW: tw }));
       sheets.push({ title: 'SUMMARY', ents: E });
     }
-    const XL = I[0] + 92, avail = I[2] - 30 - XL, sc = avail / plan.stock, BH = 13, TH = 6.5;
-    const zone = (I[3] - 90) - (top + 12), pitch = zone / BPS;
-    plan.plans.forEach(g => {
-      const nb = g.bars.length;
-      for (let si = 0; si < nb; si += BPS) {
-        const E = []; head(E, cutGName(g), `STOCK LENGTH ${plan.stock} MM – BAR ${si + 1}~${Math.min(si + BPS, nb)} OF ${nb}` + nU);
-        g.bars.slice(si, si + BPS).forEach((bar, j) => {
-          const by = I[3] - 90 - (j + 1) * pitch + pitch * 0.62, off = plan.stock - bar.used;
-          E.push(Tx(XL - 8, by + 3, 'BAR ' + (si + j + 1), 9, { a: 'R', bold: true, c: '#000000' }), Rc(XL, by, plan.stock * sc, BH, { c: BLUE, w: 0.8, ly: 'CUT_PIPE' }));
-          let x = 0; const legend = [];
-          bar.pcs.forEach((pc, n) => {
-            n++; const x1 = x + pc.L + plan.kerf, X0 = XL + x * sc, X1 = XL + x1 * sc, cxm = (X0 + XL + (x + pc.L) * sc) / 2;
-            E.push(Ln([X1, by - 3, X1, by + BH + 3], { c: RED, w: 0.9, ly: 'CUT_CUT' }));
-            const full = `${pc.mark} = ${pc.L}`;
-            if (C.measW(full, TH) + 4 <= pc.L * sc) E.push(Tx(cxm, by + BH + 4, full, TH));
-            else { const tag = String(n), lev = C.measW(tag, TH) + 3 > pc.L * sc ? n % 2 : 0, ty = by + BH + 4 + lev * 9; if (lev) E.push(Ln([cxm, by + BH + 1, cxm, ty - 1], { w: 0.3 })); E.push(Tx(cxm, ty, tag, TH)); legend.push(n + ': ' + full); }
-            x = x1;
-          });
-          if (off > 0.5) { const X0 = XL + bar.used * sc; E.push(Rc(X0, by, off * sc, BH, { c: RED, w: 0.5, f: '#f6c9c9', ly: 'CUT_OFFCUT' }), Tx(X0 + off * sc / 2, by + 3.2, 'OFFCUT ' + Math.round(off), 6, { c: RED, maxW: Math.max(20, off * sc - 2) })); }
-          E.push(Tx(XL, by - 11, `${bar.pcs.length} PCS – USED ${Math.round(bar.used).toLocaleString('en')} MM`, 6.5, { a: 'L', c: GRN }));
-          const dy = by - 17, XR = XL + plan.stock * sc; E.push(Ln([XL, dy, XR, dy], { c: GRN, w: 0.4, ly: 'CUT_DIM' }), Ln([XL, dy - 3, XL, dy + 3], { c: GRN, w: 0.4, ly: 'CUT_DIM' }), Ln([XR, dy - 3, XR, dy + 3], { c: GRN, w: 0.4, ly: 'CUT_DIM' }), Tx((XL + XR) / 2, dy + 1.5, String(plan.stock), 6, { c: GRN }));
-          legend.forEach((t, li) => E.push(Tx(XL + (li % 6) * (avail / 6), dy - 11 - Math.floor(li / 6) * 8.5, t, 6, { a: 'L', maxW: avail / 6 - 6 })));
-        });
-        sheets.push({ title: cutGName(g), ents: E });
-      }
+    const XL = I[0] + 92, avail = I[2] - 30 - XL, BH = 13, TH = 6.5;
+    const legendRows = (g, bar) => { const sc = avail / g.stock; let x = 0, n = 0; bar.pcs.forEach(pc => { if (C.measW(`${pc.mark} = ${pc.L}`, TH) + 4 > pc.L * sc) n++; x += pc.L + plan.kerf; }); return Math.ceil(n / 6); };
+    const needH = (g, bar) => 34 + BH + 30 + legendRows(g, bar) * 8.5; // labels above + bar + used / dim lines + legend
+    const zoneTop = I[3] - 90, zoneBot = top + 12, zone = zoneTop - zoneBot, auto = zone / BPS;
+    /** one stock bar with its pieces; slot top = yTop, slot height = pitch */
+    function drawBar(E, g, bar, no, yTop, pitch) {
+      const sc = avail / g.stock, by = yTop - Math.max(34, pitch * 0.38), off = g.stock - bar.used;
+      E.push(Tx(XL - 8, by + 3, 'BAR ' + no, 9, { a: 'R', bold: true, c: '#000000' }), Rc(XL, by, g.stock * sc, BH, { c: BLUE, w: 0.8, ly: 'CUT_PIPE' }));
+      let x = 0; const legend = [];
+      bar.pcs.forEach((pc, n) => {
+        n++; const x1 = x + pc.L + plan.kerf, X0 = XL + x * sc, X1 = XL + x1 * sc, cxm = (X0 + XL + (x + pc.L) * sc) / 2;
+        E.push(Ln([X1, by - 3, X1, by + BH + 3], { c: RED, w: 0.9, ly: 'CUT_CUT' }));
+        const full = `${pc.mark} = ${pc.L}`;
+        if (C.measW(full, TH) + 4 <= pc.L * sc) E.push(Tx(cxm, by + BH + 4, full, TH));
+        else { const tag = String(n), lev = C.measW(tag, TH) + 3 > pc.L * sc ? n % 2 : 0, ty = by + BH + 4 + lev * 9; if (lev) E.push(Ln([cxm, by + BH + 1, cxm, ty - 1], { w: 0.3 })); E.push(Tx(cxm, ty, tag, TH)); legend.push(n + ': ' + full); }
+        x = x1;
+      });
+      if (off > 0.5) { const X0 = XL + bar.used * sc; E.push(Rc(X0, by, off * sc, BH, { c: RED, w: 0.5, f: '#f6c9c9', ly: 'CUT_OFFCUT' }), Tx(X0 + off * sc / 2, by + 3.2, 'OFFCUT ' + Math.round(off), 6, { c: RED, maxW: Math.max(20, off * sc - 2) })); }
+      E.push(Tx(XL, by - 11, `${bar.pcs.length} PCS – USED ${Math.round(bar.used).toLocaleString('en')} MM`, 6.5, { a: 'L', c: GRN }));
+      const dy = by - 17, XR = XL + g.stock * sc; E.push(Ln([XL, dy, XR, dy], { c: GRN, w: 0.4, ly: 'CUT_DIM' }), Ln([XL, dy - 3, XL, dy + 3], { c: GRN, w: 0.4, ly: 'CUT_DIM' }), Ln([XR, dy - 3, XR, dy + 3], { c: GRN, w: 0.4, ly: 'CUT_DIM' }), Tx((XL + XR) / 2, dy + 1.5, String(g.stock), 6, { c: GRN }));
+      legend.forEach((t, li) => E.push(Tx(XL + (li % 6) * (avail / 6), dy - 11 - Math.floor(li / 6) * 8.5, t, 6, { a: 'L', maxW: avail / 6 - 6 })));
+    }
+    const pitchOf = (g, bar) => gapPt > 0 ? Math.max(gapPt, needH(g, bar)) : Math.max(auto, needH(g, bar));
+    const subT = (g, a, b) => `STOCK LENGTH ${g.stock} MM – BAR ${a}~${b} OF ${g.bars.length}` + nU;
+    // materials on their own sheets (as before); small ones (≤ mergeMax bars) share sheets
+    const own = plan.plans.filter(g => g.bars.length && !(mergeMax > 0 && g.bars.length <= mergeMax)), small = plan.plans.filter(g => g.bars.length && mergeMax > 0 && g.bars.length <= mergeMax);
+    const order = plan.plans.filter(g => g.bars.length);
+    // own materials: their pages as before; small ones (≤ mergeMax bars) packed together in material order,
+    // each page placed where its first material comes in the list
+    const pages = [], idx = g => order.indexOf(g);
+    order.filter(g => own.includes(g)).forEach(g => {
+      let i = 0; while (i < g.bars.length) { let h = 0, j = i; while (j < g.bars.length && j - i < BPS) { const p = pitchOf(g, g.bars[j]); if (j > i && h + p > zone + 0.5) break; h += p; j++; } pages.push({ secs: [{ g, from: i, to: j }], own: true, at: idx(g) + i / 1000 }); i = j; }
     });
-    const N = sheets.length, cfg = Object.assign({}, F.DEF, (Pj && Pj.frame) || {}), job = (cfg.jobNo || (Pj && Pj.job) || '').trim();
+    const HEADH = 32, MTOP = I[3] - 50; // merged sheet: main title only, then per material: title line + stock line
+    let cur = null, curH = 0, curN = 0;
+    const flush = () => { if (cur && cur.secs.length) pages.push(cur); cur = null; curH = 0; curN = 0; };
+    small.forEach(g => {
+      const hNeed = HEADH + g.bars.reduce((a, b) => a + (gapPt > 0 ? pitchOf(g, b) : Math.max(needH(g, b), Math.min(auto, 95))), 0);
+      if (cur && (curN + g.bars.length > BPS || curH + hNeed > MTOP - zoneBot + 0.5)) flush();
+      if (!cur) cur = { secs: [], at: idx(g) };
+      cur.secs.push({ g, from: 0, to: g.bars.length }); curH += hNeed; curN += g.bars.length;
+    });
+    flush();
+    pages.sort((a, b) => a.at - b.at);
+    pages.forEach(pg => {
+      const E = [];
+      if (pg.secs.length === 1 && (pg.own || pg.secs[0].g.bars.length)) {
+        const { g, from, to } = pg.secs[0]; head(E, cutGName(g), subT(g, from + 1, to));
+        let y = zoneTop; for (let k = from; k < to; k++) { const p = pitchOf(g, g.bars[k]); drawBar(E, g, g.bars[k], k + 1, y, p); y -= p; }
+        sheets.push({ title: cutGName(g), ents: E });
+        return;
+      }
+      head(E, '', ''); let y = MTOP;
+      pg.secs.forEach(({ g, from, to }) => {
+        E.push(Tx(W / 2, y - 12, cutGName(g), 11, { ly: 'CUT_TITLE' }), Tx(W / 2, y - 26, subT(g, from + 1, to), 8.5, { ly: 'CUT_TITLE' }));
+        E.push(Ln([I[0] + 40, y - 31, I[2] - 40, y - 31], { w: 0.3, c: '#9aa5b5', ly: 'CUT_LINE' }));
+        y -= HEADH;
+        for (let k = from; k < to; k++) { const p = gapPt > 0 ? pitchOf(g, g.bars[k]) : Math.max(needH(g, g.bars[k]), Math.min(auto, 95)); drawBar(E, g, g.bars[k], k + 1, y, p); y -= p; }
+      });
+      sheets.push({ title: pg.secs.map(x => cutGName(x.g)).join(' + '), ents: E, merged: pg.secs.length });
+    });
+    const N = sheets.length, cfg = Object.assign({}, F.DEF_CUT || F.DEF, (Pj && (Pj.frameCut || Pj.frame)) || {}), job = (cfg.jobNo || (Pj && Pj.job) || '').trim();
     sheets.forEach((s, i) => { s.frame = F.ents(cfg, { project: (Pj && Pj.project) || '', drawingNo: (job ? job + '-' : '') + 'PIPE CUTTING PLAN', sheet: (i + 1) + ' OF ' + N }); s.all = s.frame.concat(s.ents); s.no = i + 1; });
     return { sheets, W, H: Hh };
   }
   /** Excel rows of the plan: bar by bar, and the requirement summary */
   function cutPlanRows(plan) {
     const out = []; let n = 0;
-    plan.plans.forEach(g => g.bars.forEach((b, bi) => b.pcs.forEach((pc, k) => { n++; out.push({ values: [n, cutGName(g), fs(g.size), g.sch, g.material, bi + 1, k + 1, pc.spool, pc.mark.slice(pc.spool.length + 1), pc.L, plan.kerf, k === b.pcs.length - 1 ? Math.round(plan.stock - b.used) : null, plan.stock, pc.status || ''] }); })));
-    plan.plans.forEach(g => g.over.forEach(pc => { n++; out.push({ values: [n, cutGName(g), fs(g.size), g.sch, g.material, 'OVER STOCK', '', pc.spool, pc.mark.slice(pc.spool.length + 1), pc.L, plan.kerf, null, plan.stock, 'LONGER THAN STOCK'] }); }));
+    plan.plans.forEach(g => g.bars.forEach((b, bi) => b.pcs.forEach((pc, k) => { n++; out.push({ values: [n, cutGName(g), fs(g.size), g.sch, g.material, bi + 1, k + 1, pc.spool, pc.mark.slice(pc.spool.length + 1), pc.L, plan.kerf, k === b.pcs.length - 1 ? Math.round(g.stock - b.used) : null, g.stock, pc.status || ''] }); })));
+    plan.plans.forEach(g => g.over.forEach(pc => { n++; out.push({ values: [n, cutGName(g), fs(g.size), g.sch, g.material, 'OVER STOCK', '', pc.spool, pc.mark.slice(pc.spool.length + 1), pc.L, plan.kerf, null, g.stock, 'LONGER THAN STOCK'] }); }));
     return out;
   }
   function cutSumRows(plan) {
-    const rows = plan.plans.map((g, i) => ({ values: [i + 1, fs(g.size), CUT_NB[g.size] || '', g.sch, g.material, g.pcs, g.total, g.bars.length, Math.round(g.offcut), g.bars.length ? +(100 * g.util).toFixed(1) : null, g.over.length] }));
-    const T = plan.plans.reduce((a, g) => [a[0] + g.pcs, a[1] + g.total, a[2] + g.bars.length, a[3] + g.offcut, a[4] + g.over.length], [0, 0, 0, 0, 0]);
-    rows.push({ values: ['', 'TOTAL', '', '', '', T[0], T[1], T[2], Math.round(T[3]), T[2] ? +(100 * T[1] / (T[2] * plan.stock)).toFixed(1) : null, T[4]] });
+    const rows = plan.plans.map((g, i) => ({ values: [i + 1, fs(g.size), CUT_NB[g.size] || '', g.sch, g.material, g.stock, g.pcs, g.total, g.bars.length, Math.round(g.offcut), g.bars.length ? +(100 * g.util).toFixed(1) : null, g.over.length] }));
+    const T = plan.plans.reduce((a, g) => [a[0] + g.pcs, a[1] + g.total, a[2] + g.bars.length, a[3] + g.offcut, a[4] + g.over.length, a[5] + g.bars.length * g.stock], [0, 0, 0, 0, 0, 0]);
+    rows.push({ values: ['', 'TOTAL', '', '', '', '', T[0], T[1], T[2], Math.round(T[3]), T[5] ? +(100 * T[1] / T[5]).toFixed(1) : null, T[4]] });
     return rows;
   }
   function cutPlanSheets(plan) {
     if (!plan) return [];
     return [
-      { name: 'CUTTING PLAN', title: `PIPE CUTTING PLAN – STOCK ${plan.stock} MM${plan.kerf ? ', SAW CUT ' + plan.kerf + ' MM' : ''}${plan.units > 1 ? ', ×' + plan.units + ' UNITS' : ''} (${plan.date})`, headers: ['NO', 'GROUP', 'SIZE (INCH)', 'SCH', 'MATERIAL', 'BAR', 'SEQ', 'SPOOL', 'PIECE', 'CUT LENGTH (MM)', 'SAW CUT (MM)', 'OFFCUT (MM)', 'STOCK (MM)', 'STATUS'], rows: cutPlanRows(plan), widths: [6, 40, 10, 8, 22, 6, 6, 26, 10, 12, 10, 11, 10, 14] },
-      { name: 'TONG HOP', title: 'TỔNG HỢP ỐNG CẦN CẮT (STOCK ' + plan.stock + ' MM)', headers: ['NO', 'SIZE (INCH)', 'NB', 'SCH', 'MATERIAL', 'PCS', 'TOTAL CUT (MM)', 'BARS', 'OFFCUT (MM)', 'UTILIZATION (%)', 'OVER STOCK'], rows: cutSumRows(plan), widths: [6, 10, 6, 8, 26, 8, 14, 8, 12, 14, 11], bold: [] }
+      { name: 'CUTTING PLAN', title: `PIPE CUTTING PLAN – ${plan.mixed ? 'STOCK PER MATERIAL' : 'STOCK ' + plan.stock + ' MM'}${plan.kerf ? ', SAW CUT ' + plan.kerf + ' MM' : ''}${plan.units > 1 ? ', ×' + plan.units + ' UNITS' : ''} (${plan.date})`, headers: ['NO', 'GROUP', 'SIZE (INCH)', 'SCH', 'MATERIAL', 'BAR', 'SEQ', 'SPOOL', 'PIECE', 'CUT LENGTH (MM)', 'SAW CUT (MM)', 'OFFCUT (MM)', 'STOCK (MM)', 'STATUS'], rows: cutPlanRows(plan), widths: [6, 40, 10, 8, 22, 6, 6, 26, 10, 12, 10, 11, 10, 14] },
+      { name: 'TONG HOP', title: 'TỔNG HỢP ỐNG CẦN CẮT (' + (plan.mixed ? 'CÂY ỐNG THEO TỪNG VẬT TƯ' : 'STOCK ' + plan.stock + ' MM') + ')', headers: ['NO', 'SIZE (INCH)', 'NB', 'SCH', 'MATERIAL', 'STOCK (MM)', 'PCS', 'TOTAL CUT (MM)', 'BARS', 'OFFCUT (MM)', 'UTILIZATION (%)', 'OVER STOCK'], rows: cutSumRows(plan), widths: [6, 10, 6, 8, 26, 10, 8, 14, 8, 12, 14, 11], bold: [] }
     ];
   }
-  PA.Cut = { cutPieces, buildPlan, planSheets, cutPlanRows, cutSumRows, cutPlanSheets, gname: cutGName, NB: CUT_NB };
+  PA.Cut = { cutKey, cutPieces, buildPlan, planSheets, cutPlanRows, cutSumRows, cutPlanSheets, gname: cutGName, NB: CUT_NB };
   PA.Export = { sheetsData, styledSheet, checkRows, buildWorkbook, cutRows, shopRows, pipingRows, materialRows, cutSummaryRows, weldRows, cuttingPipingRows };
 })(typeof window !== 'undefined' ? window : globalThis);
 
+</script>
+<script>/* engine/acad.js */
+/* ============================================================
+ * v1.5.0 AUTOCAD ROUND TRIP – read a DXF saved by AutoCAD (any version, ASCII) back into primitives (mm, y-up).
+ * Parser and block / polyline / text handling ported from the user's Weld Map Generator (v2.5 "import a DXF edited in AutoCAD").
+ * items: {k:'L', ly, c(ACI), cl, fill, p:[[x,y],...]} | {k:'C', ly, c, x, y, r} | {k:'T', ly, c, s, h, rot, wf, X, Y (left baseline), w (width mm)}
+ * ============================================================ */
+(function (root) {
+  const PA = root.PipeApp = root.PipeApp || {};
+  function dxfRecords(txt){
+    const L=txt.split(/\r?\n/),R=[];let cur=null;
+    for(let i=0;i+1<L.length;i+=2){const c=parseInt(L[i].trim(),10);if(isNaN(c))continue;const v=L[i+1];if(c===0){cur={type:v.trim(),g:[]};R.push(cur)}else if(cur)cur.g.push([c,v])}
+    return R}
+  function dg(r,c,d){const x=r.g.find(q=>q[0]===c);return x?x[1]:d}
+  function dn(r,c,d){const x=r.g.find(q=>q[0]===c);return x?parseFloat(x[1]):(d===undefined?0:d)}
+  function dxfText(s){return String(s||'').replace(/%%[cC]/g,'Ø').replace(/%%[dD]/g,'°').replace(/%%[pP]/g,'±').replace(/%%[uUoO]/g,'').replace(/\\U\+([0-9A-Fa-f]{4})/g,(m,h)=>String.fromCharCode(parseInt(h,16)))}
+  function mtextPlain(s){return dxfText(s).replace(/\\P/g,'\n').replace(/\\[ACFHQTWfhqtwacp][^;]*;/g,'').replace(/\\[LlOoKk]/g,'').replace(/\\~/g,' ').replace(/[{}]/g,'')}
+  /* structure: layers, blocks, entity list (POLYLINE+VERTEX and INSERT+ATTRIB merged) */
+  function dxfParse(txt){
+    const R=dxfRecords(txt),layers={},blocks={},ents=[];let sec='',blk=null;
+    for(let i=0;i<R.length;i++){const r=R[i];
+      if(r.type==='SECTION'){sec=dg(r,2,'').trim();continue}if(r.type==='ENDSEC'){sec='';continue}
+      if(sec==='TABLES'&&r.type==='LAYER'){layers[dg(r,2,'0').trim()]={c:Math.abs(dn(r,62,7)),frozen:(dn(r,70,0)&1)===1};continue}
+      if(sec==='BLOCKS'&&r.type==='BLOCK'){blk={name:dg(r,2,'').trim(),bx:dn(r,10),by:dn(r,20),ents:[]};blocks[blk.name]=blk;continue}
+      if(sec==='BLOCKS'&&r.type==='ENDBLK'){blk=null;continue}
+      if(sec!=='ENTITIES'&&!(sec==='BLOCKS'&&blk))continue;
+      let e=r;
+      if(r.type==='POLYLINE'){e={type:'POLYLINE',g:r.g,v:[]};while(i+1<R.length&&R[i+1].type==='VERTEX'){i++;e.v.push(R[i])}if(i+1<R.length&&R[i+1].type==='SEQEND')i++}
+      else if(r.type==='INSERT'){e={type:'INSERT',g:r.g,att:[]};if(dn(r,66,0)===1){while(i+1<R.length&&R[i+1].type==='ATTRIB'){i++;e.att.push(R[i])}if(i+1<R.length&&R[i+1].type==='SEQEND')i++}}
+      (blk?blk.ents:ents).push(e)}
+    return {layers,blocks,ents}}
+  /* flatten everything to primitive items in DXF (mm) coordinates */
+  function dxfFlatten(D){
+    const out=[],skip={};const M0=[1,0,0,1,0,0];
+    const ap=(M,x,y)=>[M[0]*x+M[2]*y+M[4],M[1]*x+M[3]*y+M[5]];
+    const mul=(A,B)=>[A[0]*B[0]+A[2]*B[1],A[1]*B[0]+A[3]*B[1],A[0]*B[2]+A[2]*B[3],A[1]*B[2]+A[3]*B[3],A[0]*B[4]+A[2]*B[5]+A[4],A[1]*B[4]+A[3]*B[5]+A[5]];
+    const sc=M=>Math.sqrt(Math.abs(M[0]*M[3]-M[1]*M[2])),ang=M=>Math.atan2(M[1],M[0]);
+    const colOf=(r,ly,inh)=>{let c=dn(r,62,256);if(c===0)c=inh&&inh.c!=null?inh.c:7;if(c===256)c=(D.layers[ly]||{}).c||7;return Math.abs(c)};
+    const bulgePts=(pts,closed)=>{const o=[];const n=pts.length;for(let j=0;j<n;j++){const [x,y,b]=pts[j];o.push([x,y]);if(!closed&&j===n-1)break;const q=pts[(j+1)%n];if(b&&Math.abs(b)>1e-9){const th=4*Math.atan(b),dx=q[0]-x,dy=q[1]-y,ch=Math.hypot(dx,dy);if(ch<1e-9)continue;const r=ch/(2*Math.sin(th/2)),mx=(x+q[0])/2,my=(y+q[1])/2,hh=r*Math.cos(th/2),nx=-dy/ch,ny=dx/ch,cx=mx+nx*hh,cy=my+ny*hh,a0=Math.atan2(y-cy,x-cx),seg=Math.max(4,Math.ceil(Math.abs(th)/(Math.PI/16)));for(let s=1;s<seg;s++){const a=a0+th*s/seg;o.push([cx+Math.abs(r)*Math.cos(a),cy+Math.abs(r)*Math.sin(a)])}}}return o};
+    const arcPts=(cx,cy,r,a0,a1)=>{if(a1<=a0)a1+=360;const n=Math.max(6,Math.ceil((a1-a0)/7.5)),o=[];for(let s=0;s<=n;s++){const a=(a0+(a1-a0)*s/n)*Math.PI/180;o.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}return o};
+    const poly=(pts,closed,ly,c,M,fill)=>{if(pts.length<2)return;out.push({k:'L',ly,c,cl:!!closed,fill:!!fill,p:pts.map(q=>ap(M,q[0],q[1]))})};
+    function text(r,ly,c,M,isM){
+      let s=isM?mtextPlain(dg(r,1,'')+r.g.filter(q=>q[0]===3).map(q=>q[1]).join('')):dxfText(dg(r,1,''));const h=dn(r,40,2.5);let rot=dn(r,50,0)*Math.PI/180;
+      if(isM&&r.g.some(q=>q[0]===11))rot=Math.atan2(dn(r,21),dn(r,11));
+      const wf=isM?1:dn(r,41,1)||1,h72=isM?0:dn(r,72,0),v73=isM?0:dn(r,73,0),al=h72||v73;
+      let x=dn(r,10),y=dn(r,20);if(al&&r.g.some(q=>q[0]===11)&&!isM){x=dn(r,11);y=dn(r,21)}
+      const lines=s.split('\n');const att=isM?dn(r,71,1):0;
+      lines.forEach((ln,li)=>{if(!ln.trim())return;out.push({k:'T',ly,c,s:ln,h,rot,wf,x,y,h72,v73,att,li,nl:lines.length,M})})}
+    function walk(list,M,inh,depth){
+      for(const r of list){const ly0=dg(r,8,'0').trim(),ly=(ly0==='0'&&inh)?inh.ly:ly0,c=colOf(r,ly0,inh),t=r.type;
+        if(t==='LINE')poly([[dn(r,10),dn(r,20)],[dn(r,11),dn(r,21)]],false,ly,c,M);
+        else if(t==='LWPOLYLINE'){const pts=[];let cur=null;r.g.forEach(([cc,v])=>{if(cc===10){cur=[parseFloat(v),0,0];pts.push(cur)}else if(cc===20&&cur)cur[1]=parseFloat(v);else if(cc===42&&cur)cur[2]=parseFloat(v)});const cl=(dn(r,70,0)&1)===1;poly(bulgePts(pts,cl),cl,ly,c,M)}
+        else if(t==='POLYLINE'){const fl=dn(r,70,0);if(fl&(16|64)){skip.MESH=(skip.MESH||0)+1;continue}const pts=r.v.filter(v=>!(dn(v,70,0)&16)).map(v=>[dn(v,10),dn(v,20),dn(v,42,0)]);const cl=(fl&1)===1;poly(bulgePts(pts,cl),cl,ly,c,M)}
+        else if(t==='CIRCLE'){const [x,y]=ap(M,dn(r,10),dn(r,20));out.push({k:'C',ly,c,x,y,r:dn(r,40)*sc(M)})}
+        else if(t==='ARC')poly(arcPts(dn(r,10),dn(r,20),dn(r,40),dn(r,50),dn(r,51)),false,ly,c,M);
+        else if(t==='ELLIPSE'){const cx=dn(r,10),cy=dn(r,20),mx=dn(r,11),my=dn(r,21),ra=dn(r,40,1);let a0=dn(r,41,0),a1=dn(r,42,Math.PI*2);if(a1<=a0)a1+=Math.PI*2;const n=Math.max(8,Math.ceil((a1-a0)/(Math.PI/24))),pts=[];for(let s=0;s<=n;s++){const a=a0+(a1-a0)*s/n;pts.push([cx+mx*Math.cos(a)-my*ra*Math.sin(a),cy+my*Math.cos(a)+mx*ra*Math.sin(a)])}poly(pts,false,ly,c,M)}
+        else if(t==='SPLINE'){const fit=[],ctl=[];let a=null,b=null;r.g.forEach(([cc,v])=>{if(cc===11){a=[parseFloat(v),0];fit.push(a)}else if(cc===21&&a)a[1]=parseFloat(v);else if(cc===10){b=[parseFloat(v),0];ctl.push(b)}else if(cc===20&&b)b[1]=parseFloat(v)});poly(fit.length>1?fit:ctl,(dn(r,70,0)&1)===1,ly,c,M);skip.SPLINE_APPROX=(skip.SPLINE_APPROX||0)+1}
+        else if(t==='SOLID'||t==='TRACE'){const q=[[dn(r,10),dn(r,20)],[dn(r,11),dn(r,21)],[dn(r,13),dn(r,23)],[dn(r,12),dn(r,22)]];const u=q.filter((p,j)=>j===0||Math.hypot(p[0]-q[j-1][0],p[1]-q[j-1][1])>1e-9);poly(u,true,ly,c,M,true);out[out.length-1]&&(out[out.length-1].solid=q.map(p=>ap(M,p[0],p[1])))}
+        else if(t==='TEXT'||t==='ATTRIB')text(r,ly,c,M,false);
+        else if(t==='MTEXT')text(r,ly,c,M,true);
+        else if(t==='INSERT'||t==='DIMENSION'){const B=D.blocks[dg(r,2,'').trim()];if(!B||depth>8){skip[t]=(skip[t]||0)+1;continue}
+          let Mi=M0;if(t==='INSERT'){const sx=dn(r,41,1),sy=dn(r,42,1),a=dn(r,50,0)*Math.PI/180,co=Math.cos(a),si=Math.sin(a);Mi=mul([co*sx,si*sx,-si*sy,co*sy,dn(r,10),dn(r,20)],[1,0,0,1,-B.bx,-B.by])}
+          walk(B.ents,mul(M,Mi),{ly,c},depth+1);if(r.att)walk(r.att,M,{ly,c},depth+1)}
+        else if(t==='ATTDEF'||t==='SEQEND'||t==='VERTEX'||t==='VIEWPORT'||t==='POINT')continue;
+        else skip[t]=(skip[t]||0)+1}}
+    walk(D.ents,M0,null,0);return {items:out,skip,sc,ang}}
+  const ACI = { 1: '#ff0000', 2: '#c8a000', 3: '#00a000', 4: '#00a0a0', 5: '#0000ff', 6: '#c000c0', 7: '#000000', 8: '#808080', 9: '#c0c0c0', 30: '#ff7f00', 250: '#333333' };
+  /** text -> left baseline point and width, block transform applied (mm) */
+  function textPos(it, F) {
+    const M = it.M || [1, 0, 0, 1, 0, 0], h = it.h * F.sc(M), rot = it.rot + F.ang(M), wf = it.wf || 1, C = PA.CAD;
+    const w = C.measW(it.s, h / 0.716) * wf; let ox = 0, oy = 0;
+    if (it.att) { const col = (it.att - 1) % 3, row = Math.floor((it.att - 1) / 3); ox = -w * col / 2; oy = row === 0 ? -h : row === 1 ? -h / 2 + (it.nl - 1) * h * 0.833 : (it.nl - 1) * h * 1.666; oy -= it.li * h * 1.666; }
+    else { if (it.h72 === 1 || it.h72 === 4) ox = -w / 2; else if (it.h72 === 2) ox = -w; if (it.v73 === 2) oy = -h / 2; else if (it.v73 === 3) oy = -h; }
+    const lx = it.x + ox * Math.cos(it.rot) - oy * Math.sin(it.rot), ly = it.y + ox * Math.sin(it.rot) + oy * Math.cos(it.rot);
+    return { X: M[0] * lx + M[2] * ly + M[4], Y: M[1] * lx + M[3] * ly + M[5], h, rot, wf, w };
+  }
+  function read(txt) {
+    if (/^AutoCAD Binary DXF/.test(String(txt).slice(0, 22))) throw new Error('File DXF dạng nhị phân – trong AutoCAD lưu lại bằng SAVEAS → DXF (ASCII).');
+    const D = dxfParse(txt), F = dxfFlatten(D);
+    const items = F.items.map(it => { if (it.k !== 'T') return Object.assign({}, it, { ly: String(it.ly || '0').toUpperCase() }); const q = textPos(it, F); return { k: 'T', ly: String(it.ly || '0').toUpperCase(), c: it.c, s: it.s, h: q.h, rot: q.rot, wf: q.wf, X: q.X, Y: q.Y, w: q.w }; });
+    return { items, skip: F.skip, layers: D.layers };
+  }
+  /* ---------- v1.5.0: one sheet of the DXF back into the WM sheet state (st is changed in place) ----------
+   *  its = DXF items of this sheet (mm), ox = the sheet's x offset (mm). Returns what changed. */
+  const AK = () => PA.CAD.PT2MM;
+  const AFIX = new Set(['WM_FRAME', 'WM_TABLE', 'WM_WELD', 'WM_PIECE', 'WM_TAG', 'WM_BALLOON', 'WM_META', 'SHEET_BORDER', 'SHEET_NAME']);
+  const dxfLy = n => String(n || '0').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/[^A-Z0-9_$\-]/g, '_').slice(0, 31) || '0';
+  const aciOf = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '')); if (!m) return 7; const n = parseInt(m[1], 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255; if (r + g + b < 90 || r + g + b > 720) return 7; let best = 7, bd = 1e9; Object.entries(ACI).forEach(([i, h]) => { const q = parseInt(h.slice(1), 16), d = (r - ((q >> 16) & 255)) ** 2 + (g - ((q >> 8) & 255)) ** 2 + (b - (q & 255)) ** 2; if (d < bd) { bd = d; best = +i; } }); return best; };
+  function applySheet(u, st, its, ox, P) {
+    const C = PA.CAD, WM = PA.WM, rep = { view: 0, w: 0, p: 0, b: 0, lt: 0, tbl: 0, wtb: 0 }, k = AK();
+    const toP = (X, Y) => ({ x: Math.round((X - ox) / k * 100) / 100, y: Math.round(Y / k * 100) / 100 });
+      // ---- picture: every non-WM layer ----
+      const lyName = new Map(); st.view.ents.forEach(e => { if (!lyName.has(dxfLy(e.ly))) lyName.set(dxfLy(e.ly), e.ly); });
+      const sty = {}; st.view.ents.forEach(e => { const a = sty[e.ly] || (sty[e.ly] = { c: {}, w: {} }); a.c[e.c] = (a.c[e.c] || 0) + 1; if (e.t !== 'T') a.w[e.w] = (a.w[e.w] || 0) + 1; });
+      const mode = o => { let b = null, n = -1; for (const k in o) if (o[k] > n) { n = o[k]; b = k; } return b; };
+      const styleOf = (ly, ac) => { const s = sty[ly]; let c = ACI[ac] || '#000000', w = 0.35; if (s) { const pc = mode(s.c); if (pc && pc !== 'null' && C.hexRgb && aciOf(pc) === ac) c = pc; const pw = mode(s.w); if (pw != null) w = +pw; } return { c, w }; };
+      let id = 1; const ents = [];
+      its.forEach(it => {
+        if (AFIX.has(it.ly)) return;
+        let ly = it.ly, fill = !!it.fill; if (/\$F$/.test(ly)) { ly = ly.slice(0, -2); fill = true; } ly = lyName.get(ly) || ly;
+        const s = styleOf(ly, it.c);
+        if (it.k === 'L') { const q = it.p.map(p => toP(p[0], p[1])); ents.push(C.bbox({ id: id++, t: 'L', ly, c: s.c, w: fill ? 0.3 : s.w, s: true, f: fill ? s.c : null, cl: !!it.cl, p: q.flatMap(v => [v.x, v.y]) })); }
+        else if (it.k === 'C') { const q = toP(it.x, it.y); ents.push(C.bbox({ id: id++, t: 'C', ly, c: s.c, w: s.w, s: true, f: null, x: q.x, y: q.y, r: Math.round(it.r / k * 100) / 100 })); }
+        else if (it.k === 'T') { const q = toP(it.X, it.Y); ents.push(C.bbox({ id: id++, t: 'T', ly, c: s.c, w: 0, s: true, f: null, s2: it.s, x: q.x, y: q.y, h: Math.round(it.h / k * 100) / 100, rot: it.rot || 0, wf: Math.round((it.wf || 1) * 1000) / 1000 })); }
+      });
+      const sig = a => a.map(e => e.t + (e.p ? e.p.map(v => Math.round(v)).join(',') : '') + (e.s2 || '') + Math.round(e.x || 0) + Math.round(e.y || 0)).sort().join('|');
+      const viewChanged = sig(ents) !== sig(st.view.ents.filter(e => !e.hidden && !(e.ly === 'WM_CUT' && P.bendCut === false)));
+      if (viewChanged) { rep.view = ents.length; st.view.ents = ents; st.view.next = id; st.view.edited = true; st.view.cutKeys = st.view.cutKeys || []; }
+      // ---- WM labels follow their texts ----
+      const T = ly => its.filter(it => it.k === 'T' && it.ly === ly).map(it => Object.assign({}, it, { P: toP(it.X, it.Y), Wpt: it.w / k, Hpt: it.h / k }));
+      const leads = ly => its.filter(it => it.k === 'L' && it.ly === ly && !it.cl && it.p.length === 2).map(it => it.p.map(p => toP(p[0], p[1])));
+      const near = (p, b, tol) => p.x >= b[0] - tol && p.x <= b[2] + tol && p.y >= b[1] - tol && p.y <= b[3] + tol;
+      const tipOf = (b, ls) => { let best = null; ls.forEach(([a, c]) => { const ia = near(a, b, 3), ic = near(c, b, 3); if (ia === ic) return; const t = ia ? c : a, o = ia ? a : c, dd = Math.hypot(t.x - o.x, t.y - o.y); if (!best || dd > best.d) best = { d: dd, t }; }); return best && { x: Math.round(best.t.x * 100) / 100, y: Math.round(best.t.y * 100) / 100 }; };
+      const mv = (a, b) => !a || !b || Math.abs(a.x - b.x) > 0.6 || Math.abs(a.y - b.y) > 0.6;
+      // the text's own left point as the tool wrote it -> shift (no re-measuring of text widths)
+      const A0 = WM.annoEnts(u, st, P), refT = ref => A0.find(e => e.t === 'T' && e.ref === ref), r2 = v => Math.round(v * 100) / 100;
+      const shiftOf = (t, e0, c0) => e0 ? { x: r2(c0.x + t.P.x - e0.x), y: r2(c0.y + t.P.y - e0.y) } : null;
+      const wT = T('WM_WELD'), wL = leads('WM_WELD');
+      st.welds.forEach((w, wi) => { const t = wT.find(x => x.s.trim().toUpperCase() === String(w.no).trim().toUpperCase()); if (!t) return; const box = (w.box && shiftOf(t, refT('w' + wi), w.box)) || { x: r2(t.P.x + t.Wpt / 2), y: r2(t.P.y + 3.5) }; const ob = w.box, ot = w.tip; w.box = box; const b = WM.weldBox(w), tip = tipOf([b.x, b.y, b.x + b.w, b.y + b.h], wL); if (tip) w.tip = tip; if (mv(ob, box) || (tip && mv(ot, tip))) { rep.w++; w.auto = false; } });
+      const pT = T('WM_PIECE');
+      (st.pieces || []).forEach((p, pi) => { const lbl = WM.pmText({ pmLabel: st.pmLabel }, p.n), t = pT.find(x => x.s.trim() === String(lbl).trim()); if (!t) return; const at = (p.at && shiftOf(t, refT('p' + pi), p.at)) || { x: r2(t.P.x + t.Wpt / 2), y: r2(t.P.y + 4.8) }; if (mv(p.at, at)) { rep.p++; p.auto = false; } p.at = at; });
+      const ltxt = WM.lineTag(u, P), tT = T('WM_TAG').find(x => x.s.trim() === String(ltxt).trim());
+      if (tT && st.lineTag) { const e0 = A0.find(e => e.t === 'T' && e.ly === 'WM_TAG' && e.s2 === ltxt), box = (st.lineTag.box && shiftOf(tT, e0, st.lineTag.box)) || { x: r2(tT.P.x + tT.Wpt / 2), y: r2(tT.P.y + 3.5) }, bw = C.measW(ltxt, 10) + 16; const tip = tipOf([box.x - bw / 2, box.y - 11, box.x + bw / 2, box.y + 11], leads('WM_TAG')); const moved = mv(st.lineTag.box, box) || (tip && mv(st.lineTag.tip, tip)); if (moved) { rep.lt++; st.lineTag.auto = false; } st.lineTag.box = box; if (tip) st.lineTag.tip = tip; }
+      const bC = its.filter(it => it.k === 'C' && it.ly === 'WM_BALLOON').map(c => ({ c: toP(c.x, c.y), r: c.r / k })), bT = T('WM_BALLOON'), bL = leads('WM_BALLOON');
+      (st.balloons || []).forEach(bl => { const want = String(bl.n); const cand = bC.filter(c => bT.some(t => t.s.trim() === want && Math.hypot(t.P.x + t.Wpt / 2 - c.c.x, t.P.y + t.Hpt / 2 - c.c.y) < c.r + 2)); if (!cand.length) return; const c = cand.sort((a, b) => Math.hypot(a.c.x - (bl.c || a.c).x, a.c.y - (bl.c || a.c).y) - Math.hypot(b.c.x - (bl.c || b.c).x, b.c.y - (bl.c || b.c).y))[0]; const nc = { x: Math.round(c.c.x * 100) / 100, y: Math.round(c.c.y * 100) / 100 }; const tip = tipOf([nc.x - c.r, nc.y - c.r, nc.x + c.r, nc.y + c.r], bL), nr = Math.round(c.r * 100) / 100; if (mv(bl.c, nc) || (tip && mv(bl.tip, tip)) || Math.abs((bl.r || 11) - nr) > 0.3) { rep.b++; bl.auto = false; } bl.c = nc; bl.r = nr; if (tip) bl.tip = tip; });
+      // ---- tables follow their header texts (position and size) ----
+      const tb0 = WM.tables(u, st, P), tT2 = T('WM_TABLE'), hdr = (ents0, s) => ents0.filter(e => e.t === 'T' && e.s2 === s).sort((a, b) => b.x - a.x)[0];
+      const fit = (s, kKey, posKey, anchor, ents0) => {
+        const e0 = hdr(ents0 || tb0.ents, s), t1 = tT2.filter(x => x.s.trim() === s).sort((a, b) => b.P.x - a.P.x)[0]; if (!e0 || !t1) return false;
+        if (!mv({ x: e0.x, y: e0.y }, t1.P) && Math.abs(t1.Hpt / e0.h - 1) < 0.03) return false;
+        const k0 = +st[kKey] || 1, r = Math.max(0.4 / k0, Math.min(2.5 / k0, t1.Hpt / e0.h)), k1 = Math.round(k0 * r * 100) / 100;
+        const relx = (e0.x - anchor.xr) / k0, rely = (e0.y - anchor.yt) / k0;
+        st[posKey] = { xr: Math.round((t1.P.x - relx * k1) * 100) / 100, yt: Math.round((t1.P.y - rely * k1) * 100) / 100 }; st[kKey] = k1; return true;
+      };
+      const bomA = st.tablePos || { xr: tb0.bomBox ? tb0.bomBox.x1 : tb0.box.x1, yt: tb0.bomBox ? tb0.bomBox.y1 : tb0.box.y1 };
+      const bomMoved = fit('PART NAME', 'bomK', 'tablePos', bomA); if (bomMoved) rep.tbl = 1;
+      { const e0 = hdr(tb0.ents, 'WELD TYPE'), t1 = tT2.filter(x => x.s.trim() === 'WELD TYPE').sort((a, b) => b.P.x - a.P.x)[0];
+        if (e0 && t1) { const tb1 = WM.tables(u, st, P), e1 = hdr(tb1.ents, 'WELD TYPE'); // where the weld table is now (after the BOM moved)
+          if (e1 && (mv({ x: e1.x, y: e1.y }, t1.P) || Math.abs(t1.Hpt / e1.h - 1) >= 0.03)) { if (fit('WELD TYPE', 'weldK', 'weldPos', st.weldPos || tb1.weldAt, tb1.ents)) rep.wtb = 1; } } }
+    return rep;
+  }
+  /** DXF of sheets for AutoCAD: filled marks of the picture on layer <name>$F, one meta text per sheet (WM_META) */
+  function write(sheets, key) {
+    const k = AK(), gap = 40 / k, n = sheets.length;
+    return PA.CAD.toDxf(sheets.map((sh, i) => {
+      const oxmm = Math.round(i * (sh.w + gap) * k * 1e4) / 1e4;
+      const view = sh.view.map(e => e.f && !/^#f{6}$/i.test(e.f) && e.t === 'L' && e.cl ? Object.assign({}, e, { ly: dxfLy(e.ly) + '$F' }) : e);
+      const meta = PA.CAD.bbox({ t: 'T', ly: 'WM_META', c: '#808080', w: 0, s: true, f: null, s2: `PWM|SHEET|${i}|${n}|${key}|${oxmm}`, x: 0, y: -28, h: 4, rot: 0, wf: 1 });
+      return { name: sh.name, w: sh.w, h: sh.h, ents: sh.frame.concat(view, sh.tables, sh.annos, [meta]) };
+    }));
+  }
+  /** meta texts of a DXF written by write() */
+  const metas = items => items.filter(it => it.k === 'T' && it.ly === 'WM_META' && /^PWM\|SHEET\|/.test(it.s)).map(it => { const a = it.s.split('|'); return { i: +a[2], n: +a[3], key: a[4], ox: +a[5] }; }).filter(m => m.i >= 0 && isFinite(m.ox)).sort((a, b) => a.ox - b.ox);
+  /** items of each sheet (by x position) */
+  function split(items, ms, sheetWmm) {
+    const sheetOf = X => { let best = ms[0]; for (const m of ms) { if (X >= m.ox - 10 && X <= m.ox + sheetWmm + 10) return m; if (Math.abs(X - (m.ox + sheetWmm / 2)) < Math.abs(X - (best.ox + sheetWmm / 2))) best = m; } return best; };
+    const per = new Map(ms.map(m => [m, []]));
+    items.forEach(it => { if (it.ly === 'WM_META' || it.ly === 'SHEET_BORDER' || it.ly === 'SHEET_NAME') return; const X = it.k === 'L' ? it.p.reduce((a, p) => a + p[0], 0) / it.p.length : it.k === 'C' ? it.x : it.X + (it.w || 0) / 2; per.get(sheetOf(X)).push(it); });
+    return per;
+  }
+  PA.Acad = { read, ACI, applySheet, write, metas, split, dxfLy };
+})(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>/* ============================================================
  * APPLICATION / UI LAYER – PIPING WELD MAP TOOL v1.2
@@ -3713,7 +3948,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   const r1 = v => v == null ? null : Math.round(v * 10) / 10;
   const r2 = v => Math.round(v * 100) / 100;
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const LS_LIB = 'pipingwm.takeoutLib.v1', LS_SET = 'pipingwm.settings.v12', LS_SPEC = 'pipingwm.spec.v1', LS_FRAME = 'pipingwm.frame.v12';
+  const LS_LIB = 'pipingwm.takeoutLib.v1', LS_SET = 'pipingwm.settings.v12', LS_SPEC = 'pipingwm.spec.v1', LS_FRAME = 'pipingwm.frame.v12', LS_FRAME_CUT = 'pipingwm.frameCut.v15';
   const WTYPES = ['BW', 'FW', 'OL', 'SW'];
   const FW = PA.Frame.W, FH = PA.Frame.H;
 
@@ -3741,7 +3976,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     drawings: new Map(), specs: new Map(), subOpen: new Set(),
     units: [], spools: [], piping: [], validation: [],
     lib: loadLib(), edits: {}, wm: {}, xedits: {},
-    frame: loadFrame(),
+    frame: loadFrame(), frameCut: loadFrame(true), frmTab: 'wm',
     cur: 0, curPiece: null, sel: null, mode: 'sel', placeIdx: null, sec: 'A', rtab: 'weld', etab: 0,
     view: { scale: 1, x: 0, y: 0, init: false }, res: 2,
     pdfDocs: new Map(), cadPages: new Map(), cadBox: new Map(), fitted: new Set(), bg: null,
@@ -3750,7 +3985,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   };
   function loadLib() { try { const s = localStorage.getItem(LS_LIB); if (s) return JSON.parse(s); } catch (e) { } return JSON.parse(JSON.stringify(PA.Codes.TAKEOUT_DEFAULT)); }
   function saveLib() { try { localStorage.setItem(LS_LIB, JSON.stringify(S.lib)); } catch (e) { } }
-  function loadFrame() { let d = null; try { d = JSON.parse(localStorage.getItem(LS_FRAME) || 'null'); } catch (e) { } return Object.assign(JSON.parse(JSON.stringify(PA.Frame.DEF)), d || {}); }
+  function loadFrame(cut) {
+    let d = null, w = null; try { d = JSON.parse(localStorage.getItem(cut ? LS_FRAME_CUT : LS_FRAME) || 'null'); if (cut && !d) w = JSON.parse(localStorage.getItem(LS_FRAME) || 'null'); } catch (e) { }
+    // first use of the cutting frame: start from the saved WM frame (job, company, revisions), title PIPE CUTTING PLAN
+    return Object.assign(JSON.parse(JSON.stringify(cut ? PA.Frame.DEF_CUT : PA.Frame.DEF)), d || (w ? Object.assign(w, { title: PA.Frame.DEF_CUT.title, drawingNo: '' }) : {}));
+  }
   const deepCopy = o => JSON.parse(JSON.stringify(o));
 
   /* ---------------- pdf.js worker from inline base64 ---------------- */
@@ -3799,7 +4038,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   (function loadSpec() { try { const o = JSON.parse(localStorage.getItem(LS_SPEC) || 'null'); if (o) PA.Codes.applyOverrides(o); } catch (e) { } })();
   function settings() { const o = {}; SETTINGS.forEach(([k]) => o[k] = $('s_' + k).value.trim()); return o; }
-  function proj() { return Object.assign(settings(), { am: $('selAm').value, location: $('selLoc').value, frame: S.frame, printBlack: $('oBlack').checked, arrows: $('oArrow').checked, viewPref: $('oView').value, bendCut: $('oCut').checked, frameSrc: $('oFrame').value }); }
+  function proj() { return Object.assign(settings(), { am: $('selAm').value, location: $('selLoc').value, frame: S.frame, frameCut: S.frameCut, printBlack: $('oBlack').checked, arrows: $('oArrow').checked, viewPref: $('oView').value, bendCut: $('oCut').checked, frameSrc: $('oFrame').value }); }
   function saveSettings() { try { localStorage.setItem(LS_SET, JSON.stringify({ s: settings(), bend: $('oBend').checked, cut: $('oCut').checked, view: $('oView').value, black: $('oBlack').checked, arrow: $('oArrow').checked, frameSrc: $('oFrame').value, fv: 139 })); } catch (e) { } }
   function setSettings(o) { SETTINGS.forEach(([k]) => { if (o && o[k] != null) $('s_' + k).value = o[k]; }); }
   (function restore() { try { const j = JSON.parse(localStorage.getItem(LS_SET) || 'null'); if (j) { setSettings(j.s); $('oBend').checked = j.bend !== false; $('oCut').checked = j.cut !== false; if (j.view) $('oView').value = j.view; $('oBlack').checked = j.black !== false; $('oArrow').checked = j.arrow !== false; if (j.frameSrc && j.fv >= 139) $('oFrame').value = j.frameSrc; } } catch (e) { } })();
@@ -3837,7 +4076,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     badges();
     if (S.sec === 'A') renderA(); else if (S.sec === 'B') renderB(); else if (S.sec === 'C') renderC(); else if (S.sec === 'D') renderD(); else if (S.sec === 'E') renderE(); else if (S.sec === 'F') renderF(); else if (S.sec === 'G') renderG();
   }
-  function refresh() { const su = curU(); if (su && S.ran) syncFamily(su, curSt()); if (S.sec === 'C') { renderCanvas(); drawOverlay(); renderRight(); renderUList(); if (S.afc) afcDims(); } else renderSec(); badges(); }
+  function refresh() { const su = curU(); if (su && S.ran) syncFamily(su, curSt()); if (S.sec === 'C') { renderCanvas(); drawOverlay(); renderRight(); renderUList(); if (S.afc) afcDims(); stripLater(); } else renderSec(); badges(); }
   function badges() {
     const set = (id, txt, cls) => { const b = $(id); b.textContent = txt; b.className = 'badge' + (cls ? ' ' + cls : ''); };
     set('bgA', S.model ? (S.ran ? S.units.length + ' tờ' : 'MTO') : '–', S.ran ? 'ok' : '');
@@ -4112,27 +4351,43 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
 
   /* ---------------- B. frame form ---------------- */
+  /* v1.5.0: two title blocks – Weld Map sheets and Cutting plan sheets, each edited on its own tab */
+  const curFrm = () => S.frmTab === 'cut' ? S.frameCut : S.frame;
   function renderB() {
-    const F = S.frame;
+    const F = curFrm();
+    document.querySelectorAll('#frmTabs [data-ft]').forEach(b => b.classList.toggle('on', b.dataset.ft === S.frmTab));
+    $('frmNote').innerHTML = S.frmTab === 'cut' ? 'Khung cho các tờ <b>Cutting plan</b> (bước G: PDF / DXF). Ô DRAWING NO. để trống = "JOB-PIPE CUTTING PLAN", SHEET tự đánh "x OF n".' : 'Khung cho các tờ <b>Weld Map</b>. Ô để trống: PROJECT TITLE theo mẫu dự án, DRAWING NO. = số WM tự động, SHEET tự đánh "x OF n". Dùng khi chọn "Khung WM: Khung mẫu ALPHA ECC", hoặc khi bản vẽ AFC dim không nhận được khung.';
     $('frmGrid').innerHTML = PA.Frame.FIELDS.map(([k, l]) => `<label>${esc(l)}<input data-fk="${k}" value="${esc(F[k] || '')}"></label>`).join('');
     renderRevT();
     $('frmColor').checked = F.color === 'template';
     frmPreview();
   }
   function renderRevT() {
-    const revs = S.frame.revs || [];
-    $('revT').innerHTML = `<thead><tr>${PA.Frame.RCOLS.map(c => `<th>${esc(c[1])}</th>`).join('')}<th></th></tr></thead><tbody>${revs.map((r, i) => `<tr>${PA.Frame.RCOLS.map(([k, , w]) => `<td><input data-rv="${i}.${k}" value="${esc(r[k] || '')}" style="width:${w + 20}px"></td>`).join('')}<td><button class="sm dng" data-rvdel="${i}">✕</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Chưa có dòng nào</td></tr>'}</tbody>`;
+    const revs = curFrm().revs || [];
+    // v1.5.0: newest revision on top, as on the drawing (rows fill the title block from the bottom up)
+    $('revT').innerHTML = `<thead><tr>${PA.Frame.RCOLS.map(c => `<th>${esc(c[1])}</th>`).join('')}<th></th></tr></thead><tbody>${revs.map((r, i) => `<tr${i === revs.length - 1 && revs.length > 1 ? ' class="sel"' : ''}>${PA.Frame.RCOLS.map(([k, , w]) => `<td><input data-rv="${i}.${k}" value="${esc(r[k] || '')}" style="width:${w + 20}px"></td>`).join('')}<td><button class="sm dng" data-rvdel="${i}">✕</button></td></tr>`).reverse().join('') || '<tr><td colspan="8" class="muted">Chưa có dòng nào</td></tr>'}</tbody>`;
   }
-  $('frmGrid').addEventListener('change', e => { const k = e.target.dataset.fk; if (!k) return; S.frame[k] = e.target.value.trim(); dirty(); frmPreview(); });
-  $('revT').addEventListener('change', e => { const a = e.target.dataset.rv; if (!a) return; const [i, k] = a.split('.'); S.frame.revs[+i][k] = e.target.value.trim(); frmPreview(); });
-  $('revT').addEventListener('click', e => { const i = e.target.dataset.rvdel; if (i == null) return; S.frame.revs.splice(+i, 1); renderRevT(); frmPreview(); });
-  $('revAdd').onclick = () => { S.frame.revs = S.frame.revs || []; if (S.frame.revs.length >= PA.Frame.REVY.length) return toast('Khung chỉ có ' + PA.Frame.REVY.length + ' dòng revision', 'warn'); S.frame.revs.push({ rev: '', date: '', desc: '', by: '', chk: '', appr: '', cchk: '' }); renderRevT(); };
-  $('frmColor').onchange = e => { S.frame.color = e.target.checked ? 'template' : 'black'; frmPreview(); };
-  $('frmDef').onclick = () => { try { localStorage.setItem(LS_FRAME, JSON.stringify(S.frame)); toast('Đã lưu khung làm mặc định trên máy này', 'ok'); } catch (e) { } };
+  const revDate = () => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + ' ' + ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][d.getMonth()] + ' ' + String(d.getFullYear()).slice(-2); };
+  document.querySelectorAll('#frmTabs [data-ft]').forEach(b => b.onclick = () => { S.frmTab = b.dataset.ft; renderB(); });
+  $('frmGrid').addEventListener('change', e => { const k = e.target.dataset.fk; if (!k) return; curFrm()[k] = e.target.value.trim(); dirty(); S.bg = null; frmPreview(); });
+  $('revT').addEventListener('change', e => { const a = e.target.dataset.rv; if (!a) return; const [i, k] = a.split('.'); curFrm().revs[+i][k] = e.target.value.trim(); dirty(); S.bg = null; frmPreview(); });
+  $('revT').addEventListener('click', e => { const i = e.target.dataset.rvdel; if (i == null) return; const F = curFrm(); const gone = F.revs.splice(+i, 1)[0]; if (gone && String(F.rev || '').trim() === String(gone.rev || '').trim()) F.rev = ''; renderB(); dirty(); S.bg = null; });
+  /** v1.5.0: "+ Thêm dòng rev" = issue the next revision: new row above the old one (rev + 1, today), REV in the title block follows it */
+  $('revAdd').onclick = () => {
+    const F = curFrm(); F.revs = F.revs || []; const N = PA.Frame.REVY.length;
+    const last = F.revs[F.revs.length - 1] || {}, nr = F.revs.length ? PA.Frame.nextRev(last.rev) : '0';
+    if (F.revs.length >= N) { F.revs.shift(); toast('Khung chỉ có ' + N + ' dòng revision – đã bỏ dòng rev cũ nhất', 'warn', 5000); }
+    F.revs.push({ rev: nr, date: revDate(), desc: last.desc || 'ISSUED FOR REVIEW AND APPROVAL', by: last.by || '', chk: last.chk || '', appr: last.appr || '', cchk: last.cchk || '' });
+    if (String(F.rev || '').trim() && String(F.rev).trim() !== String(nr)) F.rev = ''; // REV follows the newest row
+    renderB(); dirty(); S.bg = null; toast('Đã lên rev ' + nr + ' (' + (S.frmTab === 'cut' ? 'khung Cutting' : 'khung Weld Map') + '): dòng mới nằm trên dòng rev cũ, ô REV của khung tên = ' + nr, 'ok', 4500);
+  };
+  $('frmColor').onchange = e => { curFrm().color = e.target.checked ? 'template' : 'black'; S.bg = null; frmPreview(); };
+  $('frmDef').onclick = () => { try { localStorage.setItem(S.frmTab === 'cut' ? LS_FRAME_CUT : LS_FRAME, JSON.stringify(curFrm())); toast('Đã lưu ' + (S.frmTab === 'cut' ? 'khung Cutting' : 'khung Weld Map') + ' làm mặc định trên máy này', 'ok'); } catch (e) { } };
   function frmPreview() {
     const cv = $('frmPrev'), ctx = cv.getContext('2d'); const u = curU();
-    const P = proj(); const vals = u && u.drawing ? { project: PA.WM.projectName(u, P), drawingNo: PA.WM.wmNo(u, P), sheet: '1 OF 1' } : { project: '(PROJECT TITLE)', drawingNo: '(WM NO.)', sheet: '1 OF 1' };
-    const ents = PA.Frame.ents(Object.assign({}, S.frame), vals);
+    const P = proj(); const cut = S.frmTab === 'cut', job = (String(S.frameCut.jobNo || '').trim() || P.job || '').trim();
+    const vals = cut ? { project: '', drawingNo: (job ? job + '-' : '') + 'PIPE CUTTING PLAN', sheet: '1 OF 1' } : u && u.drawing ? { project: PA.WM.projectName(u, P), drawingNo: PA.WM.wmNo(u, P), sheet: '1 OF 1' } : { project: '(PROJECT TITLE)', drawingNo: '(WM NO.)', sheet: '1 OF 1' };
+    const ents = PA.Frame.ents(Object.assign({}, curFrm()), vals);
     // bottom strip only (y 0..110) at scale 1
     cv.width = 1191; cv.height = 112; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
     ctx.setTransform(1, 0, 0, -1, 0, 104); PA.CAD.draw(ctx, ents, 1);
@@ -4356,7 +4611,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       ensureView(u, false, st).then(() => frameCheck(u, st)).then(() => { if (curSt() !== st) return; $('viewMsg').textContent = st.view ? '' : (st.viewErr || ''); renderCanvas(); drawOverlay(); renderRight(); badges(); }).catch(e => { console.error(e); $('viewMsg').textContent = 'Lỗi dựng hình 3D: ' + e.message; });
       return;
     }
-    renderCanvas(); drawOverlay(); renderRight(); hint();
+    renderCanvas(); drawOverlay(); renderRight(); hint(); stripLater();
     frameCheck(u, st).then(ch => { if (ch && curU() === u) { renderCanvas(); drawOverlay(); renderRight(); } }).catch(e => console.error(e));
   }
   function clearCanvas() { const cv = $('cv'); cv.width = 10; cv.height = 10; $('ov').innerHTML = ''; }
@@ -4364,14 +4619,63 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     $('stage').style.width = FW + 'px'; $('stage').style.height = FH + 'px';
     $('cv').style.width = FW + 'px'; $('cv').style.height = FH + 'px';
     const ov = $('ov'); ov.setAttribute('width', FW); ov.setAttribute('height', FH); ov.setAttribute('viewBox', `0 0 ${FW} ${FH}`);
+    if (S.keepView) { Object.assign(S.view, S.keepView, { init: true }); S.keepView = null; applyView(); }
     if (!S.view.init) zoomFit();
   }
-  function applyView() { $('stage').style.transform = `translate(${S.view.x}px,${S.view.y}px) scale(${S.view.scale})`; $('zLbl').textContent = Math.round(S.view.scale * 100) + '%'; clearTimeout(S._rz); S._rz = setTimeout(() => { const want = Math.min(4, Math.max(1, S.view.scale * (window.devicePixelRatio || 1))); if (Math.abs(want - S.res) > 0.3) { S.res = want; S.bg = null; renderCanvas(); } }, 180); }
+  /* ---------- v1.5.0: the spool's sheets side by side (like model space): the open sheet is edited, the others are shown
+   *  left / right of it at the same zoom; a click on another sheet opens it in place. ---------- */
+  const STRIP_GAP = 60, LS_STRIP = 'pipingwm.strip.v15';
+  S.strip = (() => { try { return localStorage.getItem(LS_STRIP) !== '0'; } catch (e) { return true; } })();
+  S.nb = new Map();
+  function stripList() { const u = curU(), st = curSt(); if (!S.strip || !u || !st || !u.drawing) return null; const L = sheetsOf(u), k = stKey(u, st), i = L.findIndex(d => d.sid === k); return i < 0 || L.length < 2 ? null : { u, L, i }; }
+  function stripPos() {
+    const w = $('nbWrap'); if (!w) return; const v = S.view;
+    w.querySelectorAll('[data-nb]').forEach(el => { const k = +el.dataset.k; el.style.transform = `translate(${v.x + k * (FW + STRIP_GAP) * v.scale}px,${v.y}px) scale(${v.scale})`; const lb = el.querySelector('.nbL'); if (lb) { lb.style.fontSize = (12 / v.scale) + 'px'; lb.style.top = (-20 / v.scale) + 'px'; } });
+    const lb = $('nbCurLbl'); if (lb) { lb.style.transform = `translate(${v.x}px,${v.y - 22}px)`; }
+  }
+  function renderStrip() {
+    const w = $('nbWrap'); if (!w) return; const sl = S.sec === 'C' ? stripList() : null;
+    $('stripBtn') && $('stripBtn').classList.toggle('on', !!S.strip);
+    if (!sl) { w.innerHTML = ''; return; }
+    const { u, L, i } = sl, P = proj(), res = Math.max(0.6, Math.min(1.5, S.view.scale * (window.devicePixelRatio || 1))), keep = new Set();
+    let h = '';
+    L.forEach((d, j) => { if (j === i) return; keep.add(d.sid); h += `<div class="nbS" data-nb="${esc(d.sid)}" data-k="${j - i}" title="Bấm để mở tờ này: ${esc(sheetLbl(u, d))}"><div class="nbL">${esc(/^\d+\/\d+/.test(sheetLbl(u, d)) ? sheetLbl(u, d) : (j + 1) + '/' + L.length + ' · ' + sheetLbl(u, d))}</div><canvas></canvas></div>`; });
+    h += `<div id="nbCurLbl" class="nbL cur">${esc(/^\d+\/\d+/.test(sheetLbl(u, L[i])) ? sheetLbl(u, L[i]) : (i + 1) + '/' + L.length + ' · ' + sheetLbl(u, L[i]))} – đang sửa</div>`;
+    w.innerHTML = h;
+    w.querySelectorAll('[data-nb]').forEach(el => {
+      const sid = el.dataset.nb, d = L.find(x => x.sid === sid), st = sheetSt(u, d), cv = el.querySelector('canvas');
+      cv.style.width = FW + 'px'; cv.style.height = FH + 'px';
+      const key = sid + '|' + S.qcVer + '|' + res.toFixed(1) + '|' + (st && st.view && st.view.ents ? st.view.ents.length : -1) + '|' + JSON.stringify([S.frame, st && st.frame, $('oFrame').value, $('oBlack').checked]);
+      const c0 = S.nb.get(sid);
+      if (c0 && c0.key === key) { cv.width = c0.c.width; cv.height = c0.c.height; cv.getContext('2d').drawImage(c0.c, 0, 0); }
+      else {
+        const W = Math.round(FW * res), H = Math.round(FH * res), b = document.createElement('canvas'); b.width = W; b.height = H; const x = b.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.setTransform(res, 0, 0, -res, 0, FH * res);
+        try {
+          if (st && st.view && st.view.ents) { const sh = PA.WM.sheetEnts(u, st, P, sheetNoOf(u, st)), black = $('oBlack').checked; PA.CAD.draw(x, sh.frame, res); PA.CAD.draw(x, sh.view, res, { ink: black ? (e => e.f && /^#f{6}$/i.test(e.f) && !e.s ? '#ffffff' : '#000000') : null }); PA.CAD.draw(x, sh.tables, res); PA.CAD.draw(x, sh.annos, res); }
+          else { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#888'; x.font = Math.round(28 * res) + 'px Arial'; x.fillText('Đang dựng hình… (bấm để mở tờ này)', 60 * res, 120 * res);
+            if (st && !st.nbAsk) { st.nbAsk = 1; ensureView(u, false, st).then(() => { delete st.nbAsk; if (S.sec === 'C' && curU() === u) stripLater(); }).catch(() => { delete st.nbAsk; }); } }
+        } catch (e) { console.warn(e); }
+        S.nb.set(sid, { key, c: b }); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(b, 0, 0);
+      }
+      el.addEventListener('mousedown', ev => { if (ev.button !== 0) return; ev.stopPropagation(); ev.preventDefault(); stripOpen(sid, +el.dataset.k); });
+    });
+    S.nb.forEach((v, k) => { if (!keep.has(k) && S.nb.size > 40) S.nb.delete(k); });
+    stripPos();
+  }
+  function stripLater() { clearTimeout(S._strip); S._strip = setTimeout(renderStrip, 250); }
+  /** open a neighbour sheet where it stands on the screen (the view moves with it, no jump) */
+  function stripOpen(sid, k) {
+    const v = S.view; S.keepView = { x: v.x + k * (FW + STRIP_GAP) * v.scale, y: v.y, scale: v.scale };
+    if (S.cad.on) { goSheet(sid); setTimeout(() => cadToggle(true), 0); } else goSheet(sid);
+  }
+  function applyView() { $('stage').style.transform = `translate(${S.view.x}px,${S.view.y}px) scale(${S.view.scale})`; $('zLbl').textContent = Math.round(S.view.scale * 100) + '%'; stripPos(); clearTimeout(S._rz); S._rz = setTimeout(() => { const want = Math.min(4, Math.max(1, S.view.scale * (window.devicePixelRatio || 1))); if (Math.abs(want - S.res) > 0.3) { S.res = want; S.bg = null; renderCanvas(); stripLater(); } }, 180); }
   function zoomFit() { const v = $('wmView'); const sc = Math.min((v.clientWidth - 16) / FW, (v.clientHeight - 16) / FH) || 0.6; S.view.scale = sc; S.view.x = (v.clientWidth - FW * sc) / 2; S.view.y = (v.clientHeight - FH * sc) / 2; S.view.init = true; applyView(); }
   function zoomAt(f, cx, cy) { const v = S.view; v.x = cx - (cx - v.x) * f; v.y = cy - (cy - v.y) * f; v.scale *= f; applyView(); }
   $('zIn').onclick = () => { const v = $('wmView'); zoomAt(1.25, v.clientWidth / 2, v.clientHeight / 2); };
   $('zOut').onclick = () => { const v = $('wmView'); zoomAt(0.8, v.clientWidth / 2, v.clientHeight / 2); };
   $('zFit').onclick = zoomFit;
+  $('stripBtn').onclick = () => { S.strip = !S.strip; try { localStorage.setItem(LS_STRIP, S.strip ? '1' : '0'); } catch (e) { } renderStrip(); toast(S.strip ? 'Các tờ của spool xếp ngang: bấm tờ bên cạnh để mở, chuột giữa / phải để kéo xem' : 'Chỉ hiện tờ đang mở', 'ok', 2500); };
   $('wmView').addEventListener('wheel', e => { e.preventDefault(); const r = $('wmView').getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   window.addEventListener('resize', () => { if (S.sec === 'C' && S.view.init) zoomFit(); });
 
@@ -4413,7 +4717,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     };
     const dot = (k, i, p) => g.appendChild(svgEl('circle', { cx: p.x, cy: p.y, r: 3.2, class: 'dot', 'data-k': k, 'data-i': i, 'data-tip': 1 }));
     if (!S.cad.on) {
-      const tb = PA.WM.tables(u, st, P).box; box('tbl', 0, tb.x, tb.y, tb.w, tb.h, false);
+      const tbs = PA.WM.tables(u, st, P), tb = tbs.box;
+      if (tbs.bomBox) { const b1 = tbs.bomBox, b2 = tbs.weldBox; box('tbl', 0, b1.x, b1.y, b1.w, b1.h, false); box('wtb', 0, b2.x, b2.y, b2.w, b2.h, false); } // v1.5.0: BOM and weld table apart
+      else box('tbl', 0, tb.x, tb.y, tb.w, tb.h, false);
       st.welds.forEach((w, i) => { if (!w.box) return; const b = PA.WM.weldBox(w); box('w', i, b.x, b.y, b.w, b.h, w.auto); if (sel.k === 'w' && sel.i === i && w.tip) dot('w', i, w.tip); });
       st.pieces.forEach((p, i) => { if (!p.at) return; const pw = Math.max(26, PA.CAD.measW(PA.WM.pmText({ pmLabel: st.pmLabel }, p.n), PA.WM.PM_H) + 6); box('p', i, p.at.x - pw / 2, p.at.y - 8, pw, 16, p.auto); });
       if (st.lineTag && st.lineTag.box) { const bw = PA.CAD.measW(PA.WM.lineTag(u, P), 10) + 16, b = st.lineTag.box; box('lt', 0, b.x - bw / 2, b.y - 11, bw, 22, st.lineTag.auto); if (sel.k === 'lt' && st.lineTag.tip) dot('lt', 0, st.lineTag.tip); }
@@ -4427,7 +4733,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   function hint() {
     const H = {
-      sel: ['CHỌN / KÉO', 'Kéo ô W, piecemark, tên spool, balloon hoặc khối bảng; chọn rồi kéo chấm đỏ để dời đầu mũi tên. Del = bỏ vị trí. Chuột giữa / phải = di chuyển, lăn chuột = zoom. Viền cam đứt = vị trí tự điền chưa xác nhận.'],
+      sel: ['CHỌN / KÉO', 'Kéo ô W, piecemark, tên spool, balloon, bảng BOM hoặc bảng mối hàn (chọn bảng rồi bấm + / − để đổi cỡ); chọn rồi kéo chấm đỏ để dời đầu mũi tên. Del = bỏ vị trí. Chuột giữa / phải = di chuyển, lăn chuột = zoom. Viền cam đứt = vị trí tự điền chưa xác nhận.'],
       weld: ['THÊM MỐI HÀN', 'Bấm đúng vị trí mối hàn → tag kế tiếp chưa đặt được gắn vào (ô tag tự tìm chỗ trống); giữ chuột kéo để tự đặt ô tag. Hết danh sách → tạo số mới (max+1) loại đang chọn. Esc = thôi.'],
       piece: ['THÊM PIECEMARK', 'Bấm cạnh ống để đặt <n> kế tiếp chưa đặt.'], lt: ['TÊN SPOOL', 'Bấm vào ống (đầu mũi tên), kéo tới chỗ đặt khung chữ nhật tên spool.'],
       bal: ['BALLOON', 'Bấm vào điểm cần chỉ (elbow thay BEND) – balloon kế tiếp chưa đặt được gắn vào; kéo để đặt vòng tròn.'],
@@ -4463,7 +4769,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (S.sel && S.sel.k === 'w' && st.welds[S.sel.i] && (!t || t.dataset.k === 'b') && pickBalloonItem(u, st, st.welds[S.sel.i], p, t)) { e.preventDefault(); return; }
       if (!t) { S.sel = null; drawOverlay(); renderRight(); return; }
       const k = t.dataset.k, i = +t.dataset.i; S.sel = { k, i }; drawOverlay(); renderRight();
-      drag = { k, i, tip: !!t.dataset.tip, start: p, moved: false, orig: deepCopy(k === 'w' ? st.welds[i] : k === 'p' ? st.pieces[i] : k === 'lt' ? st.lineTag : k === 'b' ? st.balloons[i] : (st.tablePos || null)) };
+      drag = { k, i, tip: !!t.dataset.tip, start: p, moved: false, orig: deepCopy(k === 'w' ? st.welds[i] : k === 'p' ? st.pieces[i] : k === 'lt' ? st.lineTag : k === 'b' ? st.balloons[i] : k === 'wtb' ? (st.weldPos || PA.WM.tables(u, st, proj()).weldAt) : (st.tablePos || null)) };
       e.preventDefault(); return;
     }
     // placing
@@ -4524,7 +4830,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     else if (drag.k === 'p') { st.pieces[drag.i].at = { x: r2(o.at.x + dx), y: r2(o.at.y + dy) }; st.pieces[drag.i].auto = false; }
     else if (drag.k === 'lt') { if (drag.tip) st.lineTag.tip = { x: o.tip.x + dx, y: o.tip.y + dy }; else st.lineTag.box = { x: r2(o.box.x + dx), y: r2(o.box.y + dy) }; st.lineTag.auto = false; }
     else if (drag.k === 'b') { const b = st.balloons[drag.i]; if (drag.tip) b.tip = { x: o.tip.x + dx, y: o.tip.y + dy }; else b.c = { x: r2(o.c.x + dx), y: r2(o.c.y + dy) }; b.auto = false; }
-    else if (drag.k === 'tbl') { const b = PA.WM.tables(curU(), Object.assign({}, st, { tablePos: o }), proj()).box; st.tablePos = { xr: r2((o ? o.xr : b.x1) + dx), yt: r2((o ? o.yt : b.y1) + dy) }; }
+    else if (drag.k === 'tbl') { const T0 = PA.WM.tables(curU(), Object.assign({}, st, { tablePos: o }), proj()), b = T0.bomBox || T0.box; st.tablePos = { xr: r2((o ? o.xr : b.x1) + dx), yt: r2((o ? o.yt : b.y1) + dy) }; }
+    else if (drag.k === 'wtb' && o) { st.weldPos = { xr: r2(o.xr + dx), yt: r2(o.yt + dy) }; }
     renderCanvas(); drawOverlay();
   });
   window.addEventListener('mouseup', e => {
@@ -4545,7 +4852,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     else if (k === 'p') { st.pieces[i].at = null; st.pieces[i].auto = false; }
     else if (k === 'lt') { st.lineTag.tip = null; st.lineTag.box = null; st.lineTag.auto = false; }
     else if (k === 'b') st.balloons.splice(i, 1);
-    else if (k === 'tbl') st.tablePos = null;
+    else if (k === 'tbl') { st.tablePos = null; st.bomK = 1; }
+    else if (k === 'wtb') { st.weldPos = null; st.weldK = 1; }
     S.sel = null; refresh();
   }
   document.addEventListener('keydown', e => {
@@ -4560,6 +4868,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (k === 'v' || k === 'escape') setMode('sel'); else if (k === 'w') setMode('weld'); else if (k === 'p') setMode('piece'); else if (k === 'l') setMode('lt'); else if (k === 'b') setMode('bal'); else if (k === 'e') setMode('elb');
     else if (e.key === 'Delete' || e.key === 'Backspace') removeSel();
     else if (e.key === 'PageDown') stepUnit(1); else if (e.key === 'PageUp') stepUnit(-1);
+    else if ((e.key === '+' || e.key === '=' || e.key === '-') && S.sel && (S.sel.k === 'tbl' || S.sel.k === 'wtb')) { // v1.5.0: resize the selected table
+      const st = curSt(); if (!st) return; pushUndo(); const key = S.sel.k === 'tbl' ? 'bomK' : 'weldK'; st[key] = r2(Math.max(0.4, Math.min(2.5, (+st[key] || 1) * (e.key === '-' ? 1 / 1.05 : 1.05)))); refresh(); toast((S.sel.k === 'tbl' ? 'Bảng BOM' : 'Bảng mối hàn') + ': ' + Math.round(st[key] * 100) + '%', 'ok', 1200);
+    }
   });
   $('cbInc').onchange = e => { const st = curSt(); if (st) { st.include = e.target.checked; dirty(); renderUList(); badges(); } };
 
@@ -4629,6 +4940,35 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return ((mr && pipes.find(p => p.size === mr.size)) || pipes[0] || {}).key || '';
   }
   function weldItemsTxt(u, w) { const rows = PA.WM.bomRows(u); const t = k => PA.WM.shortRow(rows.find(r => r.key === k)); return [t(w.itemA), t(w.itemB)].filter(Boolean).join(' + ') || '—'; }
+  /* v1.5.0: WPS for every weld of the spool (all its sheets) at once – like the Weld Map Generator's WPS menu */
+  const wpsPre = n => { const m = String(n || '').match(/^(.*-)[^-]*$/); return m ? m[1] : ''; };
+  const wpsJoin = L => { if (!L.length) return ''; const p = wpsPre(L[0]); return L[0] + L.slice(1).map(n => '/' + (p && wpsPre(n).toUpperCase() === p.toUpperCase() ? n.slice(p.length) : n)).join(''); };
+  function wpsAllMenu(btn, u, st) {
+    const old = $('wpsAllMenu'); if (old) { old.remove(); return; }
+    const P = proj(), db = wpsChoices(P).filter(x => x !== 'TBC' && !x.includes('/')), MAX = 5; let pick = [];
+    const m = document.createElement('div'); m.id = 'wpsAllMenu';
+    m.style.cssText = 'position:fixed;z-index:9999;background:var(--panel,#fff);color:var(--ink,#111);border:1px solid var(--line,#999);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:4px;display:flex;flex-direction:column;gap:2px;min-width:240px;max-height:70vh;overflow:auto';
+    m.innerHTML = `<div class="small muted" style="padding:2px 6px">WPS cho mọi mối hàn của spool ${esc(u.key)} (tất cả các tờ, ${st.welds.length} mối hàn)</div>`
+      + `<button class="sm" data-wpa="auto" style="text-align:left">⚡ Tự chọn WPS (theo loại hàn BW / FW / OL / SW, ô WPS ở bước B)</button>`
+      + `<div class="small muted" style="padding:4px 6px 0">Tick 1 hoặc nhiều WPS (tối đa ${MAX}):</div>`
+      + db.map((no, i) => `<label style="display:flex;align-items:center;gap:6px;padding:3px 6px;border:1px solid var(--line,#999);border-radius:4px;cursor:pointer;user-select:none"><input type="checkbox" data-wpc="${i}" style="margin:0"><span style="flex:1">${esc(no)}</span><b class="wpaN small" style="min-width:14px;text-align:right"></b></label>`).join('')
+      + (db.length ? '' : '<div class="small muted" style="padding:2px 6px">Chưa có WPS nào – nhập ở bước B (Danh mục WPS).</div>')
+      + `<div style="display:flex;gap:4px;align-items:center;padding-top:2px"><button class="sm pri" data-wpa="ok" disabled style="flex:1">Áp dụng</button><span class="small muted" data-wpa-cnt></span></div>`
+      + `<button class="sm" data-wpa="tbc" style="text-align:left">TBC (bỏ WPS)</button><button class="sm" data-wpa="def" style="text-align:left">Về WPS mặc định của bước B</button>`;
+    document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.left = Math.max(4, Math.min(r.left, window.innerWidth - m.offsetWidth - 6)) + 'px'; m.style.top = Math.min(r.bottom + 2, window.innerHeight - m.offsetHeight - 6) + 'px';
+    const ui = () => { m.querySelectorAll('[data-wpc]').forEach(c => { const i = +c.dataset.wpc, k = pick.indexOf(i); c.checked = k >= 0; c.disabled = k < 0 && pick.length >= MAX; c.closest('label').querySelector('.wpaN').textContent = k >= 0 && pick.length > 1 ? String(k + 1) : ''; });
+      const ok = m.querySelector('[data-wpa="ok"]'); ok.disabled = !pick.length; ok.textContent = pick.length ? `Áp dụng ${pick.length} WPS` : 'Áp dụng'; m.querySelector('[data-wpa-cnt]').textContent = pick.length ? pick.length + '/' + MAX : ''; };
+    const apply = (fn, what) => { pushUndo(); let n = 0; st.welds.forEach(w => { const b = w.wps || ''; fn(w); if ((w.wps || '') !== b) n++; }); refresh(); toast(n ? `${what}: đổi WPS cho ${n}/${st.welds.length} mối hàn của ${u.key} (Ctrl+Z để hoàn tác)` : 'WPS không đổi ở mối hàn nào', n ? 'ok' : 'warn', 3500); };
+    m.addEventListener('change', e => { const c = e.target.closest('[data-wpc]'); if (!c) return; const i = +c.dataset.wpc, k = pick.indexOf(i); if (c.checked && k < 0 && pick.length < MAX) pick.push(i); else if (!c.checked && k >= 0) pick.splice(k, 1); ui(); });
+    m.addEventListener('click', e => { const b = e.target.closest('[data-wpa]'); if (!b) return; const a = b.dataset.wpa;
+      if (a === 'ok') { if (!pick.length) return; const v = wpsJoin(pick.map(i => db[i])); m.remove(); apply(w => { w.wps = v; }, 'WPS ' + v); return; }
+      m.remove();
+      if (a === 'auto') apply(w => { const v = String(P['wps' + w.type] || P.wps || '').trim(); if (v) w.wps = v; else delete w.wps; }, 'Tự chọn theo loại hàn');
+      else if (a === 'tbc') apply(w => { w.wps = 'TBC'; }, 'TBC');
+      else if (a === 'def') apply(w => { delete w.wps; }, 'WPS mặc định'); });
+    ui();
+  }
+  document.addEventListener('click', e => { const m = $('wpsAllMenu'); if (m && !m.contains(e.target) && e.target.id !== 'wWpsAll') m.remove(); }, true);
   function wpsChoices(P) { const set = new Set(); [P.wps, P.wpsBW, P.wpsFW, P.wpsOL, P.wpsSW].concat(String(P.wpsList || '').split(/[,;\n]/)).forEach(x => { x = String(x || '').trim(); if (x) set.add(x); }); Object.values(S.wm).forEach(st => (st.welds || []).forEach(w => { if (w.wps) set.add(w.wps); })); return [...set]; }
 
   /* ---------- v1.3: PDFs of a spool (sub-set under the spool in the list) ---------- */
@@ -4811,6 +5151,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (S.rtab === 'weld') {
       const sel = S.sel && S.sel.k === 'w' ? S.sel.i : -1;
       el.innerHTML = `<div class="pad small"><b>${esc(PA.WM.wmNo(u, P))}</b> · tờ ${esc(sheetNoOf(u, st))}<br>${esc(st.src ? st.src.name + (st.src.page > 1 ? ' · tờ ' + st.src.page : '') : u.drawing.fileName)}<br>Hình 3D: ${st.view ? esc(st.view.label) + ' · x' + st.view.k + (st.view.alt && st.view.alt.length ? ' <span class="muted">(có ' + esc(st.view.alt.join(', ')) + ')</span>' : '') : '<span class="muted">' + esc(st.viewErr || 'đang dựng…') + '</span>'}${st.view && st.view.how ? '<br><span class="muted">' + esc(st.view.how) + '</span>' : ''}</div>
+        <div class="bar pad" style="padding-top:0"><button class="sm auto" id="wWpsAll" title="Chọn WPS cho mọi mối hàn của spool này (tất cả các tờ): tự chọn theo loại hàn, tick 1 hoặc nhiều WPS, hoặc TBC">WPS cho cả spool ▾</button></div>
         <table class="wl"><thead><tr><th>#</th><th>Số</th><th>Loại</th><th>Vị trí</th><th></th></tr></thead><tbody>${st.welds.map((w, i) => `<tr data-wi="${i}" class="${i === sel ? 'sel' : ''} ${w.auto ? 'auto' : ''}"><td class="r">${i + 1}</td><td><input value="${esc(w.no)}" data-f="no"></td><td><select data-f="type" title="${w.typeManual ? 'Loại chọn tay' : 'Loại suy ra từ item hàn'}"${w.typeManual ? ' style="background:#fff3c4;color:#3a2a00"' : ''}>${WTYPES.map(t => `<option${t === w.type ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td class="small">${w.tip ? (w.auto ? '<span style="color:var(--auto)">tự điền</span>' : 'đã đặt') : `<button class="sm" data-place="${i}">Đặt</button>`}</td><td><button class="sm" data-up="${i}" title="Lên">↑</button><button class="sm dng" data-del="${i}" title="Xoá mối hàn">✕</button></td></tr>
           <tr data-wi="${i}" class="wl2 ${i === sel ? 'sel' : ''}"><td colspan="5"><select data-it1 title="Item hàn với ống – item còn lại mặc định là ống">${itemOpts(weldMain(u, w))}</select> <span class="muted small" title="Item còn lại (mặc định ống)">+ ${esc(PA.WM.shortRow(PA.WM.bomRows(u).find(r => r.key === weldPipe(u, w, null, weldMain(u, w)))) || 'ống')}</span> WPS <input data-wps list="wpsDL" value="${esc(w.wps || '')}" placeholder="${esc(PA.WM.wpsOf(Object.assign({}, w, { wps: '' }), P))}"></td></tr>`).join('')}</tbody></table>
         <datalist id="wpsDL">${wpsChoices(P).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
@@ -4828,6 +5169,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       el.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; if (!i) return; pushUndo(); const t = st.welds[i - 1]; st.welds[i - 1] = st.welds[i]; st.welds[i] = t; refresh(); });
       el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { pushUndo(); st.welds.splice(+b.dataset.del, 1); S.sel = null; refresh(); });
       $('wAdd').onclick = () => { pushUndo(); st.welds.push({ no: newWeldNo(st), type: $('newType').value, tip: null, box: null, desc: 'added on WM' }); refresh(); };
+      $('wWpsAll').onclick = ev => { ev.stopPropagation(); wpsAllMenu(ev.currentTarget, u, st); };
       $('wRen').onclick = () => { pushUndo(); st.welds.forEach((w, i) => w.no = 'W' + (i + 1)); refresh(); };
       $('wReset').onclick = () => { if (!u.calc) return toast('Support: không có tuyến ống', 'warn'); pushUndo(); st.welds = PA.WM.defaultState(u).welds; refresh(); };
     } else if (S.rtab === 'cut') renderPieceEditor(u, el);
@@ -5118,15 +5460,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     (st.pieces || []).forEach((p, i) => { if (!p.at) return; const pw = Math.max(26, PA.CAD.measW(PA.WM.pmText({ pmLabel: st.pmLabel }, p.n), PA.WM.PM_H) + 6); out.push({ id: 'a:p:' + i, k: 'p', i, bb: [p.at.x - pw / 2, p.at.y - 8, p.at.x + pw / 2, p.at.y + 8] }); });
     if (st.lineTag && st.lineTag.box) { const bw = PA.CAD.measW(PA.WM.lineTag(u, P), 10) + 16, b = st.lineTag.box; out.push({ id: 'a:lt', k: 'lt', bb: [b.x - bw / 2, b.y - 11, b.x + bw / 2, b.y + 11] }); }
     (st.balloons || []).forEach((b, i) => { if (!b.c) return; const r = b.r || 11; out.push({ id: 'a:b:' + i, k: 'b', i, bb: [b.c.x - r, b.c.y - r, b.c.x + r, b.c.y + r] }); });
-    const tb = PA.WM.tables(u, st, P).box; out.push({ id: 'a:tbl', k: 'tbl', bb: [tb.x, tb.y, tb.x1, tb.y1] });
+    const tbs = PA.WM.tables(u, st, P), tb = tbs.bomBox || tbs.box; out.push({ id: 'a:tbl', k: 'tbl', bb: [tb.x, tb.y, tb.x1, tb.y1] });
+    if (tbs.weldBox) out.push({ id: 'a:wtb', k: 'wtb', bb: [tbs.weldBox.x, tbs.weldBox.y, tbs.weldBox.x1, tbs.weldBox.y1] });
     return out;
   }
   const annoSel = () => annoItems(curU(), curSt()).filter(a => S.cad.sel.has(a.id));
-  const ANNO_VI = { w: 'ô weld no', p: 'piecemark', lt: 'tên spool', b: 'balloon', tbl: 'khối bảng' };
+  const ANNO_VI = { w: 'ô weld no', p: 'piecemark', lt: 'tên spool', b: 'balloon', tbl: 'bảng BOM / spec', wtb: 'bảng mối hàn (WM)' };
   function annoHit(p) {
     const tol = 2 / S.view.scale, A = annoItems(curU(), curSt()).filter(a => p.x >= a.bb[0] - tol && p.x <= a.bb[2] + tol && p.y >= a.bb[1] - tol && p.y <= a.bb[3] + tol);
-    const small = A.filter(a => a.k !== 'tbl').sort((a, b) => (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]) - (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]));
-    return { small: small[0] || null, tbl: A.find(a => a.k === 'tbl') || null };
+    const small = A.filter(a => a.k !== 'tbl' && a.k !== 'wtb').sort((a, b) => (a.bb[2] - a.bb[0]) * (a.bb[3] - a.bb[1]) - (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]));
+    return { small: small[0] || null, tbl: A.find(a => a.k === 'wtb') || A.find(a => a.k === 'tbl') || null };
   }
   /** move / scale the selected tags; tips (arrow points) follow only when 3D view lines are moved with them */
   function annoApply(st, A, f, tips, scaleK) {
@@ -5136,7 +5479,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       else if (a.k === 'p') { const p = st.pieces[a.i]; if (!p) return; p.at = f(p.at); p.auto = false; }
       else if (a.k === 'lt') { const t = st.lineTag; t.box = f(t.box); if (tips && t.tip) t.tip = f(t.tip); t.auto = false; }
       else if (a.k === 'b') { const b = st.balloons[a.i]; if (!b) return; b.c = f(b.c); if (tips && b.tip) b.tip = f(b.tip); if (scaleK) b.r = r2(Math.max(5, Math.min(80, (b.r || 11) * scaleK))); b.auto = false; }
-      else if (a.k === 'tbl' && !scaleK) { const b = PA.WM.tables(u, st, proj()).box, q = f({ x: b.x1, y: b.y1 }); st.tablePos = { xr: q.x, yt: q.y }; }
+      else if (a.k === 'tbl') { const T0 = PA.WM.tables(u, st, proj()), b = T0.bomBox || T0.box, q = f({ x: b.x1, y: b.y1 }); st.tablePos = { xr: q.x, yt: q.y }; if (scaleK) st.bomK = r2(Math.max(0.4, Math.min(2.5, (+st.bomK || 1) * scaleK))); }
+      else if (a.k === 'wtb') { const w0 = st.weldPos || PA.WM.tables(u, st, proj()).weldAt, q = f({ x: w0.xr, y: w0.yt }); st.weldPos = { xr: q.x, yt: q.y }; if (scaleK) st.weldK = r2(Math.max(0.4, Math.min(2.5, (+st.weldK || 1) * scaleK))); }
     });
   }
   function mixCommit(s0, before, after, label, keepSel) {
@@ -5164,7 +5508,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const st = curSt(), A = annoSel(), sel = cadSelected(); if (!A.length) return false;
     const s0 = snap(st), before = deepCopy(sel);
     st.view.ents = st.view.ents.filter(e => !S.cad.sel.has(e.id));
-    A.forEach(a => { if (a.k === 'w') { const w = st.welds[a.i]; w.tip = w.box = null; w.auto = false; } else if (a.k === 'p') { st.pieces[a.i].at = null; st.pieces[a.i].auto = false; } else if (a.k === 'lt') { st.lineTag.tip = st.lineTag.box = null; st.lineTag.auto = false; } else if (a.k === 'tbl') st.tablePos = null; });
+    A.forEach(a => { if (a.k === 'w') { const w = st.welds[a.i]; w.tip = w.box = null; w.auto = false; } else if (a.k === 'p') { st.pieces[a.i].at = null; st.pieces[a.i].auto = false; } else if (a.k === 'lt') { st.lineTag.tip = st.lineTag.box = null; st.lineTag.auto = false; } else if (a.k === 'tbl') { st.tablePos = null; st.bomK = 1; } else if (a.k === 'wtb') { st.weldPos = null; st.weldK = 1; } });
     A.filter(a => a.k === 'b').map(a => a.i).sort((a, b) => b - a).forEach(i => st.balloons.splice(i, 1));
     mixCommit(s0, before, [], 'xóa'); toast('CAD: đã bỏ ' + A.length + ' nhãn WM' + (sel.length ? ' và xóa ' + sel.length + ' nét' : '') + ' (khối bảng về vị trí mặc định)'); return true;
   }
@@ -5208,7 +5552,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <div class="subh">Piecemark ống</div><div class="bar pad"><button class="sm" id="cpPmAdd">+ Thêm piecemark ống</button><button class="sm" id="cpPmAuto">Tự đặt piecemark trên tờ này</button></div>
       <div class="subh">Hình 3D</div><div class="bar pad"><button class="sm" id="cpAll">Chọn hết (Ctrl+A)</button><button class="sm" id="cpFit">⤢ Vừa khung</button><button class="sm dng" id="cpRe">↺ Dựng lại từ bản vẽ gốc</button></div>
       <div class="pad"><label class="chk small"><input type="checkbox" id="cpTbl" ${st.tables !== false ? 'checked' : ''}> Bảng BOM + mối hàn trên tờ này</label></div>
-      <div class="subh">Ghi chú thêm trên WM (mỗi dòng 1 ghi chú)</div><div class="pad"><textarea id="stNotes" rows="3">${esc((st.notes || []).join('\n'))}</textarea></div><div class="bar pad"><button class="sm" id="tblReset">Bảng về vị trí mặc định</button></div>
+      <div class="subh">Ghi chú thêm trên WM (mỗi dòng 1 ghi chú)</div><div class="pad"><textarea id="stNotes" rows="3">${esc((st.notes || []).join('\n'))}</textarea></div><div class="subh">Bảng trên tờ (kéo ô viền xanh để dời từng bảng)</div><div class="frm pad"><label>Cỡ bảng BOM / spec (%)</label><input id="tkB" type="number" min="40" max="250" step="5" value="${Math.round((+st.bomK || 1) * 100)}"><label>Cỡ bảng mối hàn WM (%)</label><input id="tkW" type="number" min="40" max="250" step="5" value="${Math.round((+st.weldK || 1) * 100)}"></div><div class="bar pad"><button class="sm" id="tblReset">Hai bảng về vị trí, cỡ mặc định</button><button class="sm" id="tblJoin" title="Bảng mối hàn về lại ngay dưới bảng BOM">Ghép bảng mối hàn dưới BOM</button></div>
       <div class="pad small muted">Phím: S chọn · M dời · C chép · K scale · L line · P polyline · R chữ nhật · O tròn · T chữ · D đo · Del xóa · F3 snap · F8 ortho · Ctrl+Z / Ctrl+Y · Esc thoát. Sửa CAD chỉ đổi hình 3D trên WM, bản vẽ gốc không đổi; được lưu trong file dự án.</div>`;
     const g = id => el.querySelector('#' + id);
     const setP = (fn) => { const s = cadSelected(); if (!s.length) return; const before = deepCopy(s); s.forEach(fn); s.forEach(e => PA.CAD.bbox(e)); cadCommit(before, s, 'thuộc tính'); };
@@ -5224,12 +5568,106 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (g('cpAMv')) g('cpAMv').onclick = () => cadSetTool('move'); if (g('cpASc')) g('cpASc').onclick = () => cadSetTool('scale'); if (g('cpADel')) g('cpADel').onclick = () => cadAnnoDelete();
     if (g('cpR')) g('cpR').onchange = e => { const r = +e.target.value; if (!(r > 0)) return; pushUndo(); annoSel().filter(a => a.k === 'b').forEach(a => { const b = st.balloons[a.i]; if (b) { b.r = r2(Math.max(5, Math.min(80, r / PA.CAD.PT2MM))); b.auto = false; } }); S.bg = null; dirty(); renderCanvas(); drawOverlay(); renderRight(); };
     g('stNotes').onchange = e => { pushUndo(); st.notes = e.target.value.split(/\r?\n/).map(x => x.trim()).filter(Boolean); refresh(); };
-    g('tblReset').onclick = () => { pushUndo(); st.tablePos = null; refresh(); };
+    g('tblReset').onclick = () => { pushUndo(); st.tablePos = null; st.weldPos = null; st.bomK = 1; st.weldK = 1; refresh(); };
+    g('tblJoin').onclick = () => { pushUndo(); st.weldPos = null; refresh(); };
+    g('tkB').onchange = e => { const v = +e.target.value; if (!(v > 0)) return; pushUndo(); st.bomK = r2(Math.max(0.4, Math.min(2.5, v / 100))); refresh(); };
+    g('tkW').onchange = e => { const v = +e.target.value; if (!(v > 0)) return; pushUndo(); st.weldK = r2(Math.max(0.4, Math.min(2.5, v / 100))); refresh(); };
     g('cpPmAdd').onclick = addPipePiece; g('cpPmAuto').onclick = autoPieces;
     if (g('cpPm')) g('cpPm').onchange = e => renamePiece(curU(), null, st.pieces[A[0].i].n, e.target.value);
     g('cpTbl').onchange = e => { pushUndo(); st.tables = e.target.checked; st.tablePos = null; S.bg = null; fitIfNeeded(curU(), st); refresh(); };
   }
   $('cadRebuild').onclick = () => rebuildView(); $('cadFit').onclick = () => fitView();
+  /* ================= v1.5.0: AUTOCAD ROUND TRIP (like the Weld Map Generator's → AutoCAD / ← Nhập DXF / ⟳ Đồng bộ) =================
+   *  → AutoCAD writes the open spool's sheets (side by side, mm) to one DXF; each sheet carries a text on layer WM_META
+   *  "PWM|SHEET|i|n|<spool>|<x offset mm>". ← Nhập DXF / the sync read it back: drawing lines and texts (every layer except the
+   *  WM ones) replace the sheet's CAD picture; weld boxes, piecemarks, spool tag and balloons follow their texts (leader end = new tip);
+   *  the BOM table and the weld table follow their header texts (move and size). The title block is not read back (step B). */
+  const ACAD_MS = 1500, AK = PA.CAD.PT2MM;
+  S.acad = { handle: null, on: false, timer: null, last: 0, size: -1, pend: null, busy: false, told: false };
+  const acadOk = () => !!(window.showSaveFilePicker && window.showOpenFilePicker) && window.isSecureContext !== false;
+  function acadStatus(msg, lvl) { const el = $('acadSt'); if (el) { el.textContent = msg || ''; el.style.color = lvl === 'bad' ? 'var(--err)' : lvl === 'ok' ? 'var(--ok)' : ''; } const b = $('acadSync'); if (b) { b.classList.toggle('on', S.acad.on); b.textContent = S.acad.on ? '⟳ Đồng bộ AutoCAD: BẬT' : '⟳ Đồng bộ AutoCAD'; } }
+  /** DXF text of the open spool's sheets (+ the meta texts that let the file come back) */
+  async function acadDxf() {
+    const u = curU(); if (!u || !u.drawing) throw new Error('Chưa mở tờ WM nào');
+    const L = sheetsOf(u), items = L.map(d => ({ u, st: sheetSt(u, d), d }));
+    await ensureAllViews(items); const P = proj(), n = items.length;
+    const sheets = items.map(({ st }) => { const sh = PA.WM.sheetEnts(u, st, P, sheetNoOf(u, st)); return Object.assign(sh, { name: PA.WM.wmNo(u, P) + ' ' + sheetNoOf(u, st), w: FW, h: FH }); });
+    return { txt: PA.Acad.write(sheets, u.key), u, n };
+  }
+  async function acadSend() {
+    let r; busy(true, 'Đang ghi DXF cho AutoCAD…'); await tick();
+    try { r = await acadDxf(); } catch (e) { busy(false); return toast('→ AutoCAD: ' + e.message, 'warn'); }
+    busy(false);
+    const name = (PA.WM.wmNo(r.u, proj()) || r.u.key).replace(/[^\w.-]+/g, '_') + '_ACAD.dxf';
+    if (!acadOk()) { download(name, r.txt, 'application/dxf'); toast('Đã tải ' + name + ' – sửa trong AutoCAD, SAVEAS → DXF, rồi bấm ← Nhập DXF', 'ok', 6000); return; }
+    try {
+      if (!S.acad.handle || S.acad.key !== r.u.key) { S.acad.handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }] }); S.acad.key = r.u.key; }
+      const w = await S.acad.handle.createWritable(); await w.write(new Blob([r.txt], { type: 'application/dxf' })); await w.close();
+      const f = await S.acad.handle.getFile(); S.acad.last = f.lastModified; S.acad.size = f.size; S.acad.pend = null;
+      acadStatus(`Đã ghi ${f.name} (${r.n} tờ) lúc ${new Date().toLocaleTimeString()}` + (S.acad.on ? ' · đang theo dõi' : ''), 'ok');
+      log('INFO', `→ AutoCAD: ${f.name}, ${r.n} tờ của ${r.u.key} (mm). Mở file này trong AutoCAD; sửa xong lưu (Ctrl+S) đúng file dạng DXF.`);
+      toast('Đã ghi ' + f.name + ' – mở trong AutoCAD' + (S.acad.on ? '' : '; bật ⟳ Đồng bộ để tool tự cập nhật khi AutoCAD lưu'), 'ok', 6000);
+    } catch (e) { if (e && e.name === 'AbortError') return; console.error(e); download(name, r.txt, 'application/dxf'); toast('Không ghi thẳng được file, đã tải ' + name + ' về máy', 'warn', 5000); }
+  }
+  async function acadPerm(h) { try { const o = { mode: 'readwrite' }; if (h.queryPermission && await h.queryPermission(o) === 'granted') return true; if (h.requestPermission) return (await h.requestPermission(o)) === 'granted'; return true; } catch (e) { return true; } }
+  async function acadSyncToggle() {
+    if (S.acad.on) { clearInterval(S.acad.timer); S.acad.on = false; acadStatus('Đã tắt đồng bộ.'); return; }
+    if (!acadOk()) return modal('<h3>Đồng bộ AutoCAD</h3><p>Trình duyệt này không cho trang web theo dõi file trên máy (cần <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> bản mới).</p><p>Vẫn làm được bằng tay: <b>→ AutoCAD</b> để ghi DXF, sửa trong AutoCAD, <span class="mono">SAVEAS → DXF</span>, rồi bấm <b>← Nhập DXF</b>.</p>');
+    if (!curU() || !curU().drawing) return toast('Mở một tờ WM ở bước C trước', 'warn');
+    if (!S.acad.handle || S.acad.key !== curU().key) {
+      const c = await modal(`<h3>Đồng bộ AutoCAD</h3><p>Chọn file DXF dùng chung giữa tool và AutoCAD cho spool <b>${esc(curU().key)}</b>:</p><ul class="small"><li><b>Tạo file mới</b>: tool ghi ${sheetsOf(curU()).length} tờ của spool ra một file DXF, anh mở file đó trong AutoCAD.</li><li><b>Chọn file có sẵn</b>: file DXF đã xuất bằng → AutoCAD trước đây (đang mở trong AutoCAD).</li></ul>`, [{ t: 'Huỷ', v: null }, { t: 'Chọn file có sẵn', v: 'open' }, { t: 'Tạo file mới', v: 'new', pri: true }]);
+      if (!c) return;
+      if (c === 'new') { await acadSend(); if (!S.acad.handle) return; }
+      else { try { [S.acad.handle] = await window.showOpenFilePicker({ types: [{ description: 'AutoCAD DXF', accept: { 'application/dxf': ['.dxf'] } }], multiple: false }); S.acad.key = curU().key; } catch (e) { return; } }
+    }
+    if (!await acadPerm(S.acad.handle)) return toast('Chưa được cấp quyền đọc / ghi file', 'warn');
+    try { const f = await S.acad.handle.getFile(); S.acad.last = f.lastModified; S.acad.size = f.size; } catch (e) { return modal('Không đọc được file: ' + esc(e.message || e)); }
+    S.acad.on = true; S.acad.pend = null; clearInterval(S.acad.timer); S.acad.timer = setInterval(acadTick, ACAD_MS);
+    acadStatus('Đang theo dõi ' + S.acad.handle.name, 'ok'); log('INFO', 'Đồng bộ AutoCAD: theo dõi ' + S.acad.handle.name);
+    if (!S.acad.told) { S.acad.told = true; modal(`<h3>Đồng bộ AutoCAD: BẬT</h3><p>Đang theo dõi <b class="mono">${esc(S.acad.handle.name)}</b> (kiểm tra mỗi ${ACAD_MS / 1000} giây).</p><ol class="small"><li>Trong AutoCAD mở đúng file này (OPEN, kiểu file DXF).</li><li>Sửa nét, chữ, dời ô W, piecemark, tên spool, balloon, bảng… rồi <b>Ctrl+S</b>. Nếu AutoCAD hỏi định dạng thì chọn <b>DXF</b>, lưu đè đúng file đó.</li><li>Tool tự nhập lại: nét vẽ thay hình CAD của từng tờ, ô W / piecemark / tên spool / balloon theo chữ của nó (đầu mũi tên theo đường dẫn), bảng BOM và bảng mối hàn theo dòng tiêu đề bảng. Ctrl+Z trong tool để hoàn tác.</li></ol><p class="small muted">Không xóa chữ nhỏ <span class="mono">PWM|SHEET…</span> dưới mỗi khung (lớp WM_META). Khung tên sửa ở bước B. Chiều ngược lại: sửa trong tool rồi bấm <b>→ AutoCAD</b> (ghi đè file), trong AutoCAD đóng file rồi mở lại. Giữ trang này mở thì đồng bộ mới chạy.</p>`); }
+  }
+  async function acadTick() {
+    const A = S.acad; if (!A.on || A.busy || !A.handle) return; if (!$('modal').classList.contains('hidden')) return;
+    A.busy = true;
+    try {
+      const f = await A.handle.getFile();
+      if (f.lastModified === A.last && f.size === A.size) { A.pend = null; return; }
+      if (!A.pend || A.pend.t !== f.lastModified || A.pend.s !== f.size) { A.pend = { t: f.lastModified, s: f.size }; acadStatus('Phát hiện file thay đổi, chờ AutoCAD lưu xong…'); return; }
+      A.last = f.lastModified; A.size = f.size; A.pend = null;
+      const r = await acadImport(await f.text(), f.name, true);
+      acadStatus(r ? `Đã cập nhật lúc ${new Date().toLocaleTimeString()} · ${r.msg}` : `File đổi lúc ${new Date().toLocaleTimeString()}, chưa nhập được – xem nhật ký`, r ? 'ok' : 'bad');
+    } catch (e) { console.warn(e); acadStatus('Không đọc được file: ' + (e.message || e) + '. Đồng bộ vẫn bật, sẽ thử lại.', 'bad'); }
+    finally { A.busy = false; }
+  }
+  /** read a DXF written by → AutoCAD (and edited / saved by AutoCAD) back into the spool's sheets */
+  async function acadImport(txt, fname, auto) {
+    let R; try { R = PA.Acad.read(txt); } catch (e) { console.error(e); log('ERROR', 'Nhập DXF: ' + e.message); if (!auto) modal('<b>Không đọc được DXF:</b> ' + esc(e.message)); return null; }
+    const metas = PA.Acad.metas(R.items);
+    if (!metas.length) { const m = `File ${fname || ''} không có thông tin tờ của tool (chữ PWM|SHEET… lớp WM_META). Chỉ nhập lại được DXF xuất bằng nút → AutoCAD.`; log('ERROR', m); if (!auto) modal('<b>Không nhập được DXF.</b> ' + esc(m)); return null; }
+    const key = metas[0].key, u = S.units.find(x => x.key === key && x.drawing);
+    if (!u) { const m = 'Không thấy spool ' + key + ' trong dự án đang mở.'; log('ERROR', m); if (!auto) modal(esc(m)); return null; }
+    const L = sheetsOf(u), per = PA.Acad.split(R.items, metas, FW * AK);
+    const P = proj(), C = PA.CAD, res = [], u0 = curU(), sid0 = u0 && stKey(u0, curSt());
+    for (const m of metas) {
+      const d = L[m.i]; if (!d) continue; const st = sheetSt(u, d); if (!st || !st.view || !st.view.ents) continue;
+      const its = per.get(m), s0 = snap(st), before = deepCopy(st.view.ents), rep = Object.assign({ sheet: m.i + 1 }, PA.Acad.applySheet(u, st, its, m.ox, P));
+      const after = deepCopy(st.view.ents), changed = rep.view || rep.w || rep.p || rep.b || rep.lt || rep.tbl || rep.wtb;
+      if (changed) { S.undo.push({ id: stKey(u, st), kind: 'mix', s0, s1: snap(st), before: rep.view ? before : [], after: rep.view ? after : [], label: 'nhập DXF' }); if (S.undo.length > 120) S.undo.shift(); S.redo = []; }
+      res.push(rep);
+    }
+    if (u0 === u) syncFamily(u, curSt()); else syncFamily(u, S.wm[u.id]);
+    S.bg = null; S.nb.clear(); dirty();
+    if (S.sec === 'C') { if (curU() !== u) { const i = S.units.indexOf(u); selectUnit(i, sid0 && unitOfSid(sid0) === u ? sid0 : undefined); } else refresh(); }
+    const ch = res.filter(r => r.view || r.w || r.p || r.b || r.lt || r.tbl || r.wtb);
+    const msg = ch.length ? ch.map(r => `tờ ${r.sheet}: ` + [r.view ? 'hình ' + r.view + ' nét' : '', r.w ? r.w + ' ô W' : '', r.p ? r.p + ' piecemark' : '', r.lt ? 'tên spool' : '', r.b ? r.b + ' balloon' : '', r.tbl ? 'bảng BOM' : '', r.wtb ? 'bảng mối hàn' : ''].filter(Boolean).join(', ')).join(' · ') : 'không có gì thay đổi';
+    log('INFO', `Nhập DXF ${fname || ''} (${u.key}): ${msg}` + (Object.keys(R.skip || {}).length ? ' · bỏ qua: ' + JSON.stringify(R.skip) : ''));
+    toast((auto ? 'AutoCAD → tool: ' : 'Đã nhập DXF: ') + msg + (ch.length ? ' (Ctrl+Z để hoàn tác)' : ''), ch.length ? 'ok' : '', 5000);
+    return { msg, res };
+  }
+  $('acadSend').onclick = () => acadSend();
+  $('acadSync').onclick = () => acadSyncToggle();
+  $('acadInBtn').onclick = () => $('acadIn').click();
+  $('acadIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; await acadImport(await f.text(), f.name, false); };
   async function rebuildView() {
     const u = curU(), st = curSt(); if (!u || !st) return;
     const placed = st.welds.some(w => w.tip) || st.pieces.some(p => p.at) || (st.lineTag && st.lineTag.tip);
@@ -5365,7 +5803,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const fonts = { reg: await out.embedFont(PDFLib.StandardFonts.Helvetica), bold: await out.embedFont(PDFLib.StandardFonts.HelveticaBold) };
       const P = proj(); let n = 0, skipped = [];
       for (const { u, st } of list) { n++; busy(true, `Đang tạo WM PDF ${n}/${list.length}: ${u.key}`); if (n % 4 === 0) await tick(); if (!st.view) skipped.push(u.key + (st.src ? ' (' + st.src.name + ' tờ ' + st.src.page + ')' : '')); PA.WM.addPdfPage(PDFLib, out, u, st, P, fonts, sheetNoOf(u, st)); }
-      out.setTitle('Weld map ' + fileBase()); out.setCreator('Piping WM Tool 1.4.1-beta'); out.setProducer('pdf-lib');
+      out.setTitle('Weld map ' + fileBase()); out.setCreator('Piping WM Tool 1.5.0-beta'); out.setProducer('pdf-lib');
       const bytes = await out.save();
       const name = UL.length === 1 ? PA.WM.wmNo(UL[0], P) + '.pdf' : (P.job || 'JOB') + '-WM-' + (P.am || 'AM') + '.pdf';
       download(name, new Blob([bytes], { type: 'application/pdf' }));
@@ -5400,28 +5838,29 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
   /* ================= G. CUTTING PLAN (v1.3.7, like the Pipe Cutting Tool) ================= */
   const LS_CUT = 'pipingwm.cut.v1';
-  S.cutOpt = Object.assign({ stock: 6000, kerf: 0, units: 1, perSheet: 4, onlyApproved: false, selOnly: false }, (() => { try { return JSON.parse(localStorage.getItem(LS_CUT) || 'null') || {}; } catch (e) { return {}; } })());
+  S.cutOpt = Object.assign({ stock: 6000, kerf: 0, units: 1, perSheet: 4, gap: 0, mergeMax: 2, stockBy: {}, onlyApproved: false, selOnly: false }, (() => { try { return JSON.parse(localStorage.getItem(LS_CUT) || 'null') || {}; } catch (e) { return {}; } })());
   S.cutMade = false; S.gIdx = 0;
   function cutOpt() { const o = Object.assign({}, S.cutOpt); if (o.selOnly) o.keys = new Set(S.units.filter(u => S.wm[u.id] && S.wm[u.id].include !== false).map(u => u.key)); return o; }
   function saveCutOpt() { try { localStorage.setItem(LS_CUT, JSON.stringify(S.cutOpt)); } catch (e) { } }
-  function cutPlanNow() { const plan = PA.Cut.buildPlan({ spools: S.spools }, cutOpt()); return { plan, sh: PA.Cut.planSheets(plan, proj(), { perSheet: S.cutOpt.perSheet }) }; }
-  function gFill() { $('gStock').value = S.cutOpt.stock; $('gKerf').value = S.cutOpt.kerf; $('gUnits').value = S.cutOpt.units; $('gPer').value = S.cutOpt.perSheet; $('gOnly').checked = !!S.cutOpt.onlyApproved; $('gSel').checked = !!S.cutOpt.selOnly; }
+  function cutPlanNow() { S.cutOpt.stockBy = S.cutOpt.stockBy || {}; const plan = PA.Cut.buildPlan({ spools: S.spools }, cutOpt()); return { plan, sh: PA.Cut.planSheets(plan, proj(), { perSheet: S.cutOpt.perSheet, gap: S.cutOpt.gap, mergeMax: S.cutOpt.mergeMax }) }; }
+  function gFill() { $('gStock').value = S.cutOpt.stock; $('gKerf').value = S.cutOpt.kerf; $('gUnits').value = S.cutOpt.units; $('gPer').value = S.cutOpt.perSheet; $('gGap').value = S.cutOpt.gap || 0; $('gMerge').value = S.cutOpt.mergeMax == null ? 2 : S.cutOpt.mergeMax; $('gOnly').checked = !!S.cutOpt.onlyApproved; $('gSel').checked = !!S.cutOpt.selOnly; }
   function renderG() {
     gFill();
     const has = S.ran && S.spools && S.spools.some(sp => sp.calc);
     ['gMake', 'gXls', 'gPdf', 'gDxf', 'gJson'].forEach(id => $(id).disabled = !has);
     if (!has) { $('gState').textContent = 'chưa có dữ liệu'; $('gSum').innerHTML = '<span class="muted">Làm bước A trước.</span>'; gDraw(null); return; }
-    if (!S.cutMade) { $('gState').textContent = 'chưa tạo cutting plan'; $('gSum').innerHTML = '<span class="muted">Bấm ▶ Tạo cutting plan để xếp các đoạn ống vào cây ống ' + S.cutOpt.stock + ' mm.</span>'; gDraw(null); return; }
+    if (!S.cutMade) { $('gState').textContent = 'chưa tạo cutting plan'; $('gSum').innerHTML = '<span class="muted">Bấm ▶ Tạo cutting plan để xếp các đoạn ống vào cây ống ' + S.cutOpt.stock + ' mm. Sau đó sửa được chiều dài cây cho từng vật tư ở bảng Tổng hợp.</span>'; gDraw(null); return; }
     const { plan, sh } = cutPlanNow(); S.gSh = sh;
     const nBars = plan.plans.reduce((a, g) => a + g.bars.length, 0);
     $('gState').textContent = `${sh.sheets.length} tờ · ${nBars} cây ống`; $('bgG').textContent = nBars || '–';
     S.gIdx = Math.max(0, Math.min(S.gIdx, sh.sheets.length - 1));
     let T = [0, 0, 0];
-    $('gSum').innerHTML = '<table class="mini gsum"><tr><th>Cỡ</th><th>SCH</th><th class="r">Đoạn</th><th class="r">Tổng cắt</th><th class="r">Cây</th><th class="r">Sử dụng</th></tr>' +
+    $('gSum').innerHTML = '<table class="mini gsum"><tr><th>Cỡ</th><th>SCH</th><th class="r" title="Chiều dài cây ống của vật tư này (mm) – sửa được, mặc định theo ô Chiều dài cây ống">Cây (mm)</th><th class="r">Đoạn</th><th class="r">Tổng cắt</th><th class="r">Cây</th><th class="r">Sử dụng</th></tr>' +
       plan.plans.map(g => { T = [T[0] + g.pcs, T[1] + g.total, T[2] + g.bars.length];
-        return `<tr title="${esc(g.material)}"><td>${esc(fs(g.size))}" <span class="muted">${PA.Cut.NB[g.size] || ''}NB</span></td><td>${esc(g.sch)}</td><td class="r">${g.pcs}</td><td class="r">${g.total.toLocaleString('en')}</td><td class="r">${g.bars.length}</td><td class="r">${g.bars.length ? (100 * g.util).toFixed(1) + '%' : '-'}</td></tr>` +
-          (g.over.length ? `<tr><td colspan="6" style="color:var(--err);white-space:normal">Dài hơn cây ống: ${esc(g.over.map(o => o.mark + '=' + o.L).join(', '))}</td></tr>` : ''); }).join('') +
-      `<tr><th colspan="2">TỔNG</th><th class="r">${T[0]}</th><th class="r">${T[1].toLocaleString('en')}</th><th class="r">${T[2]}</th><th></th></tr></table>` +
+        const own = S.cutOpt.stockBy && +S.cutOpt.stockBy[g.key] > 0;
+        return `<tr title="${esc(g.material)}"><td>${esc(fs(g.size))}" <span class="muted">${PA.Cut.NB[g.size] || ''}NB</span></td><td>${esc(g.sch)}</td><td class="r"><input type="number" step="100" min="100" data-gk="${esc(g.key)}" value="${g.stock}" style="width:62px;text-align:right${own ? ';background:#fff4e0;color:#222' : ''}" title="${esc(PA.Codes.printMat(g.material))} – cây ống ${g.stock} mm${own ? ' (riêng vật tư này; xóa trống = theo ô chung)' : ''}"></td><td class="r">${g.pcs}</td><td class="r">${g.total.toLocaleString('en')}</td><td class="r">${g.bars.length}</td><td class="r">${g.bars.length ? (100 * g.util).toFixed(1) + '%' : '-'}</td></tr>` +
+          (g.over.length ? `<tr><td colspan="7" style="color:var(--err);white-space:normal">Dài hơn cây ống: ${esc(g.over.map(o => o.mark + '=' + o.L).join(', '))}</td></tr>` : ''); }).join('') +
+      `<tr><th colspan="3">TỔNG</th><th class="r">${T[0]}</th><th class="r">${T[1].toLocaleString('en')}</th><th class="r">${T[2]}</th><th></th></tr></table>` +
       (plan.skipped.length ? `<div style="color:var(--warn);margin-top:6px">Chưa có cut length, không xếp: ${esc(plan.skipped.join(', '))}</div>` : '') +
       `<div class="muted" style="margin-top:6px">Số lượng = SL spool${plan.units > 1 ? ' × ' + plan.units + ' UNIT' : ''}. Mỗi nhóm cỡ / SCH / vật liệu xếp riêng (first-fit giảm dần)${plan.kerf ? ', mỗi vết cắt hao ' + plan.kerf + ' mm' : ''}.</div>`;
     gDraw(sh);
@@ -5438,9 +5877,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   const gOpt = (k, v) => { S.cutOpt[k] = v; saveCutOpt(); if (S.sec === 'G') renderG(); };
   $('gStock').onchange = e => gOpt('stock', Math.max(100, +e.target.value || 6000)); $('gKerf').onchange = e => gOpt('kerf', Math.max(0, +e.target.value || 0));
-  $('gUnits').onchange = e => gOpt('units', Math.max(1, Math.round(+e.target.value || 1))); $('gPer').onchange = e => gOpt('perSheet', Math.max(1, Math.min(6, Math.round(+e.target.value || 4))));
+  $('gUnits').onchange = e => gOpt('units', Math.max(1, Math.round(+e.target.value || 1))); $('gPer').onchange = e => gOpt('perSheet', Math.max(1, Math.min(20, Math.round(+e.target.value || 4))));
+  $('gGap').onchange = e => gOpt('gap', Math.max(0, Math.min(150, +e.target.value || 0))); $('gMerge').onchange = e => gOpt('mergeMax', Math.max(0, Math.min(20, Math.round(+e.target.value || 0))));
+  /* v1.5.0: stock length of one material (empty / same as the common box = back to the common length) */
+  $('gSum').addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.gk; if (k == null) return; const v = Math.round(+e.target.value || 0); S.cutOpt.stockBy = S.cutOpt.stockBy || {}; if (v >= 100 && v !== +S.cutOpt.stock) S.cutOpt.stockBy[k] = v; else delete S.cutOpt.stockBy[k]; saveCutOpt(); renderG(); });
   $('gOnly').onchange = e => gOpt('onlyApproved', e.target.checked); $('gSel').onchange = e => gOpt('selOnly', e.target.checked);
-  $('gMake').onclick = () => { S.cutMade = true; S.gIdx = 0; renderG(); const n = S.gSh ? S.gSh.sheets.length : 0; log('INFO', `Cutting plan: ${$('gState').textContent}, cây ống ${S.cutOpt.stock} mm`); toast('Đã tạo cutting plan: ' + $('gState').textContent, n ? 'ok' : 'warn'); };
+  $('gMake').onclick = () => { S.cutMade = true; S.gIdx = 0; renderG(); const n = S.gSh ? S.gSh.sheets.length : 0; log('INFO', `Cutting plan: ${$('gState').textContent}, cây ống ${S.cutOpt.stock} mm` + (Object.keys(S.cutOpt.stockBy || {}).length ? ` (${Object.keys(S.cutOpt.stockBy).length} vật tư cây riêng)` : '')); toast('Đã tạo cutting plan: ' + $('gState').textContent, n ? 'ok' : 'warn'); };
   $('gPrev').onclick = () => { if (S.gSh && S.gIdx > 0) { S.gIdx--; gDraw(S.gSh); } }; $('gNext').onclick = () => { if (S.gSh && S.gIdx < S.gSh.sheets.length - 1) { S.gIdx++; gDraw(S.gSh); } };
   window.addEventListener('resize', () => { if (S.sec === 'G' && S.gSh) gDraw(S.gSh); });
   $('gXls').onclick = () => $('btnXls').onclick();
@@ -5451,7 +5893,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     try {
       const out = await PDFLib.PDFDocument.create(); const fonts = { reg: await out.embedFont(PDFLib.StandardFonts.Helvetica), bold: await out.embedFont(PDFLib.StandardFonts.HelveticaBold) };
       sh.sheets.forEach(s => { const pg = out.addPage([sh.W, sh.H]); PA.CAD.toPdf(PDFLib, pg, s.all, fonts.reg, { bold: fonts.bold }); });
-      out.setTitle('Pipe cutting plan ' + fileBase()); out.setCreator('Piping WM Tool 1.4.1-beta'); out.setProducer('pdf-lib');
+      out.setTitle('Pipe cutting plan ' + fileBase()); out.setCreator('Piping WM Tool 1.5.0-beta'); out.setProducer('pdf-lib');
       const bytes = await out.save(), P = proj(), name = (P.job || 'JOB') + '-' + (P.am || 'AM') + '_Cutting_Plan.pdf';
       download(name, new Blob([bytes], { type: 'application/pdf' })); log('INFO', `Cutting plan PDF: ${sh.sheets.length} tờ → ${name}`); toast('Đã xuất ' + name, 'ok');
     } catch (err) { console.error(err); modal('Lỗi tạo PDF cutting plan: ' + esc(err.message)); }
@@ -5484,7 +5926,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function saveProject() {
     if (!S.ran) return;
     const wm = {}; Object.entries(S.wm).forEach(([id, st]) => { const c = Object.assign({}, st); if (c.view) { c.view = Object.assign({}, c.view); if (!c.view.edited) delete c.view.ents; } delete c.afcFrame; delete c.afcTried; wm[id] = c; });
-    const j = { format: 'piping-wm-session', version: '1.4.1-beta', saved: new Date().toISOString(), mto: S.mto && S.mto.name, sheet: S.sheetName, am: $('selAm').value, location: $('selLoc').value, settings: settings(), bend: $('oBend').checked, cut: $('oCut').checked, viewPref: $('oView').value, frameSrc: $('oFrame').value, cutOpt: S.cutOpt, lib: S.lib, spec: PA.Codes.currentOverrides(), edits: S.edits, frame: S.frame, xedits: S.xedits, wm };
+    const j = { format: 'piping-wm-session', version: '1.5.0-beta', saved: new Date().toISOString(), mto: S.mto && S.mto.name, sheet: S.sheetName, am: $('selAm').value, location: $('selLoc').value, settings: settings(), bend: $('oBend').checked, cut: $('oCut').checked, viewPref: $('oView').value, frameSrc: $('oFrame').value, cutOpt: S.cutOpt, lib: S.lib, spec: PA.Codes.currentOverrides(), edits: S.edits, frame: S.frame, frameCut: S.frameCut, xedits: S.xedits, wm };
     download(fileBase() + '_WM_project.json', JSON.stringify(j), 'application/json'); log('INFO', 'Đã lưu dự án');
   }
   $('btnSave').onclick = saveProject; $('btnSave2').onclick = saveProject;
@@ -5496,6 +5938,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (j.lib) { S.lib = j.lib; saveLib(); }
       if (j.spec) { PA.Codes.applyOverrides(j.spec); localStorage.setItem(LS_SPEC, JSON.stringify(j.spec)); specInfo(); }
       if (j.frame) S.frame = Object.assign(JSON.parse(JSON.stringify(PA.Frame.DEF)), j.frame);
+      S.frameCut = j.frameCut ? Object.assign(JSON.parse(JSON.stringify(PA.Frame.DEF_CUT)), j.frameCut) : j.frame ? Object.assign(JSON.parse(JSON.stringify(PA.Frame.DEF_CUT)), j.frame, { title: PA.Frame.DEF_CUT.title }) : S.frameCut;
       S.edits = j.edits || {}; S.wm = j.wm || {}; S.xedits = j.xedits || {}; S.undo = []; S.redo = [];
       const old = Object.values(S.wm).filter(st => st.v !== 2).length; if (old) log('WARNING', old + ' tờ từ phiên bản cũ (v1.1) – vị trí tag theo bản vẽ gốc nên được tạo lại.');
       if (S.model) applySession(j); else { S.pending = j; modal(`Đã mở dự án (${Object.keys(S.wm).length} tờ WM). Nạp MTO (${esc(j.mto || '')}) + bản vẽ rồi bấm ▶ Tính toán.`); }
@@ -5560,9 +6003,17 @@ C. ĐÁNH DẤU MỐI HÀN: mỗi tờ chỉ lấy hình 3D của bản vẽ (CA
    Tab bên phải: Mối hàn (đổi số W8A, W3(2pos), loại, thứ tự, đánh lại số), Piece & cut (sửa C/L, take-out, extra → cut length, tên piecemark), Item, Cutting (đoạn ống cần cắt của spool), CAD (kể cả ghi chú tờ này), Lỗi.
 D. KIỂM TRA (QC): từng hạng mục của từng bản vẽ (OK / WARNING / NG): hình 3D, điểm XYZ, mối hàn đã đặt, tự điền chưa xác nhận, piecemark, tên spool, cut length, BEND → ELBOW, đối chiếu MTO – bản vẽ – spec.
 E. BẢNG EXCEL: xem và sửa trực tiếp từng sheet trước khi xuất (ô sửa nền vàng).
-F. XUẤT FILE: WM PDF (vector), Excel (PIPING, SHOP, cutting list có công thức, CUTTING PIPING, CUTTING PLAN, TONG HOP, WPS, WM LIST, CHECK REPORT), DXF (mm), file dự án JSON.
+F. XUẤT FILE: WM PDF (vector), Excel (PIPING, SHOP, cutting list có công thức, CUTTING PLAN, TONG HOP, WPS, WM LIST, CHECK REPORT), DXF (mm), file dự án JSON.
 G. CUTTING PLAN: xếp các đoạn ống của mọi spool vào cây ống tiêu chuẩn (mặc định 6000 mm), riêng từng nhóm cỡ / SCH / vật liệu; xem từng tờ, xuất Excel / PDF / DXF / JSON.
 
+MỚI TRONG v1.5.0:
+   • CAD ↔ AutoCAD (bước C, bật ✎ CAD): → AutoCAD ghi các tờ của spool đang mở ra 1 file DXF (mm); ← Nhập DXF đọc lại file đã sửa trong AutoCAD; ⟳ Đồng bộ AutoCAD (Chrome / Edge) theo dõi file, AutoCAD lưu (Ctrl+S) là tool tự cập nhật: nét / chữ vẽ thêm thành hình CAD của tờ, ô W, piecemark, tên spool, balloon theo chữ của nó (đầu mũi tên theo đường dẫn), bảng BOM và bảng mối hàn theo dòng tiêu đề bảng. Ctrl+Z để hoàn tác. Khung tên sửa ở bước B.
+   • Bước C: các tờ của spool xếp ngang cạnh tờ đang sửa (nút ▤ Các tờ ngang); bấm tờ bên cạnh để mở tại chỗ.
+   • Bước C: bảng BOM / spec và bảng mối hàn (WM) dời riêng, đổi cỡ riêng (chọn bảng rồi + / −, hoặc ô Cỡ bảng ở tab CAD, hoặc lệnh Scale của CAD).
+   • Bước C: nút "WPS cho cả spool ▾" ở tab Mối hàn: tự chọn theo loại hàn, tick 1–5 WPS rồi Áp dụng, TBC, hoặc về WPS mặc định.
+   • Bước B: 2 khung tên riêng – Khung Weld Map và Khung Cutting (tiêu đề PIPE CUTTING PLAN), sửa nội dung từng khung. Nút "+ Lên rev" thêm dòng rev mới phía trên dòng cũ (rev + 1, ngày hôm nay), ô REV của khung tên theo rev mới nhất.
+   • Bước G: chiều dài cây ống sửa riêng từng vật tư ở bảng Tổng hợp (mặc định 6000); khoảng cách giữa các cây (mm); số cây trên 1 tờ tới 20; vật tư chỉ dùng 1–2 cây in chung trang (tiêu đề từng vật tư giữ như cũ).
+   • Bước F: Excel bỏ sheet CUTTING PIPING.
 MỚI TRONG v1.4.1:
    • Đọc được BOM riêng từng module của GE (sheet JEN BOM / ALPHA BOM, ví dụ AM30 7HA.02 / 7HA.03): không có cột AM / LOCATION / UNIT. AM lấy ở dòng MLI phía trên bảng (AM30), UNIT = Skid Qty (x1, x2, x4), Job lấy ở dòng JOB và tự điền vào ô Job.
    • Cột Type / Document Name / Phase / EID đứng ở vị trí nào cũng đọc được (đọc theo tên cột). Cột Remark hay Remarks đều nhận.
