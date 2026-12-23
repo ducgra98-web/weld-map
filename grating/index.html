@@ -2523,7 +2523,7 @@ footer{background:#20252e}
 [style*="background:white"],[style*="background: white"]{background:#20252e!important}
 </style>
 
-<script>window.__JOB_TOOL={id:'grating',name:'Grating',save:function(){document.getElementById('bSaveData').click()},open:function(){document.getElementById('bLoadData').click()},ready:function(){return !!document.getElementById('bLoadData')}};</script>
+<script>window.__JOB_TOOL={id:'grating',name:'Grating',openPdf:function(b,n){var i=document.getElementById('inPdf'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){document.getElementById('bSaveData').click()},open:function(){document.getElementById('bLoadData').click()},ready:function(){return !!document.getElementById('bLoadData')}};</script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.
@@ -3401,7 +3401,7 @@ footer{background:#20252e}
     var t0 = Date.now();
     while (!(T.ready ? T.ready() : true) && Date.now() - t0 < 60000) await new Promise(function (r) { setTimeout(r, 300); });
     await new Promise(function (r) { setTimeout(r, 800); });
-    if (pid && T.openPdf) { try { await openPdfInTool(pid); } catch (e) { toast('Không mở được PDF: ' + e.message, true); } } else if (id) openRec(id);
+    if (pid && T.openPdf) { try { if (!(await get('files', pid)) && rdCfg()) { lastPull = 0; await pull(true); } await openPdfInTool(pid); } catch (e) { toast('Không mở được PDF: ' + e.message, true); } } else if (id) openRec(id);
   }
 
   window.FabJobs = { refresh: refresh, show: show };

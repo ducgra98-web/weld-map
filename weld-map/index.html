@@ -603,7 +603,7 @@ main{padding:8px 10px}
 <script src="js/50_v2.50.6_xac_nhan_tat_ca_gon_bang_d.js?v=8858e0b9"></script>
 <script src="js/51_v2.51_ngoac_trung.js?v=80786dcb"></script>
 
-<script>window.__JOB_TOOL={id:'weld-map',name:'Weld Map',save:function(){return window.saveProject({saveAs:true})},open:function(){return window.openProject()},ready:function(){return typeof window.openProject==='function'},hint:'Sau khi lưu hoặc mở từ Job, bấm Lưu dự án / Ctrl+S trong Weld Map sẽ ghi đè thẳng vào file trong Job.'};</script>
+<script>window.__JOB_TOOL={id:'weld-map',name:'Weld Map',openPdf:function(b,n){if(typeof afcOpenNew==='function')return afcOpenNew(b,n);var i=document.getElementById('inPdf'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){return window.saveProject({saveAs:true})},open:function(){return window.openProject()},ready:function(){return typeof window.openProject==='function'},hint:'Sau khi lưu hoặc mở từ Job, bấm Lưu dự án / Ctrl+S trong Weld Map sẽ ghi đè thẳng vào file trong Job.'};</script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.
@@ -1481,7 +1481,7 @@ main{padding:8px 10px}
     var t0 = Date.now();
     while (!(T.ready ? T.ready() : true) && Date.now() - t0 < 60000) await new Promise(function (r) { setTimeout(r, 300); });
     await new Promise(function (r) { setTimeout(r, 800); });
-    if (pid && T.openPdf) { try { await openPdfInTool(pid); } catch (e) { toast('Không mở được PDF: ' + e.message, true); } } else if (id) openRec(id);
+    if (pid && T.openPdf) { try { if (!(await get('files', pid)) && rdCfg()) { lastPull = 0; await pull(true); } await openPdfInTool(pid); } catch (e) { toast('Không mở được PDF: ' + e.message, true); } } else if (id) openRec(id);
   }
 
   window.FabJobs = { refresh: refresh, show: show };

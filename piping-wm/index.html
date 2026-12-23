@@ -6515,7 +6515,7 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
     var t0 = Date.now();
     while (!(T.ready ? T.ready() : true) && Date.now() - t0 < 60000) await new Promise(function (r) { setTimeout(r, 300); });
     await new Promise(function (r) { setTimeout(r, 800); });
-    if (pid && T.openPdf) { try { await openPdfInTool(pid); } catch (e) { toast('Không mở được PDF: ' + e.message, true); } } else if (id) openRec(id);
+    if (pid && T.openPdf) { try { if (!(await get('files', pid)) && rdCfg()) { lastPull = 0; await pull(true); } await openPdfInTool(pid); } catch (e) { toast('Không mở được PDF: ' + e.message, true); } } else if (id) openRec(id);
   }
 
   window.FabJobs = { refresh: refresh, show: show };

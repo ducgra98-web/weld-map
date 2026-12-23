@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ổ Lưu Job – bản vẽ mới</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--warn:#a86200;--err:#b3261e;--head:#0f1d33}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:13.5px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--head);color:#fff;flex-wrap:wrap}
+header a{background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600}
+.brand{font-weight:700;font-size:15px;letter-spacing:.4px}.brand small{color:#9fb0cc;font-weight:400;margin-left:6px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:18px 14px;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 18px;max-width:980px;width:100%}
+h2{margin:0 0 6px;font-size:15px}h3{margin:12px 0 4px;font-size:13.5px}
+.hint{background:#f4f8fd;border:1px solid #d3e2f5;border-radius:6px;padding:7px 11px;margin:8px 0;font-size:12.5px;color:#2b4366}.hint b{color:var(--pri)}
+.bar{border-radius:6px;padding:7px 11px;font-size:12.5px;max-width:980px;width:100%;background:#e8f0fb;border:1px solid #c9daf3}
+.bar.off{background:#fff4e5;border-color:#f0d2a8}.bar.ok{background:#e1f3e6;border-color:#b9e0c4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+button{padding:6px 14px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer;min-height:32px;font:inherit;color:var(--ink);white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--pri)}button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+select{padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:#fff;min-height:30px;font:inherit}
+.muted{color:var(--muted)}.small{font-size:12px}.grow{flex:1}
+.path{font-family:Consolas,monospace;background:#f7f8fb;border:1px solid var(--line);border-radius:4px;padding:4px 8px;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin-top:4px}th,td{padding:4px 7px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:top}
+th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;white-space:nowrap}td.p{font-family:Consolas,monospace;font-size:12px;color:var(--muted);word-break:break-all}
+.ok{color:var(--acc)}.w{color:var(--warn)}
+#toast{position:fixed;right:14px;bottom:14px;max-width:420px;background:#17202e;color:#fff;border-radius:6px;padding:9px 13px;font-size:12.5px;display:none;z-index:9}
+#toast.e{background:var(--err)}
+</style>
+</head>
+<body>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0 · chỉ đọc ổ O:</small></div></header>
+<main>
+  <div class="bar" id="linkBar" hidden></div>
+  <div class="card">
+    <h2>Thư mục ổ Lưu Job</h2>
+    <div id="rootBox"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-top:0"><h2 class="grow" style="margin:0">Bản vẽ mới trên ổ O:</h2>
+      <label class="small muted">Từ <select id="since"><option value="last">lần dò trước</option><option value="1">24 giờ qua</option><option value="3">3 ngày qua</option><option value="7">7 ngày qua</option></select></label>
+      <button class="pri" id="scanBtn" type="button" disabled>🔍 Dò ngay</button></div>
+    <div class="small muted" id="scanMsg"></div>
+    <div id="result"></div>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+/* Chỉ ĐỌC ổ O: (DC quản lý tài liệu). Không ghi, không xóa, không đổi tên gì.
+   Dò tên các tệp bản vẽ (PDF/DWG/DXF) trong từng thư mục Job, so với lần dò trước (lưu trong trình duyệt này),
+   liệt kê tệp mới theo Job. Mở từ AI Mail thì gửi danh sách về AI Mail để trợ lý báo. */
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function toast(m, k) { var t = $('#toast'); t.textContent = m; t.className = k || ''; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 6000); }
+  function kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function dt(ms) { var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  var HAS_FS = typeof window.showDirectoryPicker === 'function';
+
+  // IndexedDB 'o-job': h.root = thư mục gốc (Steel Plate Cutting cũng đọc để tìm MTO), snap.last = lần dò trước.
+  function idb() { return new Promise(function (ok, no) { var r = indexedDB.open('o-job', 1); r.onupgradeneeded = function () { r.result.createObjectStore('h'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  function idbGet(k) { return idb().then(function (db) { return new Promise(function (ok) { var q = db.transaction('h').objectStore('h').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }); }
+  function idbPut(k, v) { return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = function () { ok(); }; }); }); }
+
+  var ST = { root: null, ok: false, busy: false };
+  function drawRoot() {
+    var b = $('#rootBox');
+    $('#scanBtn').disabled = !ST.ok || ST.busy;
+    if (!HAS_FS) { b.innerHTML = '<div class="hint">Mở trang bằng <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> trên máy tính công ty để đọc ổ O:.</div>'; return; }
+    if (!ST.root) {
+      b.innerHTML = '<div class="hint">Bấm nút dưới, tìm tới <b>O:\\PROJECT\\PSD\\1. ON-GOING PROJECTS</b>, bấm <b>Chọn thư mục</b> rồi <b>Xem</b>. Khi Chrome hỏi, chọn <b>Cho phép mỗi lần truy cập</b> để lần sau không phải chọn lại. Trang chỉ đọc tên tệp, không ghi hay sửa gì trên ổ O:.</div>' +
+        '<div class="row"><button class="pri" id="pickRoot" type="button">📁 Chọn thư mục 1. ON-GOING PROJECTS</button></div>';
+      $('#pickRoot').onclick = pickRoot; return;
+    }
+    b.innerHTML = '<div class="row" style="margin-top:0"><span class="path grow">' + esc(ST.root.name) + '</span>' +
+      (ST.ok ? '<span class="small ok">✔ Đã có quyền xem</span>' : '<button class="pri" id="grant" type="button">🔓 Cho phép xem thư mục</button>') +
+      '<button id="pickRoot" type="button">Đổi thư mục</button></div>';
+    $('#pickRoot').onclick = pickRoot;
+    if ($('#grant')) $('#grant').onclick = function () { ST.root.requestPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; drawRoot(); if (ST.ok && LINK.loaded) scan(); }); };
+  }
+  function pickRoot() {
+    window.showDirectoryPicker({ id: 'ongoing', mode: 'read' }).then(function (h) { ST.root = h; ST.ok = true; return idbPut('root', h); })
+      .then(function () { drawRoot(); if (LINK.loaded) scan(); }).catch(function (e) { if (e && e.name !== 'AbortError') toast('Không mở được thư mục: ' + (e.message || e), 'e'); });
+  }
+
+  var DWG = /\.(pdf|dwg|dxf)$/i, SKIP = /^(~\$|\.|thumbs\.db)/i, SKIPDIR = /^(\.|\$|~|old|superseded|backup|bak|archive)/i;
+  function jobOf(path) { var m = /\b(AL|JOB)[\s_.-]*(\d{4})\b/i.exec(path); return m ? (m[1] + '-' + m[2]).toUpperCase() : path.split('\\')[0]; }
+  async function walk(dir, rel, out, depth, cnt) {
+    if (depth > 7 || cnt.n > 60000) return;
+    for await (var e of dir.values()) {
+      cnt.n++;
+      if (cnt.n % 400 === 0) $('#scanMsg').textContent = 'Đang dò… ' + cnt.n + ' mục, ' + out.length + ' bản vẽ';
+      var p = rel ? rel + '\\' + e.name : e.name;
+      if (e.kind === 'directory') { if (!SKIPDIR.test(e.name)) await walk(e, p, out, depth + 1, cnt); }
+      else if (DWG.test(e.name) && !SKIP.test(e.name)) out.push({ path: p, h: e });
+    }
+  }
+  async function scan() {
+    if (!ST.ok || ST.busy) return;
+    ST.busy = true; drawRoot(); $('#result').innerHTML = '';
+    var t0 = Date.now(), out = [], cnt = { n: 0 };
+    try {
+      await walk(ST.root, '', out, 1, cnt);
+      var prev = await idbGet('snap'), first = !prev || prev.root !== ST.root.name;
+      var known = first ? {} : prev.files, sinceSel = $('#since').value, cut = sinceSel === 'last' ? 0 : Date.now() - Number(sinceSel) * 864e5;
+      var list = [];
+      // Ngày sửa chỉ đọc cho tệp mới (đỡ chậm trên ổ mạng); lần đầu hoặc chọn "N ngày qua" thì đọc hết.
+      var need = out.filter(function (x) { return first || cut || !known[x.path]; });
+      for (var i = 0; i < need.length; i++) {
+        if (i % 50 === 0) $('#scanMsg').textContent = 'Đang đọc ngày sửa ' + i + '/' + need.length + '…';
+        try { var f = await need[i].h.getFile(); need[i].mtime = f.lastModified; need[i].size = f.size; } catch (e) { need[i].mtime = 0; }
+      }
+      need.forEach(function (x) {
+        var isNew = cut ? x.mtime >= cut : (first ? x.mtime >= Date.now() - 864e5 : true);
+        if (isNew) list.push({ job: jobOf(x.path), path: x.path, name: x.path.split('\\').pop(), mtime: x.mtime || 0, size: x.size || 0 });
+      });
+      var files = {}; out.forEach(function (x) { files[x.path] = 1; });
+      await idbPut('snap', { root: ST.root.name, at: Date.now(), files: files });
+      list.sort(function (a, b) { return b.mtime - a.mtime; });
+      show(list, out.length, first, prev);
+      report(list, out.length, first);
+      $('#scanMsg').textContent = 'Đã dò ' + out.length + ' bản vẽ trong ' + Math.round((Date.now() - t0) / 1000) + ' giây' + (prev && !first ? ' · lần dò trước ' + dt(prev.at) : '') + '.';
+    } catch (e) { toast('Không dò được: ' + (e.message || e), 'e'); $('#scanMsg').textContent = ''; }
+    ST.busy = false; drawRoot();
+  }
+  function show(list, total, first, prev) {
+    var by = {}; list.forEach(function (x) { (by[x.job] = by[x.job] || []).push(x); });
+    var jobs = Object.keys(by).sort();
+    $('#result').innerHTML = (first ? '<div class="hint">Lần dò đầu: trang ghi nhớ ' + total + ' bản vẽ hiện có. Dưới đây là tệp sửa trong 24 giờ qua; từ lần sau, trang báo tệp mới so với lần dò trước.</div>' : '') +
+      (jobs.length ? jobs.map(function (j) {
+        return '<h3>' + esc(j) + ' <span class="small muted">(' + by[j].length + ' tệp)</span></h3><table><tbody>' + by[j].slice(0, 80).map(function (x) {
+          return '<tr><td>' + esc(x.name) + '</td><td class="p">' + esc(x.path.split('\\').slice(0, -1).join('\\')) + '</td><td class="r">' + (x.mtime ? dt(x.mtime) : '') + '</td><td class="r">' + (x.size ? kb(x.size) : '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      }).join('') : '<div class="muted" style="margin-top:8px">Không có bản vẽ mới.</div>');
+  }
+
+  // ---- nối với AI Mail: od-hello → od-load (yêu cầu dò) → od-scan (kết quả)
+  var LINK = { token: '', origin: '', loaded: false, timer: 0 };
+  function okOrigin(o) { var h = ''; try { h = new URL(o).hostname; } catch (e) { } return /\.googleusercontent\.com$/.test(h); }
+  function bar(k, html) { var b = $('#linkBar'); b.hidden = false; b.className = 'bar ' + (k || ''); b.innerHTML = html; }
+  function linkInit() {
+    var m = /(?:^|[#&])aimail=([a-f0-9]{24,64})/.exec(location.hash);
+    if (!m) return;
+    LINK.token = m[1]; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
+    if (!window.opener) { bar('off', 'Tab này không còn nối với AI Mail. Kết quả dò vẫn xem được ở đây.'); return; }
+    bar('', '🔗 Mở từ AI Mail: dò xong, danh sách bản vẽ mới sẽ gửi về trợ lý.');
+    var n = 0; LINK.timer = setInterval(function () { if (LINK.loaded || !window.opener || ++n > 120) { clearInterval(LINK.timer); return; } hello(); }, 1000); hello();
+  }
+  function hello() { try { window.opener.postMessage({ type: 'od-hello', token: LINK.token, v: 1 }, '*'); } catch (e) { } }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!LINK.token || !d || typeof d !== 'object' || d.token !== LINK.token || d.type !== 'od-load' || LINK.loaded) return;
+    if (!window.opener || e.source !== window.opener || !okOrigin(e.origin)) return;
+    LINK.loaded = true; LINK.origin = e.origin; clearInterval(LINK.timer);
+    if (ST.ok) scan(); else bar('', '🔗 Nối với AI Mail. Bấm <b>Cho phép xem thư mục</b> (hoặc chọn thư mục) để dò.');
+  });
+  function report(list, total, first) {
+    if (!LINK.loaded || !window.opener || window.opener.closed) return;
+    try {
+      window.opener.postMessage({ type: 'od-scan', token: LINK.token, root: ST.root.name, total: total, first: first, at: Date.now(),
+        files: list.slice(0, 300).map(function (x) { return { job: x.job, name: x.name, path: x.path, mtime: x.mtime, size: x.size }; }) }, LINK.origin);
+      bar('ok', '✔ Đã gửi ' + list.length + ' bản vẽ mới về AI Mail. Bạn có thể đóng tab này.');
+    } catch (e) { bar('off', 'Không gửi được về AI Mail: ' + esc(e.message || e)); }
+  }
+
+  $('#scanBtn').onclick = scan;
+  (HAS_FS ? idbGet('root').then(function (h) { if (!h) return; ST.root = h; return h.queryPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; }); }).catch(function () { }) : Promise.resolve())
+    .then(function () { drawRoot(); linkInit(); if (ST.ok && !LINK.token) $('#scanMsg').textContent = 'Bấm 🔍 Dò ngay để xem bản vẽ mới.'; });
+})();
+</script>
+</body>
+</html>
