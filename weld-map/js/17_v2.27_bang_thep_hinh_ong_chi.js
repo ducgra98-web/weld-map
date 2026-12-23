@@ -40,6 +40,7 @@ function profKey(tok){let t=String(tok||'').toUpperCase().replace(/×/g,'X').rep
   if((m=t.match(/^(?:CH|C|U|UPN)(\d+(?:\.\d+)?)([ABC])?$/)))return 'CH'+m[1]+(m[2]||'');
   if((m=t.match(/^(?:I|IBEAM|IB|IS)(\d+(?:\.\d+)?)([ABC])?$/)))return 'I'+m[1]+(m[2]||'');
   if((m=t.match(/^(HW|HM|HN|HP)(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)$/)))return m[1]+m[2]+'X'+m[3];
+  if((m=t.match(/^HW(\d+(?:\.\d+)?)$/)))return 'HW'+m[1]+'X'+m[1]; /* v2.52: "HW150" (GB/T 11263, cánh rộng = cao) = HW150x150 */
   return t}
 function profTokens(text){const s=String(text||'').replace(/×/g,'x');const T=s.split(/[\s(),\/;]+/).filter(Boolean);const out=[];
   T.forEach((t,i)=>{out.push(t);if(i+1<T.length)out.push(t+T[i+1])});return out}
@@ -64,15 +65,17 @@ function pipeFind(text){profEnsure();const s=String(text||'').toUpperCase().repl
   const schM=s.match(/SCH\.?\s*-?\s*(\d+S?|STD|XS|XXS)\b/);const sch=schM?schM[1]:(/\bSTD\b/.test(s)?'STD':/\bXXS\b/.test(s)?'XXS':/\bXS\b/.test(s)&&/PIPE|TRUNNION|NB|DN|NPS/.test(s)?'XS':'');
   if((m=s.match(/(\d+(?:[-\s]\d\/\d|\/\d|\.\d+)?)\s*(?:"|''|IN\b|INCH)?\s*NB\b/))||(m=s.match(/\bNPS\s*(\d+(?:[-\s]\d\/\d|\/\d|\.\d+)?)/)))key=npsKey(m[1].replace(/"/g,''));
   else if((m=s.match(/\bDN\s*(\d+)\b/)))dn=+m[1];
-  else if(schM&&(m=s.match(/\b(\d+)\s*(?:MM\s*)?(?:DIA|Ø)/)||s.match(/Ø\s*(\d+)\b(?!\s*X)/))){dn=+m[1];dia=true}
+  else if(schM&&(m=s.match(/(?<![\d.])(\d+(?:\.\d+)?)\s*(?:MM\s*)?(?:DIA|Ø)/)||s.match(/Ø\s*(\d+(?:\.\d+)?)\b(?!\s*X)/))){dn=+m[1];dia=true;
+    /* v2.52: "TRUNNION PIPE 114.3 DIA-SCH.40" ghi OD → đổi ra DN theo bảng ống */
+    if(!S.pipes.some(p=>profNum(p.dn)===dn)){const o=S.pipes.find(p=>profNum(p.od)!=null&&Math.abs(profNum(p.od)-dn)<0.6);if(o){dia='od';dn=profNum(o.dn)}}}
   else return null;
   const r=S.pipes.find(p=>key!=null?npsKey(String(p.nps))===key:profNum(p.dn)===dn);
   const lab=key!=null?key+'" NB':'DN'+dn;
   if(!r)return {kind:'pipe',od:null,t:null,txt:lab+(sch?' SCH '+sch:''),basis:'bảng ống ASME B36.10M',note:lab+' chưa có trong bảng ống – thêm dòng ở bước B'};
   const f={STD:'std','40':'s40','40S':'s40',XS:'xs','80':'s80','80S':'s80'}[sch];const t=f?profNum(r[f]):null;
-  const notes=[];if(dia)notes.push('"'+dn+' DIA" hiểu là DN'+dn+' (NPS '+r.nps+', OD '+r.od+') – kiểm tra');if(!sch)notes.push('BOM không ghi SCH – chưa có chiều dày');else if(t==null)notes.push('SCH '+sch+' chưa có trong bảng ống');
+  const notes=[];if(dia==='od')notes.push('"'+r.od+' DIA" là OD → DN'+dn+' (NPS '+r.nps+') – kiểm tra');else if(dia)notes.push('"'+dn+' DIA" hiểu là DN'+dn+' (NPS '+r.nps+', OD '+r.od+') – kiểm tra');if(!sch)notes.push('BOM không ghi SCH – chưa có chiều dày');else if(t==null)notes.push('SCH '+sch+' chưa có trong bảng ống');
   return {kind:'pipe',od:profNum(r.od),t,txt:(key!=null?key+'" NB':'DN'+dn+' ('+r.nps+'")')+(sch?' SCH '+sch:''),basis:'ASME B36.10M (bảng ống, NPS '+r.nps+(sch?', SCH '+sch:'')+')',note:notes.join('; ')}}
-function bomGeom(size){const s=String(size||'');if(!s.trim())return null;
+function bomGeom(size){const s=String(size||'').replace(/\b(RHS|SHS|HSS|CHS|PIPE|FB|FL|CH|HW|HM|HN)\.\s*(?=\d)/gi,'$1 ');if(!s.trim())return null; /* v2.52: "RHS. 50x50x3" */
   const pg=pipeFind(s);if(pg)return pg;
   const g=bomGeomOld(s);
   const f=profFind(s);

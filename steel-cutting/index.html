@@ -613,6 +613,12 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     for (const m of toks.filter(t => MARK_RE.test(t.s))) { let c = cols.find(c => Math.abs(c.x - m.x) < 6); if (!c) cols.push(c = { x: m.x, list: [] }); c.list.push(m); }
     return cols.filter(c => c.list.length >= 4 && new Set(c.list.map(m => m.s)).size >= c.list.length * 0.8).sort((a, b) => a.x - b.x);
   };
+  // assembly shown on a sheet, from big view titles such as "ELEVATION PS-02" (JEN2108-DES-0003: PS-02 and PS-03 have the same MTO)
+  SPC.assemblyTags = function (pg) {
+    const t = new Set();
+    SPC.visibleItems(pg).forEach(i => { if (i.size < 9 || i.rot) return; const m = i.s.trim().toUpperCase().match(/^(?:ELEVATION|PLAN|SIDE\s+VIEW|FRONT\s+VIEW|ASSEMBLY|ASSY)\s*(?:OF\s+)?[:\-]?\s*([A-Z]{1,4}-?\d{1,3}[A-Z]?(?:\s*&\s*\d{1,3})?)\b/); if (m) t.add(m[1].replace(/\s+/g, '')); });
+    return [...t].sort().join(',');
+  };
   SPC.parseMTO = function (pages, S) {
     const rows = [], hrows = [], seen = new Set();
     for (const pg of pages) {
@@ -624,7 +630,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       if (SPC.isMarkMTOPage(pg) && SPC.markColumns(pg).reduce((a, c) => a + c.list.length, 0) >= tabs.reduce((a, T) => a + T.rows.length, 0)) continue;
       pg.mtoTables = tabs.map(T => ({ b: T.b, y0: T.y0, y1: T.y1, n: T.rows.length }));
       tabs.forEach(T => {
-        const sig = tb.drawingNo + '#' + T.rows.map(h => [h.mark, h.spec, h.qty, h.lenArea].join('|')).join('#');
+        const sig = tb.drawingNo + '#' + SPC.assemblyTags(pg) + '#' + T.rows.map(h => [h.mark, h.spec, h.qty, h.lenArea].join('|')).join('#');
         if (seen.has(sig)) { T.repeated = true; return; } // identical table repeated on another sheet of the same drawing
         seen.add(sig); T.rows.forEach(h => hrows.push(SPC.parseHeaderRow(h, pg, tb, S)));
       });
@@ -700,10 +706,11 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   SPC.findDetails = function (pages, marks, numKey) {
     const set = new Set(marks), details = [], callouts = [];
     for (const pg of pages) {
-      if (SPC.isMarkMTOPage(pg)) continue;
+      const mtoPg = SPC.isMarkMTOPage(pg);
       for (const it of SPC.visibleItems(pg)) {
         const s = it.s.trim().replace(/\s+/g, ' ');
-        const n = s.match(/^ITEM\s*(?:NO\.?)?\s*-?\s*(\d{1,3}(?:\.\d{1,2})?)\s*-?\s*DETAILS?$/i);
+        const n = s.match(/^ITEM\s*(?:NO\.?)?\s*-?\s*(\d{1,3}(?:\.\d{1,2})?)\s*-?\s*DETAILS?$/i) || s.match(/^DETAILS?\s+OF\s+ITEM\s*(?:NO\.?)?\s*-?\s*(\d{1,3}(?:\.\d{1,2})?)$/i);
+        if (mtoPg && !n) continue; // sheet with a mark MTO table: only explicit "ITEM-nn DETAIL" titles count
         if (n && numKey) { const k = numKey(pg, n[1]); if (k) { details.push({ mark: k, page: pg.page, x: it.x, y: it.y, size: it.size, label: s, src: it }); continue; } }
         const m = s.match(DETAIL_RE);
         if (m && set.has(m[1].toUpperCase())) { details.push({ mark: m[1].toUpperCase(), page: pg.page, x: it.x, y: it.y, size: it.size, label: s, src: it }); continue; }
@@ -1107,7 +1114,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     const marks = [...new Set(mto.map(r => r.item))];
     // "ITEM 9 DETAIL" → MTO row 9 of the same drawing (nearest MTO table on the same or an earlier sheet)
     const hdrRows = mto.filter(r => r.fmt === 'HEADER' && !r.piping);
-    const numKey = (pg, mk) => { const c = hdrRows.filter(r => r.mark === mk && (r.drawingNo === pg.tb.drawingNo || (pages.find(q => q.page === r.page) || {}).file === pg.file)); if (!c.length) return null; const before = c.filter(r => r.page <= pg.page).sort((a, b) => b.page - a.page); return (c.length === 1 ? c[0] : before[0] || c[0]).item; };
+    const numKey = (pg, mk) => { if (/^0\d/.test(mk)) mk = mk.replace(/^0+(?=\d)/, ''); const c = hdrRows.filter(r => r.mark === mk && (r.drawingNo === pg.tb.drawingNo || (pages.find(q => q.page === r.page) || {}).file === pg.file)); if (!c.length) return null; const before = c.filter(r => r.page <= pg.page).sort((a, b) => b.page - a.page); return (c.length === 1 ? c[0] : before[0] || c[0]).item; };
     const { details, callouts } = SPC.findDetails(pages, marks, numKey);
     SPC.linkBalloons(pages, mto).forEach(c => callouts.push(c));
     const extracted = [];
@@ -1872,6 +1879,8 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   PRF.GB_I = { '10': 11.261, '12': 13.987, '12.6': 14.223, '14': 16.89, '16': 20.513, '18': 24.143, '20A': 27.929, '20B': 31.069, '22A': 33.07, '22B': 36.524, '24A': 37.477, '24B': 41.245, '25A': 38.105, '25B': 42.03, '27A': 42.825, '27B': 47.064, '28A': 43.492, '28B': 47.888, '30A': 48.084, '30B': 52.794, '30C': 57.504, '32A': 52.717, '32B': 57.741, '32C': 62.765, '36A': 60.037, '36B': 65.689, '36C': 71.341, '40A': 67.598, '40B': 73.878, '40C': 80.158, '45A': 80.42, '45B': 87.485, '45C': 94.55, '50A': 93.654, '50B': 101.504, '50C': 109.354 };
   // ASME B36.10 carbon-steel pipe: NPS(DN) → OD and wall by schedule
   PRF.PIPE = { 15: [21.3, { STD: 2.77, 40: 2.77, XS: 3.73, 80: 3.73, 160: 4.78 }], 20: [26.7, { STD: 2.87, 40: 2.87, XS: 3.91, 80: 3.91, 160: 5.56 }], 25: [33.4, { STD: 3.38, 40: 3.38, XS: 4.55, 80: 4.55, 160: 6.35 }], 40: [48.3, { STD: 3.68, 40: 3.68, XS: 5.08, 80: 5.08, 160: 7.14 }], 50: [60.3, { STD: 3.91, 40: 3.91, XS: 5.54, 80: 5.54, 160: 8.74 }], 65: [73.0, { STD: 5.16, 40: 5.16, XS: 7.01, 80: 7.01 }], 80: [88.9, { STD: 5.49, 40: 5.49, XS: 7.62, 80: 7.62, 160: 11.13 }], 100: [114.3, { STD: 6.02, 40: 6.02, XS: 8.56, 80: 8.56, 160: 13.49 }], 150: [168.3, { STD: 7.11, 40: 7.11, XS: 10.97, 80: 10.97, 160: 18.26 }], 200: [219.1, { STD: 8.18, 40: 8.18, XS: 12.7, 80: 12.7 }], 250: [273.0, { STD: 9.27, 40: 9.27, XS: 12.7 }], 300: [323.8, { STD: 9.53, XS: 12.7 }] };
+  // GB/T 11263 hot-rolled H (wide flange HW) written by depth only, e.g. "HW200" = 200x200x8x12 — kg/m as in the JORD MTO (GB/T 11263-2005)
+  PRF.GB_HW = { '100': [100, 100, 6, 8, 17.2], '125': [125, 125, 6.5, 9, 23.8], '150': [150, 150, 7, 10, 31.9], '175': [175, 175, 7.5, 11, 40.3], '200': [200, 200, 8, 12, 50.5], '250': [250, 250, 9, 14, 72.4], '300': [300, 300, 10, 15, 94.5], '350': [350, 350, 12, 19, 137], '400': [400, 400, 13, 21, 172] };
   // section designation → type, dims, area (mm²) and how the weight is known
   PRF.parseSection = function (desc) {
     const raw = String(desc || '').toUpperCase();
@@ -1880,13 +1889,17 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     if (/PIPE|TRUNNION|\bNB\b|\bDN\s*\d/.test(raw) && (m = raw.match(/SCH\.?\s*-?\s*(XXS|XS|STD|\d+)/))) {
       const INCH = { '1/2': 15, '3/4': 20, '1': 25, '1-1/4': 32, '1.25': 32, '1-1/2': 40, '1.5': 40, '2': 50, '2-1/2': 65, '2.5': 65, '3': 80, '4': 100, '5': 125, '6': 150, '8': 200, '10': 250, '12': 300 };
       const inch = raw.match(/(\d+(?:[.-]\d+(?:\/\d+)?)?|\d\/\d)\s*(?:"|''|IN\b|INCH)/);
-      const nb = raw.match(/\bDN\s*(\d+)|(\d+)\s*(?:NB|DN|MM\s*NB)\b|^(\d+)\b/), DN = inch && INCH[inch[1]] ? INCH[inch[1]] : nb ? +(nb[1] || nb[2] || nb[3]) : null, P = DN && PRF.PIPE[DN];
+      const nb = raw.match(/\bDN\s*(\d+)|(\d+)\s*(?:NB|DN|MM\s*NB)\b|^(\d+)\b/);
+      let DN = inch && INCH[inch[1]] ? INCH[inch[1]] : nb ? +(nb[1] || nb[2] || nb[3]) : null;
+      if (!DN || !PRF.PIPE[DN]) { const od = raw.match(/(\d+(?:\.\d+)?)\s*(?:MM\s*)?(?:DIA|OD|Ø)\b/); if (od) { const v = +od[1]; DN = PRF.PIPE[v] ? v : (Object.keys(PRF.PIPE).find(k => Math.abs(PRF.PIPE[k][0] - v) < 0.6) || DN); DN = DN != null ? +DN : null; } } // "TRUNNION PIPE 114.3 DIA-SCH.40" = DN100
+      const P = DN && PRF.PIPE[DN];
       const t = P && P[1][m[1]];
       if (P && t) { const D = P[0]; return { type: 'PIPE / CHS', size: 'DN' + DN + ' SCH ' + m[1] + ' (' + D + 'x' + t + ')', dims: { D, t }, area: Math.PI * (D - t) * t, how: 'ASME B36.10 DN' + DN + ' SCH ' + m[1] + ' = ' + D + 'x' + t + ' (π·(D−t)·t)' }; }
       return { type: 'PIPE / CHS', size: raw.trim(), dims: {}, area: null, how: null, needCatalogue: true };
     }
     // drop bracketed reference dims "(200x100x7)" and hyphens of "I-BEAM-20a" / "CH-10"
-    const d = raw.replace(/\(.*?\)/g, '').replace(/\s+/g, '').replace(/×/g, 'X').replace(/\*/g, 'X').replace(/^I-?BEAM-?/, 'I').replace(/^(CH|C|U)-/, '$1');
+    const d = raw.replace(/\(.*?\)/g, '').replace(/\s+/g, '').replace(/×/g, 'X').replace(/\*/g, 'X').replace(/^I-?BEAM-?/, 'I').replace(/^(CH|C|U)-/, '$1').replace(/^(RHS|SHS|HSS|CHS|PIPE|FB|FL|CH|HW|HM|HN|L)\.(?=\d)/, '$1');
+    if ((m = d.match(/^HW(\d{3})(?:X(\d{3}))?$/)) && PRF.GB_HW[m[1]] && (!m[2] || +m[2] === PRF.GB_HW[m[1]][1])) { const [h, b, tw, tf, kg] = PRF.GB_HW[m[1]]; return { type: 'H BEAM (GB HW)', size: 'HW' + h + 'x' + b + 'x' + tw + 'x' + tf, dims: { h, b, tw, tf }, kgmFixed: kg, how: 'bảng tra GB/T 11263 HW' + h + 'x' + b + 'x' + tw + 'x' + tf + ' = ' + kg + ' kg/m — đối chiếu catalogue' }; }
     const gb = (tab, k) => tab[k] != null ? tab[k] : null;
     const CHHB = { '50X37': '5', '63X40': '6.3', '65X40': '6.5', '80X43': '8', '100X48': '10', '120X53': '12', '126X53': '12.6', '140X58': '14A', '140X60': '14B', '160X63': '16A', '160X65': '16B', '180X68': '18A', '180X70': '18B', '200X73': '20A', '200X75': '20B', '220X77': '22A', '220X79': '22B', '250X78': '25A', '250X80': '25B', '250X82': '25C', '280X82': '28A', '280X84': '28B', '280X86': '28C', '300X85': '30A', '300X87': '30B', '300X89': '30C', '320X88': '32A', '320X90': '32B', '320X92': '32C', '360X96': '36A', '360X98': '36B', '360X100': '36C', '400X100': '40A', '400X102': '40B', '400X104': '40C' };
     if ((m = d.match(/^(?:C|CH|\[)(\d+)X(\d+)(?:X\d+(?:\.\d+)?)?X?$/)) && CHHB[m[1] + 'X' + m[2]]) { const k = CHHB[m[1] + 'X' + m[2]], kg = PRF.GB_CH[k]; return { type: 'CHANNEL (GB)', size: '[' + k.toLowerCase() + ' (' + m[1] + 'x' + m[2] + ')', dims: {}, kgmFixed: kg, how: 'bảng tra GB/T 706 [' + k.toLowerCase() + ' (' + m[1] + 'x' + m[2] + ') = ' + kg + ' kg/m — đối chiếu catalogue' }; }
@@ -1922,7 +1935,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const sec = PRF.parseSection(r.desc);
       if (!sec) return;
       const rho = SPC.density(r.material, S);
-      const key = (r.desc || '').toUpperCase().replace(/\s+/g, '');
+      const key = (r.desc || '').toUpperCase().replace(/\(\s*CUT\s*(?:PROFILE|SECTION)\s*\)/g, '').replace(/^(RHS|SHS|HSS|CHS|PIPE|FB|FL|CH|HW|HM|HN|L)\.\s*(?=\d)/, '$1').replace(/\s+/g, '');
       const cat = P.catalogue[key];
       let kgm = null, src = null;
       const badCat = cat != null && cat !== '' && !(+cat > 0);

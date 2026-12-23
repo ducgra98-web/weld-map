@@ -16,7 +16,8 @@ function bomSheetSet(str){const set=new Set();String(str||'').split(',').forEach
 function bomPdfParse(items){
   const tables=[],warn=[];
   [...new Set(items.map(t=>t.p))].forEach(p=>{
-    const it=items.filter(t=>t.p===p&&!t.rot);
+    /* v2.52: chữ bị in 2 lần cùng chỗ (Gr.Q355DGr.Q355D) chỉ lấy 1 */
+    const dupK=new Set(),it=items.filter(t=>{if(t.p!==p||t.rot)return false;const k=t.s.trim()+'@'+Math.round(t.x)+','+Math.round(t.y);if(dupK.has(k))return false;dupK.add(k);return true});
     const heads=it.filter(t=>/^(ITEM(\s*No\.?)?|MARK)$/i.test(t.s.trim())).sort((a,b)=>a.y-b.y||a.x-b.x);
     heads.forEach(hi=>{
       const h=hi.h||8,nextH=heads.filter(o=>o!==hi&&Math.abs(o.y-hi.y)<h*2&&o.x>hi.x).sort((a,b)=>a.x-b.x)[0];
@@ -28,10 +29,15 @@ function bomPdfParse(items){
       if(!cols.item||!cols.desc||!cols.qty)return;
       const ks=Object.keys(cols).sort((a,b)=>cols[a].x-cols[b].x),xs=ks.map(k=>cols[k].x);
       const lo=xs[0]-(xs[1]-xs[0])/2,hiX=Math.min(xMax,xs[xs.length-1]+(xs[xs.length-1]-xs[xs.length-2])/2);
-      const colOf=t=>{const cx=t.x+t.w/2;if(cx<lo||t.x>hiX)return null;let b=null,d=1e9;ks.forEach(k=>{const e=Math.abs(cols[k].x-cx);if(e<d){d=e;b=k}});return b};
+      /* v2.52: chữ không phải số Item (vd "HW150" canh trái cột MEMBER) gần cột ITEM hơn thì xếp sang cột kế bên */
+      const colOf=t=>{const cx=t.x+t.w/2;if(cx<lo||t.x>hiX)return null;let b=null,d=1e9,b2=null,d2=1e9;ks.forEach(k=>{const e=Math.abs(cols[k].x-cx);if(e<d){b2=b;d2=d;d=e;b=k}else if(e<d2){d2=e;b2=k}});
+        if(b==='item'&&b2&&!/^\d{1,4}[A-Z]?$/i.test(t.s.trim())&&cx>cols.item.x)return b2;return b};
       const hBot=Math.max(...ks.map(k=>cols[k].yb));
       const below=it.filter(t=>t.y>hBot+2&&colOf(t));
       let anchors=below.filter(t=>colOf(t)==='item'&&/^\d{1,4}[A-Z]?$/i.test(t.s.trim())).sort((a,b)=>a.y-b.y);
+      if(!anchors.length)return;
+      /* v2.52: số bóng chi tiết của hình vẽ (vd "06", "45") lọt vào vùng cột ITEM: bỏ số lệch tâm cột số Item */
+      if(anchors.length>=3){const cxs=anchors.map(a=>a.x+a.w/2).sort((a,b)=>a-b),mc=cxs[cxs.length>>1];anchors=anchors.filter(a=>Math.abs(a.x+a.w/2-mc)<=Math.max(6,(a.h||h)*1.05))}
       if(!anchors.length)return;
       const gaps=anchors.slice(1).map((a,i)=>a.y-anchors[i].y).filter(g=>g>1).sort((a,b)=>a-b),step=gaps.length?gaps[gaps.length>>1]:h*1.7;
       const lim=Math.max(step,h*2)*3.2;if(anchors[0].y-hBot>lim)return;
@@ -50,10 +56,11 @@ function bomPdfParse(items){
       anchors.forEach(a=>{
         const cell={};below.forEach(t=>{if(t===a||own.get(t)!==a)return;const k=colOf(t);if(k&&k!=='item'){(cell[k]=cell[k]||[]).push(t);used.add(t)}});
         const g=k=>wpsPdfJoin(cell[k]||[]);
-        const qs=g('qty'),qn=/^\d+(\.\d+)?$/.test(qs.replace(/\s/g,''))?+qs.replace(/\s/g,''):null;
+        /* v2.52: 1 số Item 2 dòng vật tư (M12 NUTS / M12 PLAIN WASHER, QTY "2 2") → lấy số đầu, không ghép thành 22 */
+        const qs=g('qty'),qt=qs.trim().split(/\s+/).filter(Boolean),qn=qt.length&&qt.every(x=>/^\d+(\.\d+)?$/.test(x))?+qt[0]:(/^\d+(\.\d+)?$/.test(qs.replace(/\s/g,''))?+qs.replace(/\s/g,''):null);
         const len=g('len'),unit=g('unit'),size=g('size')||(len&&len!=='-'?len+(unit&&unit!=='-'?' '+unit:''):'');
         const r={item:a.s.trim(),desc:g('desc'),qty:qn,qtyRaw:qs,size,spec:g('spec'),material:g('material'),_p:p};
-        r.nonWelded=/\b(U-?BOLT|BOLT|NUT|WASHER|ANCHOR|GASKET)\b/i.test(r.desc+' '+r.size);r.nwAuto=r.nonWelded;if(!r.desc){warn.push(`Trang ${p}: bỏ số "${r.item}" trong cột ITEM vì không có mô tả (không phải dòng BOM).`);return}rows.push(r)});
+        r.nonWelded=/\b(U-?BOLTS?|BOLTS?|NUTS?|WASHERS?|ANCHORS?|GASKETS?)\b/i.test(r.desc+' '+r.size);r.nwAuto=r.nonWelded;if(!r.desc){warn.push(`Trang ${p}: bỏ số "${r.item}" trong cột ITEM vì không có mô tả (không phải dòng BOM).`);return}rows.push(r)});
       const orphan=below.filter(t=>!used.has(t)&&t.y<=yEnd&&colOf(t)==='desc'&&/[A-Z]/i.test(t.s)).map(t=>t.s.trim());
       tables.push({p,x:hi.x,title,sheetsTxt:bomSheetsTxt(title),rows,orphan});
     });
