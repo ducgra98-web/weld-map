@@ -516,7 +516,7 @@ table.rv{width:auto}table.rv td,table.rv th{padding:2px 3px}table.rv input{min-h
 <li><b>C. Dữ liệu grating</b> - <b>Đọc dữ liệu từ AFC</b> lấy các dòng grating từ MTO của AFC; <b>Tự nhận dạng từ hình AFC</b> đọc hướng tấm, hướng bearing bar và lỗ khoét. Kiểm tra từng dòng, sửa, bổ sung (✎ = lỗ khoét), rồi <b>Xác nhận</b>. Số lượng là cho 1 unit; nhập <b>Số unit</b> để MTO nhân lên và khung ghi "x N Units". Giá trị không có trên AFC thì để trống, không đoán.</li>
 <li><b>D. Option grating</b> - chọn option grating đã thêm. Chi tiết typical của option được chèn vào khung. <b>+ Thêm option grating</b>: mở bản vẽ PDF / DXF / DWG có chi tiết typical, khoanh vùng, kiểm tra thông số, lưu.</li>
 <li><b>E. Cài đặt bản vẽ</b> - khổ giấy, tỷ lệ, vị trí chi tiết typical (tờ đầu / mọi tờ / tờ riêng), khoảng cách, chiều cao chữ.</li>
-<li><b>F. Xuất file &amp; sửa CAD</b> - <b>Tạo bản vẽ</b>, xem từng tờ, <b>✏ Sửa CAD</b> (chọn, kéo để dời, sao chép, Scale (K), Del xóa, nháy đúp sửa chữ, thêm chữ, vẽ line, Ctrl+Z / Ctrl+Y), rồi tải PDF / DXF / MTO.xlsx, hoặc tất cả trong ZIP (kèm file AFC đầu vào).</li></ol>
+<li><b>F. Xuất file &amp; sửa CAD</b> - <b>Tạo bản vẽ</b>, xem từng tờ, <b>✏ Sửa CAD</b> (chọn, kéo để dời, sao chép, Scale (K), Del xóa, nháy đúp sửa chữ, thêm chữ, vẽ line, Ctrl+Z / Ctrl+Y), rồi tải PDF / DXF / MTO.xlsx, hoặc tất cả trong ZIP (PDF, MTO và 1 file DXF gồm mọi tờ).</li></ol>
 <p>Giới hạn: DWG đọc bằng LibreDWG trong trình duyệt - block tham chiếu (INSERT) có thể bị thiếu, khi đó lưu DXF hoặc in PDF từ AutoCAD rồi nhập lại. PDF scan cần OCR (chưa hỗ trợ).</p>
 <p>File được xử lý ngay trong trình duyệt. Dùng <b>Lưu dự án</b> / <b>Mở dự án</b> để giữ dữ liệu (JSON), gồm cả option tự thêm và chỉnh sửa CAD.</p></div></div></div>
 
@@ -833,7 +833,7 @@ const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.min.mjs
 const PDFJS_W = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/build/pdf.worker.min.mjs";
 const PDFLIB = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
 const JSZIP = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? (n/1024).toFixed(0)+" KB" : n+" B";
@@ -1853,6 +1853,74 @@ function dxfFromTemplate(sh) {
     else if (inEnt && c === "0" && v === "ENDSEC") { L.splice(i, 0, ...ents.replace(/\r?\n$/, "").split(/\r?\n/)); break; } }
   return L.join(nl);
 }
+// ---- one DXF with all sheets: sheet 1 at its own place, the next sheets to its right (gap 1/20 of the sheet width)
+const sheetGap = () => Math.max(20, Math.round(S.L.fr.W / 20));
+const shiftItems = (items, dx) => !dx ? items : items.map(i => { const o = {...i}; if (i.p) o.p = i.p.map(q => [q[0] + dx, q[1]]); if ("x" in i) o.x = i.x + dx; return o; });
+function dxfAll(list = S.sheets) { if (list.length === 1) return S.tpl ? dxfFromTemplate(list[0]) : dxfBuiltin(list[0]); return S.tpl ? dxfFromTemplateAll(list) : dxfBuiltinAll(list); }
+function dxfBuiltinAll(list) {
+  const step = S.L.fr.W + sheetGap(), one = dxfBuiltin({dl: {it: []}}), W = String(S.L.fr.W);
+  const head = one.slice(0, one.indexOf("\nENTITIES\n") + 10).replace("\n$EXTMAX\n10\n" + W + "\n", "\n$EXTMAX\n10\n" + (S.L.fr.W + step * (list.length - 1)) + "\n");
+  return head + list.map((sh, i) => dxfEntities(shiftItems(sh.dl.it, i * step), "R12", {})).join("") + "0\nENDSEC\n0\nEOF\n";
+}
+function dxfFromTemplateAll(list) {
+  // Sheet 1 = template entities as in the single-sheet file. Sheets 2.. = one block per sheet (template entities with that sheet's
+  // values, new handles) inserted to the right, plus that sheet's drawing in model space. Coordinates inside a block are never changed.
+  const t = S.tpl, R12 = !t.ver || t.ver === "AC1009", nl = t.txt.includes("\r\n") ? "\r\n" : "\n", step = t.ext.w + sheetGap();
+  const fill = (txt, sh) => txt.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => k in sh.vals ? ascii(sh.vals[k]) : m);
+  const raw = t.txt.split(/\r?\n/), L = fill(t.txt, list[0]).split(/\r?\n/);
+  if (raw.length !== L.length) return dxfFromTemplate(list[0]);
+  const code = i => L[i].trim(), val = i => (L[i + 1] || "").trim();
+  let hs = 0, hsIdx = -1, owner = "", maxH = 0, entS = -1, entE = -1, blkE = -1, brTab = -1, brTabH = "", brCnt = -1, msRec = null, extIdx = -1, sec = "";
+  for (let i = 0; i + 1 < L.length; i += 2) { const c = code(i), v = val(i);
+    if (c === "0" && v === "SECTION") sec = (L[i + 3] || "").trim();
+    if (c === "9" && v === "$HANDSEED") { hsIdx = i + 3; hs = parseInt(L[i + 3], 16) || 0; }
+    if (c === "9" && v === "$EXTMAX") extIdx = i + 3;
+    if (c === "5" || c === "105") { const h = parseInt(v, 16); if (h > maxH) maxH = h; }
+    if (c === "2" && v === "ENTITIES" && code(i - 2) === "0" && val(i - 2) === "SECTION") entS = i + 2;
+    if (c === "0" && v === "ENDSEC") { if (sec === "ENTITIES" && entE < 0) entE = i; if (sec === "BLOCKS" && blkE < 0) blkE = i; }
+    if (c === "0" && v === "TABLE" && (L[i + 3] || "").trim() === "BLOCK_RECORD") { brTab = i; for (let j = i + 2; j + 1 < L.length && code(j) !== "0"; j += 2) { if (code(j) === "5") brTabH = val(j); if (code(j) === "70" && brCnt < 0) brCnt = j + 1; } }
+    if (c === "0" && v === "BLOCK_RECORD") { const pr = []; for (let j = i; j + 1 < L.length && !(j > i && code(j) === "0"); j += 2) pr.push([code(j), val(j)]);
+      const nm = (pr.find(x => x[0] === "2") || [])[1] || "", h = (pr.find(x => x[0] === "5") || [])[1] || ""; if (/^\*model_space$/i.test(nm)) { owner = h; msRec = pr; } } }
+  if (entS < 0 || entE < 0 || (!R12 && (blkE < 0 || !msRec || brTab < 0))) return dxfFromTemplate(list[0]);
+  const ctx = {h: Math.max(hs, maxH + 1, 0x1000), owner}, H = () => (ctx.h++).toString(16).toUpperCase();
+  // template entities (raw, placeholders kept) cut into chunks; paper space entities stay only once
+  const chunks = []; for (let i = entS; i < entE; i += 2) { if (code(i) === "0") chunks.push([]); if (chunks.length) chunks[chunks.length - 1].push([raw[i].trim(), raw[i + 1]]); }
+  const msChunks = chunks.filter(ch => !ch.some(([c, v]) => c === "67" && v.trim() === "1") && ch[0][1].trim() !== "VIEWPORT");
+  const handles = chunks.some(ch => ch.some(([c]) => c === "5"));
+  const blocks = [], brs = [], ents = [];
+  ents.push(dxfEntities(list[0].dl.it, R12 ? "R12" : "R2000", ctx));
+  for (let k = 1; k < list.length; k++) {
+    const sh = list[k], dx = k * step, name = "GT_SHEET_" + String(k + 1).padStart(2, "0"), out = [];
+    const brH = R12 ? "" : H(), map = {};
+    for (const ch of msChunks) for (const [c, v] of ch) if (c === "5") map[v.trim()] = H();
+    for (const ch of msChunks) { let skip = 0;
+      for (const [c, v0] of ch) { const v = fill(v0, sh);
+        if (c === "102") { if (v.trim().startsWith("{")) { skip = 1; continue; } if (skip) { skip = 0; continue; } }
+        if (skip) continue;
+        if (c === "5") { out.push(c, map[v.trim()]); continue; }
+        if (c === "330") { const o = v.trim(); out.push(c, o === owner ? brH : (map[o] || o)); continue; }
+        if (c === "360") continue;
+        out.push(c, v); } }
+    if (R12) blocks.push("0", "BLOCK", ...(handles ? ["5", H()] : []), "8", "0", "2", name, "70", "0", "10", "0.0", "20", "0.0", "30", "0.0", "3", name, "1", "", ...out, "0", "ENDBLK", ...(handles ? ["5", H()] : []), "8", "0");
+    else {
+      const rec = [];
+      for (const [c, v] of msRec) { if (c === "5") rec.push(c, brH); else if (c === "2") rec.push(c, name); else if (c === "330") rec.push(c, brTabH || v); else if (["340", "360", "331", "332"].includes(c)) continue; else rec.push(c, v); }
+      { let skip = 0; const r2 = []; for (let i = 0; i < rec.length; i += 2) { const c = rec[i], v = rec[i + 1]; if (c === "102") { if (v.startsWith("{")) { skip = 1; continue; } if (skip) { skip = 0; continue; } } if (!skip) r2.push(c, v); } brs.push(...r2); }
+      blocks.push("0", "BLOCK", "5", H(), "330", brH, "100", "AcDbEntity", "8", "0", "100", "AcDbBlockBegin", "2", name, "70", "0", "10", "0.0", "20", "0.0", "30", "0.0", "3", name, "1", "", ...out,
+        "0", "ENDBLK", "5", H(), "330", brH, "100", "AcDbEntity", "8", "0", "100", "AcDbBlockEnd"); }
+    ents.push(["0", "INSERT", ...(R12 ? (handles ? ["5", H()] : []) : ["5", H(), "330", owner, "100", "AcDbEntity"]), "8", "0", ...(R12 ? [] : ["100", "AcDbBlockReference"]), "2", name, "10", String(dx), "20", "0.0", "30", "0.0"].join("\n") + "\n");
+    ents.push(dxfEntities(shiftItems(sh.dl.it, dx), R12 ? "R12" : "R2000", ctx));
+  }
+  const split = a => a.join("\n").split("\n"), entLines = ents.join("").replace(/\n$/, "").split("\n");
+  // splice from the end of the file backwards so earlier indexes stay valid
+  L.splice(entE, 0, ...entLines);
+  if (blkE > 0 && blocks.length) L.splice(blkE, 0, ...split(blocks));
+  else if (R12 && blocks.length) { let at = -1; for (let i = 0; i + 1 < entS; i += 2) if (code(i) === "0" && val(i) === "SECTION" && (L[i + 3] || "").trim() === "ENTITIES") at = i; if (at >= 0) L.splice(at, 0, "0", "SECTION", "2", "BLOCKS", ...split(blocks), "0", "ENDSEC"); }
+  if (!R12 && brs.length) { let endTab = -1; for (let i = brTab; i + 1 < L.length; i += 2) if (code(i) === "0" && val(i) === "ENDTAB") { endTab = i; break; } L.splice(endTab, 0, ...split(brs)); if (brCnt > 0) L[brCnt] = String((parseInt(L[brCnt], 10) || 0) + list.length - 1); }
+  if (extIdx > 0 && parseFloat(L[extIdx]) > -1e19 && parseFloat(L[extIdx + 2]) > -1e19) L[extIdx] = String(t.ext.x1 + step * (list.length - 1));
+  if (!R12 && hsIdx > 0) L[hsIdx] = ctx.h.toString(16).toUpperCase();
+  return L.join(nl);
+}
 // ---- XLSX writer (SpreadsheetML in a zip; formulas recalculate on open)
 function xcol(n) { let s = ""; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 const xe = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1941,6 +2009,7 @@ const outFiles = {
   pdfAll: async () => [dwgBase() + ".pdf", await pdfFor(S.sheets), "application/pdf"],
   pdf: async i => [fileBase(i) + ".pdf", await pdfFor([S.sheets[i]]), "application/pdf"],
   dxf: async i => [fileBase(i) + ".dxf", S.tpl ? dxfFromTemplate(S.sheets[i]) : dxfBuiltin(S.sheets[i]), "application/dxf"],
+  dxfAll: async () => [dwgBase() + ".dxf", dxfAll(), "application/dxf"],
   mto: async (inZip) => { if (!inZip) await fixGuard(); return [dwgBase() + "_MTO.xlsx", await makeXlsx([mtoSheet()]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"]; },
   index: async () => ["Grating Drawing Index.xlsx", await makeXlsx(indexSheet()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
   report: async () => ["Grating Check Report.xlsx", await makeXlsx(reportSheets()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
@@ -1949,22 +2018,21 @@ async function fixGuard() {
   if (await ensureFix()) { await ask("Bolt / nut / clip", `Đã đọc thêm ${S.fix.length} dòng bolt / nut / washer / clip từ MTO AFC. Bản vẽ hiện tại tạo trước đó nên chưa có bảng này: bấm <b>Tạo bản vẽ</b> lại rồi xuất file.`); throw new Error("cần Tạo bản vẽ lại để có bolt / nut / clip"); }
   if (!S.fix?.length && !(num(S.spec.clips) > 0) && !await ask("Chưa có bolt / nut / clip", "Không đọc được dòng bolt / nut / washer / clip trong MTO AFC và chưa nhập <b>Số bộ clip / 1 tấm</b> (bước D).<br>Thêm lại file AFC ở bước A (Kiểm tra tất cả) hoặc nhập số bộ clip / tấm, rồi Tạo bản vẽ lại.", "Vẫn xuất không có bolt / nut")) throw new Error("đã dừng: chưa có bolt / nut / clip"); }
 async function buildZip() { await fixGuard(); const Z = await loadScript(JSZIP, "JSZip"), z = new Z(), base = dwgBase();
-  const parts = [await outFiles.pdfAll(), await outFiles.mto(true)];
-  for (let i = 0; i < S.sheets.length; i++) { parts.push(await outFiles.pdf(i)); parts.push(await outFiles.dxf(i)); prog((i + 1) / S.sheets.length, "Đang tạo file…"); await tick(); }
-  for (const [n, d] of parts) z.file(n.endsWith(".pdf") && /_SH\d+\.pdf$/.test(n) ? "PDF/" + n : n.endsWith(".dxf") ? "DXF/" + n : n, d);
-  let nAfc = 0; for (const f of S.files) { if (!f.file) continue; z.file("AFC/" + String(f.rel || f.name).replace(/^[\\/]+/, ""), f.file); nAfc++; }
-  if (S.files.length && !nAfc) log("WARN", "ZIP: file AFC không còn trong bộ nhớ (dự án mở lại từ file) - thêm lại file AFC ở bước A nếu cần kèm vào ZIP");
-  z.file("README.txt", `Grating combined fabrication drawing - ${S.proj.project || ""}\r\nGenerated by GRATING TOOL ${VERSION} (HTML) on ${new Date().toLocaleString()}\r\nSheets: ${S.sheets.length}, scale 1:${S.L.k}\r\nDXF: 1 drawing unit = 1 mm on the sheet (geometry drawn at 1:${S.L.k}). DWG: convert the DXF files with ODA File Converter or AutoCAD.\r\n`);
+  // ZIP: PDF (all sheets) + MTO.xlsx + DXF/<one file with all sheets>
+  const [pn, pd] = await outFiles.pdfAll(); prog(0.4, "Đang tạo file…"); await tick();
+  const [mn, md] = await outFiles.mto(true); prog(0.7, "Đang tạo file…"); await tick();
+  const [dn, dd] = await outFiles.dxfAll();
+  z.file(pn, pd); z.file(mn, md); z.file("DXF/" + dn, dd);
   prog(0, "Ready"); return [base + "_" + new Date().toISOString().slice(0, 10) + ".zip", await z.generateAsync({type: "uint8array", compression: "DEFLATE"}), "application/zip"]; }
 function renderDownloads() {
   const ok = !!S.out && S.sheets.length; $("#bZip").disabled = !ok;
   if (!ok) { $("#dlList").innerHTML = '<span class="muted small">Bấm Tạo bản vẽ trước.</span>'; $("#dlNote").textContent = ""; return; }
   const dxfDirect = !INFRAME || !downloads;
-  $("#dlList").innerHTML = `<button data-o="pdfAll">PDF - tất cả các tờ (1 file)</button>` + S.sheets.map((s, i) => `<button data-o="pdf" data-i="${i}">PDF - ${fileBase(i)}.pdf</button>`).join("") +
+  $("#dlList").innerHTML = `<button data-o="pdfAll">PDF - tất cả các tờ (1 file)</button><button data-o="dxfAll" ${dxfDirect ? "" : 'title="trong trình xem này DXF được lưu trong file ZIP"'}>DXF - tất cả các tờ (1 file)</button>` + S.sheets.map((s, i) => `<button data-o="pdf" data-i="${i}">PDF - ${fileBase(i)}.pdf</button>`).join("") +
     S.sheets.map((s, i) => `<button data-o="dxf" data-i="${i}" ${dxfDirect ? "" : 'title="trong trình xem này DXF được lưu trong file ZIP"'}>DXF - ${fileBase(i)}.dxf</button>`).join("") +
     `<button data-o="mto">MTO (Excel)</button><button disabled title="trình duyệt không ghi được DWG">DWG - mở DXF bằng AutoCAD rồi lưu DWG</button>`;
   $$("#dlList [data-o]").forEach(b => b.onclick = async () => { b.disabled = true; try { const r = await outFiles[b.dataset.o](+b.dataset.i); await save(...r); } catch (e) { log("ERROR", "Xuất file lỗi: " + e.message); } b.disabled = false; });
-  $("#dlNote").textContent = (downloads ? "Mỗi lần lưu sẽ hỏi xác nhận. " : "") + (dxfDirect ? "" : "Trong trình xem này file .dxf nằm trong ZIP. ") + "DXF: 1 đơn vị = 1 mm trên giấy. File AFC và khung gốc không bao giờ bị ghi đè." + (S.sheets.some(s => s.edited) ? " Có tờ đã sửa CAD - file xuất dùng bản đã sửa." : "");
+  $("#dlNote").textContent = (downloads ? "Mỗi lần lưu sẽ hỏi xác nhận. " : "") + (dxfDirect ? "" : "Trong trình xem này file .dxf nằm trong ZIP. ") + "DXF: 1 đơn vị = 1 mm trên giấy; file DXF chung xếp các tờ cạnh nhau từ trái sang phải. ZIP gồm PDF, MTO và 1 file DXF. File AFC và khung gốc không bao giờ bị ghi đè." + (S.sheets.some(s => s.edited) ? " Có tờ đã sửa CAD - file xuất dùng bản đã sửa." : "");
 }
 $("#bZip").onclick = async () => { $("#bZip").disabled = true; try { await save(...await buildZip()); } catch (e) { log("ERROR", "Tạo ZIP lỗi: " + e.message); } $("#bZip").disabled = false; };
 
