@@ -34,7 +34,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0.2 · chỉ đọc ổ O:</small></div></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 Ổ LƯU JOB – BẢN VẼ MỚI<small>v1.0.3 · chỉ đọc ổ O:</small></div></header>
 <main>
   <div class="bar" id="linkBar" hidden></div>
   <div class="card">
@@ -165,6 +165,83 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     var n = 0; LINK.timer = setInterval(function () { if (LINK.loaded || !window.opener || ++n > 120) { clearInterval(LINK.timer); return; } hello(); }, 1000); hello();
   }
   function hello() { try { window.opener.postMessage({ type: 'od-hello', token: LINK.token, v: 1 }, '*'); } catch (e) { } }
+  // v1.0.3: đọc BOM tấm thép ngay trên máy bằng lõi đọc AFC của Steel Plate Cutting (cùng mã với tool, không gửi đi đâu)
+  var ENG = null;
+  function loadJs(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('không tải được ' + src)); }; document.head.appendChild(s); }); }
+  async function engine() {
+    if (ENG) return ENG;
+    if (!window.pdfjsLib) await loadJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    if (!window.SPC) {
+      var html = await (await fetch('../steel-cutting/index.html', { cache: 'no-cache' })).text(), re = /<script>([\s\S]*?)<\/script>/g, m, code = '';
+      while ((m = re.exec(html))) if (/const SPC = \{\}/.test(m[1])) { code = m[1]; break; }
+      if (!code) throw new Error('không thấy lõi đọc AFC trong Steel Plate Cutting');
+      var el = document.createElement('script'); el.textContent = code; document.head.appendChild(el);
+      if (!window.SPC) throw new Error('không nạp được lõi đọc AFC');
+    }
+    ENG = window.SPC; return ENG;
+  }
+  var MUL = function (a, b) { return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; };
+  async function readVectors(page, vp) {
+    var ol = await page.getOperatorList(), O = pdfjsLib.OPS, segs = [], ctm = [1, 0, 0, 1, 0, 0], lw = 1, pid = 0, stack = [];
+    for (var i = 0; i < ol.fnArray.length; i++) {
+      var fn = ol.fnArray[i], a = ol.argsArray[i];
+      if (fn === O.save) stack.push([ctm, lw]);
+      else if (fn === O.restore) { var t = stack.pop(); if (t) { ctm = t[0]; lw = t[1]; } }
+      else if (fn === O.transform) ctm = MUL(ctm, a);
+      else if (fn === O.setLineWidth) lw = a[0];
+      else if (fn === O.paintFormXObjectBegin) { stack.push([ctm, lw]); if (a[0]) ctm = MUL(ctm, a[0]); }
+      else if (fn === O.paintFormXObjectEnd) { var t2 = stack.pop(); if (t2) { ctm = t2[0]; lw = t2[1]; } }
+      else if (fn === O.constructPath) {
+        (function () {
+          var M = MUL(vp.transform, ctm), ew = Math.round(lw * Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) * 1e5) / 1e5;
+          var P = function (x, y) { return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; };
+          var cur = null, st = null, k = 0; pid++;
+          var seg = function (p, q) { segs.push([+p[0].toFixed(3), +p[1].toFixed(3), +q[0].toFixed(3), +q[1].toFixed(3), ew, pid]); };
+          var bez = function (p0, c1, c2, p3) { var prev = p0; for (var n = 1; n <= 6; n++) { var s = n / 6, u = 1 - s; var q = [u * u * u * p0[0] + 3 * u * u * s * c1[0] + 3 * u * s * s * c2[0] + s * s * s * p3[0], u * u * u * p0[1] + 3 * u * u * s * c1[1] + 3 * u * s * s * c2[1] + s * s * s * p3[1]]; seg(prev, q); prev = q; } };
+          var ops = a[0], co = a[1];
+          ops.forEach(function (op) {
+            if (op === O.moveTo) { cur = st = P(co[k], co[k + 1]); k += 2; }
+            else if (op === O.lineTo) { var q = P(co[k], co[k + 1]); k += 2; if (cur) seg(cur, q); cur = q; }
+            else if (op === O.curveTo) { var c1 = P(co[k], co[k + 1]), c2 = P(co[k + 2], co[k + 3]), q2 = P(co[k + 4], co[k + 5]); k += 6; if (cur) bez(cur, c1, c2, q2); cur = q2; }
+            else if (op === O.curveTo2) { var c3 = P(co[k], co[k + 1]), q3 = P(co[k + 2], co[k + 3]); k += 4; if (cur) bez(cur, cur, c3, q3); cur = q3; }
+            else if (op === O.curveTo3) { var c4 = P(co[k], co[k + 1]), q4 = P(co[k + 2], co[k + 3]); k += 4; if (cur) bez(cur, c4, q4, q4); cur = q4; }
+            else if (op === O.closePath) { if (cur && st && (cur[0] !== st[0] || cur[1] !== st[1])) seg(cur, st); cur = st; }
+            else if (op === O.rectangle) { var x = co[k], y = co[k + 1], w = co[k + 2], h = co[k + 3]; k += 4; var p1 = P(x, y), p2 = P(x + w, y), p3 = P(x + w, y + h), p4 = P(x, y + h); seg(p1, p2); seg(p2, p3); seg(p3, p4); seg(p4, p1); cur = st = p1; }
+          });
+        })();
+      }
+    }
+    return segs;
+  }
+  async function readPages(name, buf, base) {
+    var pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise, pages = [];
+    for (var n = 1; n <= pdf.numPages; n++) {
+      var page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), items = [];
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var m = MUL(vp.transform, it.transform), ang = Math.atan2(m[1], m[0]), size = Math.hypot(m[2], m[3]) || Math.hypot(m[0], m[1]);
+        items.push({ s: it.str, x: m[4], y: m[5], size: Math.round(size * 100) / 100, rot: Math.abs(Math.sin(ang)) > 0.7 ? 90 : 0, w: it.width || it.str.length * size * 0.55 });
+      });
+      pages.push({ file: name, page: base + pages.length + 1, filePage: n, W: vp.width, H: vp.height, items: items, segs: await readVectors(page, vp), scanned: items.length < 5 });
+    }
+    try { pdf.destroy(); } catch (e) { }
+    return pages;
+  }
+  /** Danh sách tấm từ bảng MTO/BOM của bản vẽ AFC: [{mark, desc, thk, width, length, grade, qty, drawing}] */
+  async function localBom(files) {
+    var SPC = await engine(), pages = [];
+    for (var i = 0; i < files.length; i++) pages = pages.concat(await readPages(files[i].name, files[i].data.slice(0), pages.length));
+    var S = SPC.defaultSettings(), A = SPC.analyse(pages, S), P = [];
+    try { P = SPC.buildPlates(A, S, []); } catch (e) { P = []; }
+    var src = P.length ? P : (A.mto || []).filter(function (r) { return r.kind && r.kind.plate; });
+    return src.map(function (p) {
+      var m = p.mto || p, c = p.calc || {}, a = +m.a || +c.L || 0, b = +m.b || +c.W || 0;
+      return { mark: String(p.mark || p.item || ''), desc: String(p.desc || m.desc || '').slice(0, 80), thk: +p.thk || +m.thk || 0, width: Math.min(a, b), length: Math.max(a, b),
+        grade: String(p.material || m.material || ''), qty: +p.qty || +m.qty || 0, drawing: String(p.drawingNo || m.drawingNo || '') };
+    }).filter(function (x) { return x.thk > 0 && x.qty > 0; });
+  }
+
   // v1.0.2: AI Mail xin đọc vài PDF bản vẽ AFC để tự nesting so MR. Chỉ đọc, không ghi gì lên ổ O:.
   async function fileAt(path) {
     var parts = String(path || '').split('\\').filter(Boolean), dir = ST.root;
@@ -186,9 +263,15 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
         total += f.size; files.push({ name: f.name, data: await f.arrayBuffer() });
       } catch (err) { }
     }
+    var local = { plates: [], files: files.map(function (x) { return x.name; }), error: '' };
+    if (files.length) {
+      bar('', '📐 Đang đọc BOM ' + esc(d.job || '') + ' bằng lõi Steel Plate Cutting ngay trên máy…');
+      try { local.plates = (await localBom(files)).slice(0, 600); if (!local.plates.length) local.error = 'không thấy bảng MTO có tấm thép'; }
+      catch (err) { local.error = String(err && err.message || err).slice(0, 200); }
+    }
     try {
-      window.opener.postMessage({ type: 'od-files', token: LINK.token, id: String(d.id || ''), job: d.job, files: files }, LINK.origin, files.map(function (x) { return x.data; }));
-      bar('ok', '✔ Đã gửi ' + files.length + ' bản vẽ ' + esc(d.job || '') + ' để nesting. Giữ tab mở tới khi AI Mail báo xong.');
+      window.opener.postMessage({ type: 'od-files', token: LINK.token, id: String(d.id || ''), job: d.job, files: files, local: local }, LINK.origin, files.map(function (x) { return x.data; }));
+      bar('ok', '✔ Đã gửi ' + files.length + ' bản vẽ ' + esc(d.job || '') + ' (Steel Plate Cutting đọc được ' + local.plates.length + ' dòng tấm) để so chéo với Gemini. Giữ tab mở tới khi AI Mail báo xong.');
     } catch (err) { bar('off', 'Không gửi được bản vẽ về AI Mail: ' + esc(err.message || err)); }
   });
   window.addEventListener('message', function (e) {
