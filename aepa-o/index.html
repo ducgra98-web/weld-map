@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Đọc ổ O: cho AEPA</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--warn:#a86200;--err:#b3261e;--head:#0f1d33}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:13.5px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:16px;padding:8px 14px;background:var(--head);color:#fff;flex-wrap:wrap}
+header a{background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600}
+.brand{font-weight:700;font-size:15px;letter-spacing:.4px}.brand small{color:#9fb0cc;font-weight:400;margin-left:6px}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:18px 14px;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 18px;max-width:980px;width:100%}
+h2{margin:0 0 6px;font-size:15px}h3{margin:12px 0 4px;font-size:13.5px}
+.hint{background:#f4f8fd;border:1px solid #d3e2f5;border-radius:6px;padding:7px 11px;margin:8px 0;font-size:12.5px;color:#2b4366}.hint b{color:var(--pri)}
+.bar{border-radius:6px;padding:7px 11px;font-size:12.5px;max-width:980px;width:100%;background:#e8f0fb;border:1px solid #c9daf3}
+.bar.off{background:#fff4e5;border-color:#f0d2a8}.bar.ok{background:#e1f3e6;border-color:#b9e0c4}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+button{padding:6px 14px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer;min-height:32px;font:inherit;color:var(--ink);white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--pri)}button:disabled{opacity:.45;cursor:not-allowed}
+.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+select{padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:#fff;min-height:30px;font:inherit}
+.muted{color:var(--muted)}.small{font-size:12px}.grow{flex:1}
+.path{font-family:Consolas,monospace;background:#f7f8fb;border:1px solid var(--line);border-radius:4px;padding:4px 8px;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin-top:4px}th,td{padding:4px 7px;border-bottom:1px solid #edf0f4;text-align:left;vertical-align:top}
+th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;white-space:nowrap}td.p{font-family:Consolas,monospace;font-size:12px;color:var(--muted);word-break:break-all}
+.ok{color:var(--acc)}.w{color:var(--warn)}
+#toast{position:fixed;right:14px;bottom:14px;max-width:420px;background:#17202e;color:#fff;border-radius:6px;padding:9px 13px;font-size:12.5px;display:none;z-index:9}
+#toast.e{background:var(--err)}
+</style>
+</head>
+<body>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.1 · chỉ đọc</small></div></header>
+<main>
+  <div class="bar" id="linkBar"></div>
+  <div class="card">
+    <h2>Thư mục các Job trên ổ O:</h2>
+    <div id="rootBox"></div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-top:0"><h2 class="grow" style="margin:0">Lần đọc này</h2><button class="pri" id="scanBtn" type="button" disabled>Đọc lại</button></div>
+    <div class="small muted" id="scanMsg">Chưa đọc.</div>
+    <div id="result"></div>
+    <div class="hint"><b>Trang này làm gì:</b> đọc tên thư mục AL, JEN và tên, cỡ, ngày sửa của tệp PDF, DWG, DXF rồi đưa sang tab AEPA để bạn duyệt. Để so vật tư với MR, trang đọc bảng BOM ngay trên máy và chỉ chuyển danh sách tấm (dày, khổ, mác, số lượng). Khi bạn bấm Xem một bản vẽ trong AEPA, tệp đó chỉ chuyển từ tab này sang tab kia ngay trên máy bạn. Trang không ghi, không sửa, không xóa gì trên ổ O: và không gửi bản vẽ đi đâu.</div>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+/* Chỉ ĐỌC ổ O: (DC quản lý). Mọi quyền thư mục xin ở chế độ 'read'. Không có lệnh ghi.
+   Trang chỉ TẢI VỀ mã đọc PDF và lõi đọc AFC của Steel Plate Cutting khi cần đọc BOM; không có lệnh nào gửi bản vẽ đi.
+   Dùng chung quyền thư mục với trang o-job (IndexedDB 'o-job', khóa root). Mỗi lần đọc lưu cỡ, ngày sửa để lần sau chỉ xem tệp mới. */
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function toast(m, k) { var t = $('#toast'); t.textContent = m; t.className = k || ''; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 7000); }
+  function hm(ms) { var d = new Date(ms), p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(d.getHours()) + ':' + p(d.getMinutes()) + ' ' + p(d.getDate()) + '/' + p(d.getMonth() + 1); }
+  var HAS_FS = typeof window.showDirectoryPicker === 'function', EVERY = 30 * 60000;
+  function idb() { return new Promise(function (ok, no) { var r = indexedDB.open('o-job', 1); r.onupgradeneeded = function () { r.result.createObjectStore('h'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; }); }
+  function idbGet(k) { return idb().then(function (db) { return new Promise(function (ok) { var q = db.transaction('h').objectStore('h').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }); }
+  function idbPut(k, v) { return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = function () { ok(); }; }); }); }
+
+  var ST = { root: null, ok: false, busy: false, last: null };
+  function drawRoot() {
+    var b = $('#rootBox'); $('#scanBtn').disabled = !ST.ok || ST.busy;
+    if (!HAS_FS) { b.innerHTML = '<div class="hint">Mở trang bằng <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> trên máy tính công ty để đọc ổ O:.</div>'; return; }
+    if (!ST.root) {
+      b.innerHTML = '<div class="hint">Bấm nút dưới, tìm tới <b>O:\\PROJECT\\PSD\\1. ON-GOING PROJECTS</b>, bấm <b>Chọn thư mục</b> rồi <b>Xem</b>. Khi Chrome hỏi, chọn <b>Cho phép mỗi lần truy cập</b> để từ lần sau trang tự đọc khi mở.</div><div class="row"><button class="pri" id="pickRoot" type="button">Chọn thư mục 1. ON-GOING PROJECTS</button></div>';
+      $('#pickRoot').onclick = pickRoot; return;
+    }
+    b.innerHTML = '<div class="row" style="margin-top:0"><span class="path grow">' + esc(ST.root.name) + '</span>' + (ST.ok ? '<span class="small ok">✔ Đã có quyền xem</span>' : '<button class="pri" id="grant" type="button">Cho phép xem thư mục</button>') + '<button id="pickRoot" type="button">Đổi thư mục</button></div>' + (ST.ok ? '' : '<div class="hint">Khi Chrome hỏi, chọn <b>Cho phép mỗi lần truy cập</b> để lần sau không phải bấm nữa.</div>');
+    $('#pickRoot').onclick = pickRoot;
+    if ($('#grant')) $('#grant').onclick = function () { ST.root.requestPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; drawRoot(); if (ST.ok) scan(); }); };
+  }
+  function pickRoot() {
+    window.showDirectoryPicker({ id: 'ongoing', mode: 'read' }).then(function (h) { ST.root = h; ST.ok = true; return idbPut('root', h); }).then(function () { drawRoot(); scan(); }).catch(function (e) { if (e && e.name !== 'AbortError') toast('Không mở được thư mục: ' + (e.message || e), 'e'); });
+  }
+
+  var DWG = /\.(pdf|dwg|dxf)$/i, SKIP = /^(~\$|\.|thumbs\.db)/i, SKIPDIR = /^(\.|\$|~|old|superseded|backup|bak|archive|void)/i;
+  /* Thư mục nào không đọc được (đường dẫn quá dài, không có quyền) thì bỏ qua và báo lại. */
+  async function walk(dir, rel, depth, o) {
+    if (depth > 8 || o.n > 120000) { o.cut = true; return; }
+    try {
+      for await (var e of dir.values()) {
+        o.n++; if (o.n % 300 === 0) say('Đang đọc… ' + o.n + ' mục, ' + o.files.length + ' bản vẽ');
+        var p = rel ? rel + '\\' + e.name : e.name;
+        if (e.kind === 'directory') { if (depth === 0) o.tops.push(e.name); else if (depth <= 4 && /JEN[\s\-_]?\d{4}/i.test(e.name)) o.jen.push(p); if (!SKIPDIR.test(e.name)) await walk(e, p, depth + 1, o); }
+        else if (DWG.test(e.name) && !SKIP.test(e.name)) o.files.push({ p: p, h: e });
+      }
+    } catch (err) { o.skip.push((rel || '(gốc)') + ' – ' + (err && err.name || 'lỗi')); if (!rel) throw err; }
+  }
+  function say(t) { $('#scanMsg').textContent = t; }
+  async function scan() {
+    if (!ST.ok || ST.busy) return; ST.busy = true; drawRoot(); var t0 = Date.now(), o = { n: 0, tops: [], jen: [], files: [], skip: [], cut: false };
+    try {
+      await walk(ST.root, '', 0, o);
+      var snap = await idbGet('aepa-snap'), first = !snap || snap.root !== ST.root.name, known = first ? {} : snap.files, watch = LINK.watch || {}, todo = o.files.filter(function (f) { return !known[f.p] || watch[f.p.toUpperCase()]; }), i = 0, done = 0;
+      /* Cỡ và ngày sửa: chỉ đọc tệp mới và tệp đã nằm trong sổ của AEPA (để biết tệp bị thay mà không đổi tên). */
+      var worker = async function () { while (i < todo.length) { var f = todo[i++]; try { var x = await f.h.getFile(); f.s = x.size; f.m = x.lastModified; } catch (e) { f.s = 0; f.m = 0; } if (++done % 100 === 0) say('Đang xem ngày sửa ' + done + ' / ' + todo.length + '…'); } };
+      await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(worker));
+      var files = {}, fresh = 0; o.files.forEach(function (f) { if (f.s === undefined) { f.s = known[f.p][0]; f.m = known[f.p][1]; } files[f.p] = [f.s, f.m]; f.f = !first && !known[f.p] ? 1 : 0; fresh += f.f; });
+      await idbPut('aepa-snap', { root: ST.root.name, at: Date.now(), files: files });
+      ST.last = { root: ST.root.name, at: Date.now(), first: first, tops: o.tops, jen: o.jen, cut: o.cut, skip: o.skip.length, files: o.files.map(function (f) { return [f.p, f.s, f.m, f.f]; }) };
+      say('Đọc xong lúc ' + hm(Date.now()) + ', mất ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' giây.');
+      $('#result').innerHTML = '<table><tbody><tr><td>Thư mục AL</td><td class="r">' + o.tops.length + '</td></tr><tr><td>Bản vẽ PDF, DWG, DXF</td><td class="r">' + o.files.length + '</td></tr><tr><td>Mới so với lần đọc trước</td><td class="r">' + (first ? 'lần đầu' : fresh) + '</td></tr>' + (o.skip.length ? '<tr><td class="w">Thư mục không đọc được</td><td class="r">' + o.skip.length + '</td></tr>' : '') + '</tbody></table>' + (o.skip.length ? '<details><summary class="small">Xem thư mục không đọc được</summary><div class="small muted">' + o.skip.slice(0, 40).map(esc).join('<br>') + '</div></details>' : '') + (o.cut ? '<div class="hint">Thư mục quá lớn nên trang dừng ở 120.000 mục. Hãy chọn thư mục nhỏ hơn.</div>' : '');
+      send();
+    } catch (e) { toast(e && e.name === 'NotFoundError' ? 'Không mở được thư mục trên ổ O:. Máy có thể đang mất kết nối ổ mạng, hoặc bấm Đổi thư mục để chọn lại.' : 'Không đọc được: ' + (e.message || e), 'e'); say('Chưa đọc xong.'); }
+    ST.busy = false; drawRoot();
+  }
+
+  /* ---- nối với tab AEPA: ao-hello → ao-load → ao-scan; ao-get → ao-file (chỉ khi người dùng bấm Xem) ---- */
+  var LINK = { token: '', origin: '', loaded: false, timer: 0, watch: null };
+  function okOrigin(o) { var h = ''; try { h = new URL(o).hostname; } catch (e) { h = ''; } return /\.googleusercontent\.com$/.test(h); }
+  function bar(k, t) { var b = $('#linkBar'); b.className = 'bar ' + (k || ''); b.textContent = t; }
+  function post(m, tr) { m.token = LINK.token; try { window.opener.postMessage(m, LINK.origin || '*', tr || []); return true; } catch (e) { return false; } }
+  function send() { if (!LINK.loaded || !ST.last) return; if (!window.opener || window.opener.closed) return bar('off', 'Tab AEPA đã đóng. Mở lại AEPA rồi bấm Đọc ổ O:.'); if (post(Object.assign({ type: 'ao-scan' }, ST.last))) bar('ok', '✔ Đã đưa danh sách sang tab AEPA lúc ' + hm(Date.now()) + '. Quay lại tab AEPA để duyệt. Giữ tab này mở thì trang tự đọc lại mỗi 30 phút.'); }
+  function init() {
+    var m = /(?:^|[#&])aepa=([a-f0-9]{24,64})/.exec(location.hash); if (!m) return bar('off', 'Trang này mở từ AEPA: vào Drawing Manager, bấm Từ ổ O:, rồi Đọc ổ O:.');
+    LINK.token = m[1]; try { history.replaceState(null, '', location.pathname); } catch (e) { /* bỏ qua */ }
+    if (!window.opener) return bar('off', 'Tab này không còn nối với AEPA. Đóng tab rồi mở lại từ AEPA.');
+    bar('', 'Đang nối với AEPA…'); var n = 0, hi = function () { try { window.opener.postMessage({ type: 'ao-hello', token: LINK.token }, '*'); } catch (e) { /* thử lại */ } }; hi();
+    LINK.timer = setInterval(function () { if (LINK.loaded || ++n > 120) return clearInterval(LINK.timer); hi(); }, 1000);
+  }
+  async function fileAt(path) {
+    var parts = String(path || '').split('\\').filter(Boolean), dir = ST.root; if (!dir || !parts.length || parts.some(function (x) { return x === '..' || x === '.'; }) || !DWG.test(path)) throw new Error('đường dẫn không hợp lệ');
+    for (var i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]); return (await dir.getFileHandle(parts[parts.length - 1])).getFile();
+  }
+  /* ---- đọc BOM tấm thép ngay trên máy bằng lõi đọc AFC của Steel Plate Cutting (cùng mã với tool) ---- */
+  var ENG = null;
+  function loadJs(src, sri) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.integrity = sri; s.crossOrigin = 'anonymous'; s.onload = res; s.onerror = function () { rej(new Error('không tải được ' + src)); }; document.head.appendChild(s); }); }
+  async function engine() {
+    if (ENG) return ENG;
+    if (!window.pdfjsLib) {
+      await loadJs('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e');
+      var wk = await (await fetch('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js', { integrity: 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2' })).text();
+      pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([wk], { type: 'text/javascript' }));
+    }
+    if (!window.SPC) {
+      var html = await (await fetch('../steel-cutting/index.html', { cache: 'no-cache' })).text(), re = /<script>([\s\S]*?)<\/script>/g, m, code = '';
+      while ((m = re.exec(html))) if (/const SPC = \{\}/.test(m[1])) { code = m[1]; break; }
+      if (!code) throw new Error('không thấy lõi đọc AFC trong Steel Plate Cutting');
+      var el = document.createElement('script'); el.textContent = code; document.head.appendChild(el);
+      if (!window.SPC) throw new Error('không nạp được lõi đọc AFC');
+    }
+    ENG = window.SPC; return ENG;
+  }
+  var MUL = function (a, b) { return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]]; };
+  async function readVectors(page, vp) {
+    var ol = await page.getOperatorList(), O = pdfjsLib.OPS, segs = [], ctm = [1, 0, 0, 1, 0, 0], lw = 1, pid = 0, stack = [];
+    for (var i = 0; i < ol.fnArray.length; i++) {
+      var fn = ol.fnArray[i], a = ol.argsArray[i];
+      if (fn === O.save) stack.push([ctm, lw]);
+      else if (fn === O.restore) { var t = stack.pop(); if (t) { ctm = t[0]; lw = t[1]; } }
+      else if (fn === O.transform) ctm = MUL(ctm, a);
+      else if (fn === O.setLineWidth) lw = a[0];
+      else if (fn === O.paintFormXObjectBegin) { stack.push([ctm, lw]); if (a[0]) ctm = MUL(ctm, a[0]); }
+      else if (fn === O.paintFormXObjectEnd) { var t2 = stack.pop(); if (t2) { ctm = t2[0]; lw = t2[1]; } }
+      else if (fn === O.constructPath) {
+        (function () {
+          var M = MUL(vp.transform, ctm), ew = Math.round(lw * Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) * 1e5) / 1e5;
+          var P = function (x, y) { return [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; };
+          var cur = null, st = null, k = 0; pid++;
+          var seg = function (p, q) { segs.push([+p[0].toFixed(3), +p[1].toFixed(3), +q[0].toFixed(3), +q[1].toFixed(3), ew, pid]); };
+          var bez = function (p0, c1, c2, p3) { var prev = p0; for (var n = 1; n <= 6; n++) { var s = n / 6, u = 1 - s; var q = [u * u * u * p0[0] + 3 * u * u * s * c1[0] + 3 * u * s * s * c2[0] + s * s * s * p3[0], u * u * u * p0[1] + 3 * u * u * s * c1[1] + 3 * u * s * s * c2[1] + s * s * s * p3[1]]; seg(prev, q); prev = q; } };
+          var ops = a[0], co = a[1];
+          ops.forEach(function (op) {
+            if (op === O.moveTo) { cur = st = P(co[k], co[k + 1]); k += 2; }
+            else if (op === O.lineTo) { var q = P(co[k], co[k + 1]); k += 2; if (cur) seg(cur, q); cur = q; }
+            else if (op === O.curveTo) { var c1 = P(co[k], co[k + 1]), c2 = P(co[k + 2], co[k + 3]), q2 = P(co[k + 4], co[k + 5]); k += 6; if (cur) bez(cur, c1, c2, q2); cur = q2; }
+            else if (op === O.curveTo2) { var c3 = P(co[k], co[k + 1]), q3 = P(co[k + 2], co[k + 3]); k += 4; if (cur) bez(cur, cur, c3, q3); cur = q3; }
+            else if (op === O.curveTo3) { var c4 = P(co[k], co[k + 1]), q4 = P(co[k + 2], co[k + 3]); k += 4; if (cur) bez(cur, c4, q4, q4); cur = q4; }
+            else if (op === O.closePath) { if (cur && st && (cur[0] !== st[0] || cur[1] !== st[1])) seg(cur, st); cur = st; }
+            else if (op === O.rectangle) { var x = co[k], y = co[k + 1], w = co[k + 2], h = co[k + 3]; k += 4; var p1 = P(x, y), p2 = P(x + w, y), p3 = P(x + w, y + h), p4 = P(x, y + h); seg(p1, p2); seg(p2, p3); seg(p3, p4); seg(p4, p1); cur = st = p1; }
+          });
+        })();
+      }
+    }
+    return segs;
+  }
+  async function readPages(name, buf, base) {
+    var pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise, pages = [];
+    for (var n = 1; n <= pdf.numPages; n++) {
+      var page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), items = [];
+      tc.items.forEach(function (it) {
+        if (!it.str || !it.str.trim()) return;
+        var m = MUL(vp.transform, it.transform), ang = Math.atan2(m[1], m[0]), size = Math.hypot(m[2], m[3]) || Math.hypot(m[0], m[1]);
+        items.push({ s: it.str, x: m[4], y: m[5], size: Math.round(size * 100) / 100, rot: Math.abs(Math.sin(ang)) > 0.7 ? 90 : 0, w: it.width || it.str.length * size * 0.55 });
+      });
+      pages.push({ file: name, page: base + pages.length + 1, filePage: n, W: vp.width, H: vp.height, items: items, segs: await readVectors(page, vp), scanned: items.length < 5 });
+    }
+    try { pdf.destroy(); } catch (e) { }
+    return pages;
+  }
+  /** Danh sách tấm từ bảng MTO/BOM của bản vẽ AFC: [{mark, desc, thk, width, length, grade, qty, drawing}] */
+  async function localBom(files) {
+    var SPC = await engine(), pages = [];
+    for (var i = 0; i < files.length; i++) pages = pages.concat(await readPages(files[i].name, files[i].data.slice(0), pages.length));
+    var S = SPC.defaultSettings(), A = SPC.analyse(pages, S), P = [];
+    try { P = SPC.buildPlates(A, S, []); } catch (e) { P = []; }
+    var src = P.length ? P : (A.mto || []).filter(function (r) { return r.kind && r.kind.plate; });
+    return src.map(function (p) {
+      var m = p.mto || p, c = p.calc || {}, a = +m.a || +c.L || 0, b = +m.b || +c.W || 0;
+      return { mark: String(p.mark || p.item || ''), desc: String(p.desc || m.desc || '').slice(0, 80), thk: +p.thk || +m.thk || 0, width: Math.min(a, b), length: Math.max(a, b),
+        grade: String(p.material || m.material || ''), qty: +p.qty || +m.qty || 0, drawing: String(p.drawingNo || m.drawingNo || '') };
+    }).filter(function (x) { return x.thk > 0 && x.qty > 0; });
+  }
+
+  window.addEventListener('message', async function (e) {
+    var d = e.data; if (!LINK.token || !d || typeof d !== 'object' || d.token !== LINK.token || !window.opener || e.source !== window.opener) return;
+    if (d.type === 'ao-load' && !LINK.loaded) {
+      if (!okOrigin(e.origin)) return; LINK.loaded = true; LINK.origin = e.origin; clearInterval(LINK.timer); LINK.watch = {}; (Array.isArray(d.watch) ? d.watch : []).slice(0, 20000).forEach(function (p) { LINK.watch[String(p).toUpperCase()] = 1; });
+      if (ST.ok) { bar('', 'Đã nối với AEPA, đang đọc ổ O:…'); scan(); } else bar('', ST.root ? 'Đã nối với AEPA. Bấm Cho phép xem thư mục để đọc.' : 'Đã nối với AEPA. Chọn thư mục một lần, từ lần sau trang tự đọc.');
+      setInterval(function () { if (ST.ok && window.opener && !window.opener.closed) scan(); }, EVERY); return;
+    }
+    if (e.origin !== LINK.origin) return;
+    if (d.type === 'ao-watch') { (Array.isArray(d.watch) ? d.watch : []).forEach(function (p) { LINK.watch[String(p).toUpperCase()] = 1; }); return; }
+    if (d.type === 'ao-nest') {
+      var P = (Array.isArray(d.paths) ? d.paths : []).filter(function (x) { return /\.pdf$/i.test(x); }).slice(0, 8), got = [], sum = 0, res = { type: 'ao-plates', id: String(d.id), job: String(d.job || ''), files: [], plates: [], skipped: [], error: '' };
+      bar('', 'Đang đọc BOM của ' + (d.job || 'Job') + ' trong ' + P.length + ' bản vẽ, ngay trên máy này…');
+      for (var i = 0; i < P.length; i++) { try { var g = await fileAt(P[i]); if (sum + g.size > 60 * 1048576) { res.skipped.push(g.name); continue; } sum += g.size; got.push({ name: g.name, data: await g.arrayBuffer() }); res.files.push(g.name); } catch (x) { res.skipped.push(String(P[i]).split('\\').pop()); } }
+      if (!got.length) res.error = 'Không đọc được bản vẽ nào trên ổ O:.'; else try { res.plates = (await localBom(got)).slice(0, 600); if (!res.plates.length) res.error = 'Không thấy bảng BOM có tấm thép. Bản vẽ có thể là ảnh quét.'; } catch (x2) { res.error = 'Chưa đọc được BOM: ' + String(x2 && x2.message || x2).slice(0, 200); }
+      post(res); bar('ok', res.error ? (d.job || '') + ': ' + res.error : '✔ Đã đọc ' + res.plates.length + ' dòng tấm của ' + (d.job || '') + ' và chuyển danh sách sang AEPA. Bản vẽ vẫn ở máy này.'); return;
+    }
+    if (d.type === 'ao-get') { try { var f = await fileAt(d.path), a = await f.arrayBuffer(); post({ type: 'ao-file', id: String(d.id), name: f.name, data: a }, [a]); } catch (err) { post({ type: 'ao-file', id: String(d.id), error: err && err.name === 'NotFoundError' ? 'Tệp không còn ở chỗ cũ trên ổ O:' : 'Không đọc được tệp: ' + (err && err.message || err) }); } }
+  });
+
+  $('#scanBtn').onclick = scan;
+  (HAS_FS ? idbGet('root').then(function (h) { if (!h) return; ST.root = h; return h.queryPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; }); }).catch(function () { }) : Promise.resolve()).then(function () { drawRoot(); init(); });
+})();
+</script>
+</body>
+</html>
