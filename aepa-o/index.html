@@ -34,18 +34,20 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.2 · chỉ đọc</small></div></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.3 · chỉ đọc</small></div></header>
 <main>
   <div class="bar" id="linkBar"></div>
   <div class="card">
     <h2>Thư mục các Job trên ổ O:</h2>
     <div id="rootBox"></div>
+    <h3>File QUẢN LÝ CUTTING</h3>
+    <div id="cutBox"></div>
   </div>
   <div class="card">
     <div class="row" style="margin-top:0"><h2 class="grow" style="margin:0">Lần đọc này</h2><button class="pri" id="scanBtn" type="button" disabled>Đọc lại</button></div>
     <div class="small muted" id="scanMsg">Chưa đọc.</div>
     <div id="result"></div>
-    <div class="hint"><b>Trang này làm gì:</b> đọc tên thư mục AL, JEN và tên, cỡ, ngày sửa của tệp PDF, DWG, DXF rồi đưa sang tab AEPA để bạn duyệt. Để so vật tư với MR, trang đọc bảng BOM ngay trên máy và chỉ chuyển danh sách tấm (dày, khổ, mác, số lượng). Khi bạn bấm Xem một bản vẽ trong AEPA, tệp đó chỉ chuyển từ tab này sang tab kia ngay trên máy bạn. Để tự điền tiến độ, đến hạn, khách hàng, trang mở báo cáo tuần, List dự án mới nhất và PO ngay trên máy, chỉ chuyển sang AEPA: số AL, JEN, khách hàng, phần trăm từng bước, ngày giao, số PO. Cột giá tiền không được đọc. Trang không ghi, không sửa, không xóa gì trên ổ O: và không gửi tệp nào đi đâu.</div>
+    <div class="hint"><b>Trang này làm gì:</b> đọc tên thư mục AL, JEN và tên, cỡ, ngày sửa của tệp PDF, DWG, DXF rồi đưa sang tab AEPA để bạn duyệt. Tệp nén chỉ ghi tên khi là bản cắt (CT) hoặc Weld Map (WM). File QUẢN LÝ CUTTING chỉ chuyển sang tab AEPA khi mới hơn bản đang dùng, và AEPA chỉ lấy dòng phòng PSD. Để so vật tư với MR, trang đọc bảng BOM ngay trên máy và chỉ chuyển danh sách tấm (dày, khổ, mác, số lượng). Khi bạn bấm Xem một bản vẽ trong AEPA, tệp đó chỉ chuyển từ tab này sang tab kia ngay trên máy bạn. Để tự điền tiến độ, đến hạn, khách hàng, trang mở báo cáo tuần, List dự án mới nhất và PO ngay trên máy, chỉ chuyển sang AEPA: số AL, JEN, khách hàng, phần trăm từng bước, ngày giao, số PO. Cột giá tiền không được đọc. Trang không ghi, không sửa, không xóa gì trên ổ O: và không gửi tệp nào đi đâu.</div>
   </div>
 </main>
 <div id="toast"></div>
@@ -64,15 +66,15 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
   function idbGet(k) { return idb().then(function (db) { return new Promise(function (ok) { var q = db.transaction('h').objectStore('h').get(k); q.onsuccess = function () { ok(q.result || null); }; q.onerror = function () { ok(null); }; }); }); }
   function idbPut(k, v) { return idb().then(function (db) { return new Promise(function (ok) { var t = db.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = function () { ok(); }; t.onerror = function () { ok(); }; }); }); }
 
-  var ST = { root: null, ok: false, busy: false, last: null };
+  var ST = { root: null, ok: false, busy: false, last: null, cdir: null, cok: false, cut: null, inRoot: [] };
   function drawRoot() {
     var b = $('#rootBox'); $('#scanBtn').disabled = !ST.ok || ST.busy;
     if (!HAS_FS) { b.innerHTML = '<div class="hint">Mở trang bằng <b>Google Chrome</b> hoặc <b>Microsoft Edge</b> trên máy tính công ty để đọc ổ O:.</div>'; return; }
     if (!ST.root) {
       b.innerHTML = '<div class="hint">Bấm nút dưới, tìm tới <b>O:\\PROJECT\\PSD\\1. ON-GOING PROJECTS</b>, bấm <b>Chọn thư mục</b> rồi <b>Xem</b>. Khi Chrome hỏi, chọn <b>Cho phép mỗi lần truy cập</b> để từ lần sau trang tự đọc khi mở.</div><div class="row"><button class="pri" id="pickRoot" type="button">Chọn thư mục 1. ON-GOING PROJECTS</button></div>';
-      $('#pickRoot').onclick = pickRoot; return;
+      $('#pickRoot').onclick = pickRoot; $('#cutBox').innerHTML = ''; return;
     }
-    b.innerHTML = '<div class="row" style="margin-top:0"><span class="path grow">' + esc(ST.root.name) + '</span>' + (ST.ok ? '<span class="small ok">✔ Đã có quyền xem</span>' : '<button class="pri" id="grant" type="button">Cho phép xem thư mục</button>') + '<button id="pickRoot" type="button">Đổi thư mục</button></div>' + (ST.ok ? '' : '<div class="hint">Khi Chrome hỏi, chọn <b>Cho phép mỗi lần truy cập</b> để lần sau không phải bấm nữa.</div>');
+    drawCut(); b.innerHTML = '<div class="row" style="margin-top:0"><span class="path grow">' + esc(ST.root.name) + '</span>' + (ST.ok ? '<span class="small ok">✔ Đã có quyền xem</span>' : '<button class="pri" id="grant" type="button">Cho phép xem thư mục</button>') + '<button id="pickRoot" type="button">Đổi thư mục</button></div>' + (ST.ok ? '' : '<div class="hint">Khi Chrome hỏi, chọn <b>Cho phép mỗi lần truy cập</b> để lần sau không phải bấm nữa.</div>');
     $('#pickRoot').onclick = pickRoot;
     if ($('#grant')) $('#grant').onclick = function () { ST.root.requestPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; drawRoot(); if (ST.ok) scan(); }); };
   }
@@ -80,6 +82,26 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     window.showDirectoryPicker({ id: 'ongoing', mode: 'read' }).then(function (h) { ST.root = h; ST.ok = true; return idbPut('root', h); }).then(function () { drawRoot(); scan(); }).catch(function (e) { if (e && e.name !== 'AbortError') toast('Không mở được thư mục: ' + (e.message || e), 'e'); });
   }
 
+  /* File QUẢN LÝ CUTTING: tìm ngay trong thư mục các Job; nằm chỗ khác thì người dùng chỉ thư mục một lần. Chỉ đọc. */
+  function drawCut() {
+    var b = $('#cutBox'), f = ST.cut; if (!HAS_FS) { b.innerHTML = ''; return; }
+    b.innerHTML = '<div class="row" style="margin-top:0"><span class="grow small">' + (f ? '<b>' + esc(f.name) + '</b><br><span class="muted">' + esc(f.path) + ', sửa ' + hm(f.m) + '</span>' : '<span class="muted">' + (ST.cdir && !ST.cok ? 'Cần cho phép xem thư mục ' + esc(ST.cdir.name) + '.' : ST.cdir ? 'Chưa thấy file nào tên QUẢN LÝ CUTTING trong ' + esc(ST.cdir.name) + '.' : 'Chưa thấy trong thư mục các Job. Nếu file nằm chỗ khác trên ổ O:, chỉ thư mục đó một lần.') + '</span>') + '</span>' + (ST.cdir && !ST.cok ? '<button class="pri" id="cgrant" type="button">Cho phép xem</button>' : '') + '<button id="cpick" type="button">' + (ST.cdir ? 'Đổi thư mục' : 'Chọn thư mục') + '</button></div>';
+    $('#cpick').onclick = function () { window.showDirectoryPicker({ id: 'cutfile', mode: 'read' }).then(function (h) { ST.cdir = h; ST.cok = true; return idbPut('cutdir', h); }).then(findCut).then(tellCut).catch(function (e) { if (e && e.name !== 'AbortError') toast('Không mở được thư mục: ' + (e.message || e), 'e'); }); };
+    if ($('#cgrant')) $('#cgrant').onclick = function () { ST.cdir.requestPermission({ mode: 'read' }).then(function (p) { ST.cok = p === 'granted'; return findCut(); }).then(tellCut); };
+  }
+  var CUTF = function (n) { return /\.(xlsx|xlsm)$/i.test(n) && !/^~\$/.test(n) && /quan ly cutting/.test(flat(n).replace(/[_-]+/g, ' ')); };
+  /** File sửa sau cùng trong các file tên QUẢN LÝ CUTTING. */
+  async function findCut() {
+    var L = ST.inRoot.slice(), best = null;
+    if (ST.cdir && ST.cok) { var st = [[ST.cdir, 0, ST.cdir.name]], n = 0; while (st.length && n < 5000) { var q = st.pop(); try { for await (var e of q[0].values()) { n++; if (e.kind === 'directory') { if (q[1] < 2 && !SKIPDIR.test(e.name)) st.push([e, q[1] + 1, q[2] + '\\' + e.name]); } else if (CUTF(e.name)) L.push({ p: q[2] + '\\' + e.name, h: e }); } } catch (x) { /* thư mục không đọc được */ } } }
+    for (var i = 0; i < L.length; i++) { try { var f = await L[i].h.getFile(); if (!best || f.lastModified > best.m) best = { name: f.name, path: L[i].p, m: f.lastModified, s: f.size, h: L[i].h }; } catch (x2) { /* bỏ qua */ } }
+    ST.cut = best; drawCut(); return best;
+  }
+  function cutInfo() { return ST.cut ? { name: ST.cut.name, path: ST.cut.path, m: ST.cut.m, s: ST.cut.s } : null; }
+  function tellCut() { if (LINK.loaded && ST.cut) post({ type: 'ao-cutinfo', cut: cutInfo() }); }
+
+  /* Tệp nén chỉ ghi tên khi tên hoặc thư mục cho biết là bản cắt (CT) hay Weld Map (WM). */
+  var PACK = /\.(rar|zip|7z)$/i, CTWM = /cutting|weld[\s_-]*map|(^|[^a-z])(ct|wm)(?![a-z])/i;
   var DWG = /\.(pdf|dwg|dxf)$/i, SKIP = /^(~\$|\.|thumbs\.db)/i, SKIPDIR = /^(\.|\$|~|old|superseded|backup|bak|archive|void)/i;
   /* Thư mục nào không đọc được (đường dẫn quá dài, không có quyền) thì bỏ qua và báo lại. */
   async function walk(dir, rel, depth, o) {
@@ -89,24 +111,25 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
         o.n++; if (o.n % 300 === 0) say('Đang đọc… ' + o.n + ' mục, ' + o.files.length + ' bản vẽ');
         var p = rel ? rel + '\\' + e.name : e.name;
         if (e.kind === 'directory') { if (depth === 0) o.tops.push(e.name); else if (depth <= 4 && /JEN[\s\-_]?\d{4}/i.test(e.name)) o.jen.push(p); if (!SKIPDIR.test(e.name)) await walk(e, p, depth + 1, o); }
-        else if (DWG.test(e.name) && !SKIP.test(e.name)) o.files.push({ p: p, h: e });
+        else if (DWG.test(e.name) && !SKIP.test(e.name)) o.files.push({ p: p, h: e }); else if (PACK.test(e.name) && CTWM.test(p.split('\\').slice(1).join('\\'))) o.files.push({ p: p, h: e, z: 1 }); else if (CUTF(e.name)) o.cuts.push({ p: p, h: e });
       }
     } catch (err) { o.skip.push((rel || '(gốc)') + ' – ' + (err && err.name || 'lỗi')); if (!rel) throw err; }
   }
   function say(t) { $('#scanMsg').textContent = t; }
   async function scan() {
-    if (!ST.ok || ST.busy) return; ST.busy = true; drawRoot(); var t0 = Date.now(), o = { n: 0, tops: [], jen: [], files: [], skip: [], cut: false };
+    if (!ST.ok || ST.busy) return; ST.busy = true; drawRoot(); var t0 = Date.now(), o = { n: 0, tops: [], jen: [], files: [], cuts: [], skip: [], cut: false };
     try {
       await walk(ST.root, '', 0, o);
       var snap = await idbGet('aepa-snap'), first = !snap || snap.root !== ST.root.name, known = first ? {} : snap.files, watch = LINK.watch || {}, todo = o.files.filter(function (f) { return !known[f.p] || watch[f.p.toUpperCase()]; }), i = 0, done = 0;
       /* Cỡ và ngày sửa: chỉ đọc tệp mới và tệp đã nằm trong sổ của AEPA (để biết tệp bị thay mà không đổi tên). */
       var worker = async function () { while (i < todo.length) { var f = todo[i++]; try { var x = await f.h.getFile(); f.s = x.size; f.m = x.lastModified; } catch (e) { f.s = 0; f.m = 0; } if (++done % 100 === 0) say('Đang xem ngày sửa ' + done + ' / ' + todo.length + '…'); } };
       await Promise.all([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(worker));
-      var files = {}, fresh = 0; o.files.forEach(function (f) { if (f.s === undefined) { f.s = known[f.p][0]; f.m = known[f.p][1]; } files[f.p] = [f.s, f.m]; f.f = !first && !known[f.p] ? 1 : 0; fresh += f.f; });
+      var files = {}, fresh = 0; o.files.forEach(function (f) { if (f.s === undefined) { f.s = known[f.p][0]; f.m = known[f.p][1]; } files[f.p] = [f.s, f.m]; f.f = !first && !known[f.p] ? 1 : 0; if (!f.z) fresh += f.f; });
       await idbPut('aepa-snap', { root: ST.root.name, at: Date.now(), files: files });
-      ST.last = { root: ST.root.name, at: Date.now(), first: first, tops: o.tops, jen: o.jen, cut: o.cut, skip: o.skip.length, files: o.files.map(function (f) { return [f.p, f.s, f.m, f.f]; }) };
+      ST.last = { root: ST.root.name, at: Date.now(), first: first, tops: o.tops, jen: o.jen, cut: o.cut, skip: o.skip.length, files: o.files.filter(function (f) { return !f.z; }).map(function (f) { return [f.p, f.s, f.m, f.f]; }), packs: o.files.filter(function (f) { return f.z; }).map(function (f) { return [f.p, f.s, f.m, f.f]; }) };
+      ST.inRoot = o.cuts; await findCut();
       say('Đọc xong lúc ' + hm(Date.now()) + ', mất ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' giây.');
-      $('#result').innerHTML = '<table><tbody><tr><td>Thư mục AL</td><td class="r">' + o.tops.length + '</td></tr><tr><td>Bản vẽ PDF, DWG, DXF</td><td class="r">' + o.files.length + '</td></tr><tr><td>Mới so với lần đọc trước</td><td class="r">' + (first ? 'lần đầu' : fresh) + '</td></tr>' + (o.skip.length ? '<tr><td class="w">Thư mục không đọc được</td><td class="r">' + o.skip.length + '</td></tr>' : '') + '</tbody></table>' + (o.skip.length ? '<details><summary class="small">Xem thư mục không đọc được</summary><div class="small muted">' + o.skip.slice(0, 40).map(esc).join('<br>') + '</div></details>' : '') + (o.cut ? '<div class="hint">Thư mục quá lớn nên trang dừng ở 120.000 mục. Hãy chọn thư mục nhỏ hơn.</div>' : '');
+      $('#result').innerHTML = '<table><tbody><tr><td>Thư mục AL</td><td class="r">' + o.tops.length + '</td></tr><tr><td>Bản vẽ PDF, DWG, DXF</td><td class="r">' + ST.last.files.length + '</td></tr>' + (ST.last.packs.length ? '<tr><td>Tệp nén có tên bản cắt, Weld Map</td><td class="r">' + ST.last.packs.length + '</td></tr>' : '') + '<tr><td>Mới so với lần đọc trước</td><td class="r">' + (first ? 'lần đầu' : fresh) + '</td></tr>' + (o.skip.length ? '<tr><td class="w">Thư mục không đọc được</td><td class="r">' + o.skip.length + '</td></tr>' : '') + '</tbody></table>' + (o.skip.length ? '<details><summary class="small">Xem thư mục không đọc được</summary><div class="small muted">' + o.skip.slice(0, 40).map(esc).join('<br>') + '</div></details>' : '') + (o.cut ? '<div class="hint">Thư mục quá lớn nên trang dừng ở 120.000 mục. Hãy chọn thư mục nhỏ hơn.</div>' : '');
       send();
     } catch (e) { toast(e && e.name === 'NotFoundError' ? 'Không mở được thư mục trên ổ O:. Máy có thể đang mất kết nối ổ mạng, hoặc bấm Đổi thư mục để chọn lại.' : 'Không đọc được: ' + (e.message || e), 'e'); say('Chưa đọc xong.'); }
     ST.busy = false; drawRoot();
@@ -119,10 +142,10 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
   function post(m, tr) { m.token = LINK.token; try { window.opener.postMessage(m, LINK.origin || '*', tr || []); return true; } catch (e) { return false; } }
   function send() { if (!LINK.loaded || !ST.last) return; if (!window.opener || window.opener.closed) return bar('off', 'Tab AEPA đã đóng. Mở lại AEPA rồi bấm Đọc ổ O:.'); if (post(Object.assign({ type: 'ao-scan' }, ST.last))) bar('ok', '✔ Đã đưa danh sách sang tab AEPA lúc ' + hm(Date.now()) + '. Quay lại tab AEPA để duyệt. Giữ tab này mở thì trang tự đọc lại mỗi 30 phút.'); }
   function init() {
-    var m = /(?:^|[#&])aepa=([a-f0-9]{24,64})/.exec(location.hash); if (!m) return bar('off', 'Trang này mở từ AEPA: vào Drawing Manager, bấm Từ ổ O:, rồi Đọc ổ O:.');
+    var m = /(?:^|[#&])aepa=([a-f0-9]{24,64})/.exec(location.hash); if (!m) return bar('off', 'Trang này mở từ AEPA: vào trang Bản vẽ, bấm Từ ổ O:, rồi Đọc ổ O:.');
     LINK.token = m[1]; try { history.replaceState(null, '', location.pathname); } catch (e) { /* bỏ qua */ }
     if (!window.opener) return bar('off', 'Tab này không còn nối với AEPA. Đóng tab rồi mở lại từ AEPA.');
-    bar('', 'Đang nối với AEPA…'); var n = 0, hi = function () { try { window.opener.postMessage({ type: 'ao-hello', token: LINK.token, v: 2 }, '*'); } catch (e) { /* thử lại */ } }; hi();
+    bar('', 'Đang nối với AEPA…'); var n = 0, hi = function () { try { window.opener.postMessage({ type: 'ao-hello', token: LINK.token, v: 3 }, '*'); } catch (e) { /* thử lại */ } }; hi();
     LINK.timer = setInterval(function () { if (LINK.loaded || ++n > 120) return clearInterval(LINK.timer); hi(); }, 1000);
   }
   async function fileAt(path) {
@@ -240,19 +263,22 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
   var pctOf = function (v) { if (typeof v === 'number') return v; var m = /^(-?[\d.,]+)\s*%$/.exec(String(v).trim()); return m ? +m[1].replace(',', '.') / 100 : null; };
   var AL = function (s) { var m = /AL[\s_-]?(\d{4})(?!\d)/i.exec(String(s)); return m ? 'AL-' + m[1] : ''; }, JN = function (s) { var m = /JEN[\s_-]?(\d{4})(?:-(\d{1,2})(?!\d))?/i.exec(String(s)); return m ? 'JEN' + m[1] + (m[2] ? '-' + m[2] : '') : ''; };
 
+  /** Ô chữ ngắn: ngày thật thì ghi yyyy-mm-dd. */
+  function cellOf(v) { return typeof v === 'number' && v > 30000 && v < 80000 ? iso(v) : String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, 60); }
   /** Báo cáo tuần: mỗi dòng là một JEN / Unit / Discipline. Đọc cả dòng đang bị bộ lọc ẩn. Trả tổng theo từng Unit để AEPA gộp tiếp. */
   function weekly(R) {
     var hi = headRow(R, [/^jen$/, /^al-?\s?number$/, /^overall actual/]); if (hi < 0) throw new Error('báo cáo tuần đã đổi mẫu: không thấy dòng tiêu đề có JEN, AL-Number, Overall Actual');
     var H = R[hi].map(flat), at = function (re) { for (var i = 0; i < H.length; i++) if (re.test(H[i])) return i; return -1; }, cJ = at(/^jen$/), cA = at(/^al-?\s?number$/), cU = at(/^unit$/), cS = at(/^status$/), cF = at(/^po finish/), cAct = at(/^overall actual/), cPl = at(/^overall plan/), cSt = at(/^schedule status/), end = cPl >= 0 ? cPl : cAct, st = -1;
     for (var i = end - 1; i >= Math.max(0, end - 30); i--) if (H[i] === 'mto') { st = i; break; } if (st < 0) throw new Error('báo cáo tuần đã đổi mẫu: không thấy các cột % thực tế từng bước');
     /* Có tệp ghi 0,45, có tệp ghi 45: số lớn nhất quá 2 thì cả tệp đang tính theo thang 100. */
-    var top = 0; R.slice(hi + 1).forEach(function (r) { if (AL(r[cA])) for (var i = st; i < end; i++) { var p = pctOf(r[i]); if (p > top) top = p; } }); var k100 = top > 2 ? 100 : 1, names = R[hi].slice(st, end).map(function (s) { return String(s).replace(/\s+/g, ' ').trim(); }), by = {}, n = 0;
+    var top = 0; R.slice(hi + 1).forEach(function (r) { if (AL(r[cA])) for (var i = st; i < end; i++) { var p = pctOf(r[i]); if (p > top) top = p; } }); var k100 = top > 2 ? 100 : 1, cD = at(/^discipline$/), cE = at(/^job description/), cW = at(/^weld\s?map$/), cC = -1, ready = []; if (cW >= 0) for (var z = cW + 1; z <= cW + 3 && z < H.length; z++) if (/^cutting/.test(H[z])) { cC = z; break; } var names = R[hi].slice(st, end).map(function (s) { return String(s).replace(/\s+/g, ' ').trim(); }), by = {}, n = 0;
     R.slice(hi + 1).forEach(function (r) {
       var al = AL(r[cA]), j = JN(r[cJ]); if (!al) return; n++; var un = cU >= 0 ? String(r[cU]).replace(/\s+/g, ' ').trim().slice(0, 40) : '', k = al + '|' + j + '|' + un, o = by[k] = by[k] || { al: al, jen: j, unit: un, done: 0, n: 0, act: 0, actn: 0, due: {}, st: {}, steps: names.map(function () { return [0, 0, 0, 0]; }) }; o.n++;
+      if (cW >= 0) ready.push([al, j, un, cD >= 0 ? cellOf(r[cD]) : '', cE >= 0 ? cellOf(r[cE]) : '', cellOf(r[cW]), cC >= 0 ? cellOf(r[cC]) : '']);
       var a = pctOf(r[cAct]); if (a !== null) { o.act += a / k100; o.actn++; } var d = cF >= 0 ? iso(r[cF]) : ''; if (d) o.due[d] = 1; var s = String(r[cSt] || '').trim(); if (s) o.st[s] = (o.st[s] || 0) + 1; if ((a !== null && a / k100 >= 0.9995) || /^completed$/i.test(s) || (cS >= 0 && /^completed$/i.test(String(r[cS]).trim()))) o.done++;
       for (var i = 0; i < names.length; i++) { var p = pctOf(r[st + i]); if (p === null) continue; p /= k100; var q = o.steps[i]; q[0] += p; q[1]++; if (p >= 0.9995) q[2]++; if (p > 0) q[3]++; }
     });
-    return { steps: names, n: n, rows: Object.keys(by).map(function (k) { var o = by[k]; o.due = Object.keys(o.due).sort(); return o; }) };
+    return { steps: names, n: n, ready: ready, hasCt: cC >= 0, hasWm: cW >= 0, rows: Object.keys(by).map(function (k) { var o = by[k]; o.due = Object.keys(o.due).sort(); return o; }) };
   }
   /** List dự án: chỉ lấy JOB NO., CLIENTS, DEL.DATE, % TIẾN ĐỘ. Các cột tiền không đọc tới. */
   function plist(R) {
@@ -283,7 +309,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     await idbPut('aepa-po', keep); return { list: out, bad: bad };
   }
   async function info() {
-    var o = { type: 'ao-data', at: Date.now(), week: null, list: null, po: [], errors: [] }, wr = null; try { wr = await subDir(ST.root, /weekly report/); } catch (e) { wr = null; }
+    var o = { type: 'ao-data', at: Date.now(), week: null, list: null, po: [], cut: cutInfo(), errors: [] }, wr = null; try { wr = await subDir(ST.root, /weekly report/); } catch (e) { wr = null; }
     if (!wr) o.errors.push('Không thấy thư mục WEEKLY REPORT trong ' + ST.root.name); else {
       var part = async function (k, dre, sre, fn, what) { say('Đang đọc ' + what + '…'); try { var d = await subDir(wr, dre); if (!d) throw new Error('không thấy thư mục'); var f = await newest(d); if (!f) throw new Error('không có tệp nào ghi ngày trong tên'); var g = await grid(f.h, sre), v = fn(g.rows); o[k] = { file: wr.name + '\\' + d.name + '\\' + f.name, at: new Date(f.t).toISOString(), data: v }; } catch (e) { o.errors.push(what + ': ' + String(e && e.message || e).slice(0, 160)); } };
       await part('week', /^weekly report psd/, /^psd\s*-?\s*weekly report/, weekly, 'báo cáo tuần'); await part('list', /^list du an/, /^psd$/, plist, 'List dự án');
@@ -313,11 +339,12 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
       if (!ST.ok || ST.info) return post({ type: 'ao-data', busy: true, errors: [] }); ST.info = true; bar('', 'Đang đọc báo cáo tuần, List dự án và PO, ngay trên máy này…');
       try { var R = await info(); post(R); bar('ok', '✔ Đã chuyển số liệu tiến độ sang AEPA. Tệp vẫn ở ổ O:.' + (R.errors.length ? ' Chưa đọc được: ' + R.errors.join('; ') : '')); } catch (x3) { post({ type: 'ao-data', errors: [String(x3 && x3.message || x3)] }); } ST.info = false; return;
     }
+    if (d.type === 'ao-cutget') { try { if (!ST.cut) throw new Error('chưa thấy file QUẢN LÝ CUTTING'); var cf = await ST.cut.h.getFile(); if (cf.size > 40 * 1048576) throw new Error(cf.name + ' lớn hơn 40 MB'); var cb = await cf.arrayBuffer(); post({ type: 'ao-cut', name: cf.name, m: cf.lastModified, data: cb }, [cb]); bar('ok', '✔ Đã chuyển ' + cf.name + ' sang tab AEPA, ngay trên máy này. AEPA chỉ lấy dòng phòng PSD.'); } catch (x4) { post({ type: 'ao-cut', error: String(x4 && x4.message || x4).slice(0, 200) }); } return; }
     if (d.type === 'ao-get') { try { var f = await fileAt(d.path), a = await f.arrayBuffer(); post({ type: 'ao-file', id: String(d.id), name: f.name, data: a }, [a]); } catch (err) { post({ type: 'ao-file', id: String(d.id), error: err && err.name === 'NotFoundError' ? 'Tệp không còn ở chỗ cũ trên ổ O:' : 'Không đọc được tệp: ' + (err && err.message || err) }); } }
   });
 
   $('#scanBtn').onclick = scan;
-  (HAS_FS ? idbGet('root').then(function (h) { if (!h) return; ST.root = h; return h.queryPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; }); }).catch(function () { }) : Promise.resolve()).then(function () { drawRoot(); init(); });
+  (HAS_FS ? idbGet('root').then(function (h) { if (!h) return; ST.root = h; return h.queryPermission({ mode: 'read' }).then(function (p) { ST.ok = p === 'granted'; }); }).catch(function () { }).then(function () { return idbGet('cutdir'); }).then(function (h) { if (!h) return; ST.cdir = h; return h.queryPermission({ mode: 'read' }).then(function (p) { ST.cok = p === 'granted'; }); }).catch(function () { }) : Promise.resolve()).then(function () { drawRoot(); init(); });
 })();
 </script>
 </body>
