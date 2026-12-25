@@ -23,6 +23,8 @@ async function afcOpenNew(bytes,name){
 }
 async function afcAutoBom(mode,name){
   let res;try{prog(.5,'Đang đọc BOM…');res=bomPdfParse(await wpsPdfItems(pdfBytes))}catch(e){console.error(e);res={rows:[],warn:[]}}finally{prog(0)}
+  /* v2.54: bản vẽ dùng mã chữ (EN12, DR16…) hoặc bảng MTO không có cột QTY rõ: lấy bảng vật tư dùng chung (cùng lõi đọc với Steel Plate Cutting) */
+  if(res.rows.filter(r=>!r.dup).length<4&&window.BanVe){const n=await afcBomChung(name,mode,res.rows.length);if(n)return n}
   if(!res.rows.length){toast('Không tìm thấy bảng BOM (ITEM / DESCRIPTION / QTY) trong lớp chữ của PDF. Nhập BOM ở bước B.','warn',8000);log('Không tự nhập được BOM: không thấy bảng BOM trong '+name,'WARN');return 0}
   if(mode==='keep'&&(S.bom||[]).length){toast(`Tìm thấy ${res.rows.length} dòng BOM trong bản vẽ mới. So với BOM hiện tại rồi chọn.`,'ok',5000);showSec('sB');bomAfcImport();return res.rows.length}
   const rows=res.rows.filter(r=>!r.dup);
@@ -34,4 +36,9 @@ async function afcAutoBom(mode,name){
   log(`Tự nhập BOM: ${rows.length} dòng từ trang ${pg} của ${name}.`+(res.warn.length?' Lưu ý: '+res.warn.join(' '):''),res.warn.length?'WARN':'OK');
   return rows.length;
 }
+async function afcBomChung(name,mode,own){let rows=[];const by=pdfBytes;
+  try{prog(.3,'Đang đọc bảng vật tư…');rows=BanVe.toWm(await BanVe.bom(pdfBytes.slice(),name,{say:(n,t)=>prog(.3+.6*n/t,'Đang đọc bảng vật tư, trang '+n+'/'+t)}))}catch(e){console.error(e);log('Không đọc được bảng vật tư dùng chung: '+e.message,'WARN')}finally{prog(0)}
+  if(rows.length<=Math.max(own,3)||pdfBytes!==by)return 0;
+  if(mode==='keep'&&(S.bom||[]).length){const v=await ask('Bảng vật tư của bản vẽ mới',`<p>Đọc được <b>${rows.length}</b> mã trong <b>${esc(name)}</b>. BOM đang có ${S.bom.length} dòng.</p>`,[{label:'Thay BOM đang có',cls:'pri',value:1},{label:'Giữ BOM đang có',value:0}]);if(!v)return S.bom.length}
+  pushUndo();S.bom=rows;refreshAll();toast(`Đã tự nhập ${rows.length} mã từ bảng vật tư của ${name}. Kiểm tra ở bước B.`,'ok',8000);log(`Tự nhập BOM: ${rows.length} mã từ bảng vật tư dùng chung (${name}).`,'OK');return rows.length}
 Object.assign(window,{afcOpenNew,afcAutoBom});

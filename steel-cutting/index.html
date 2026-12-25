@@ -662,9 +662,25 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   SPC.onRow = (mark, t) => Math.abs(t.y - mark.y) <= Math.max(2.5, (mark.size || 7) * 0.4);
   SPC.ownRow = function (mark, band) {
     const own = band.filter(t => SPC.onRow(mark, t)), off = band.filter(t => !SPC.onRow(mark, t));
-    if (!off.some(t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg|inch|BOLT|NUT|WASHER|SCREW)$/i.test(t.s))) return band;
     const unit = own.some(t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg)$/i.test(t.s)), dim = own.some(t => /^(?:Ø|DIA)?\d+(?:\.\d+)?(?:[X×x*]\d+(?:\.\d+)?)?$/.test(t.s));
-    return unit && dim ? own : band;
+    if (!unit || !dim) return band;
+    if (off.some(t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg|inch|BOLT|NUT|WASHER|SCREW)$/i.test(t.s))) return own;
+    return band.filter(t => SPC.onRow(mark, t) || !/^(?:Ø|DIA)?\d+(?:\.\d+)?(?:[X×x*]\d+(?:\.\d+)?)?$|^Rev$/i.test(t.s)); // a loose number beside the row (red-line note) is handled by redline()
+  };
+  // Red-line revision drawn over the MTO (old number struck through, new number written beside it)
+  SPC.redline = function (pg, dims, band0, mark) {
+    const segs = pg && pg.segs; if (!dims || !segs || !segs.length) return null;
+    const cw = (dims.src && dims.src.w ? dims.src.w / Math.max(1, dims.src.s.length) : dims.size * 0.55), re = /\d+(?:\.\d+)?/g, fix = []; let m;
+    while ((m = re.exec(dims.s))) {
+      const x0 = dims.x + m.index * cw, x1 = x0 + m[0].length * cw, w = x1 - x0;
+      const cut = segs.some(g => { const a = Math.min(g[0], g[2]), b = Math.max(g[0], g[2]); return Math.abs(g[1] - g[3]) < 1.5 && b - a >= w * 0.6 && b - a <= w * 1.8 + 6 && Math.min(b, x1) - Math.max(a, x0) >= w * 0.6 && (g[1] + g[3]) / 2 < dims.y - dims.size * 0.12 && (g[1] + g[3]) / 2 > dims.y - dims.size * 0.85; });
+      if (!cut) continue;
+      const near = band0.filter(t => t !== dims && !SPC.onRow(mark, t) && /^\d+(?:\.\d+)?$/.test(t.s) && t.x < x1 + 12 && t.x > x0 - 14).sort((p, q) => Math.abs(p.x - x0) - Math.abs(q.x - x0))[0];
+      fix.push({ i: m.index, from: m[0], to: near ? near.s : null });
+    }
+    if (!fix.length) return null;
+    let s = dims.s; fix.slice().reverse().forEach(f => { if (f.to) s = s.slice(0, f.i) + f.to + s.slice(f.i + f.from.length); });
+    return { s, fix };
   };
   // …and the grade is only the text run that starts the material column, on this row's baseline
   SPC.ownMaterial = function (mark, after) {
@@ -674,17 +690,20 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     return out;
   };
   SPC.parseMTORow = function (mark, band, pg, tb, S) {
-    band = SPC.ownRow(mark, band);
+    const band0 = band; band = SPC.ownRow(mark, band);
     const r = { item: mark.s, page: pg.page, sheet: tb.sheet, drawingNo: tb.drawingNo, rev: tb.rev, x: mark.x, y: mark.y, raw: band.map(t => t.s).join(' '), issues: [] };
     const isUnit = t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg)$/i.test(t.s);
     const isDim = t => /^(?:Ø|DIA)?\s*\d+(?:\.\d+)?(?:\s*[X×x*]\s*\d+(?:\.\d+)?)?$/.test(t.s);
     const ui = band.findIndex(isUnit);
     let di = -1;
-    if (ui > 0) for (let k = ui - 1; k >= 0; k--) { if (isDim(band[k])) { di = k; break; } }
+    if (ui > 0) for (let k = ui - 1; k >= 0; k--) { if (isDim(band[k]) && SPC.onRow(mark, band[k])) { di = k; break; } }
+    if (ui > 0 && di < 0) for (let k = ui - 1; k >= 0; k--) { if (isDim(band[k])) { di = k; break; } }
     const dims = di >= 0 ? band[di] : null;
     if (ui >= 0) r.unit = band[ui].s;
+    const red = dims && dims.s ? SPC.redline(pg, dims, band0, mark) : null;
+    if (red) { r.redline = red.fix.map(f => f.from + ' → ' + (f.to || '?')).join(', '); r.issues.push('Red-line on AFC: ' + r.redline + ' (size read as ' + red.s + ')'); }
     if (dims) {
-      const d = dims.s.replace(/\s/g, '');
+      const d = (red ? red.s : dims.s).replace(/\s/g, '');
       let m;
       if ((m = d.match(/^(?:Ø|DIA)(\d+(?:\.\d+)?)$/))) { r.dia = +m[1]; }
       else if ((m = d.match(/^(\d+(?:\.\d+)?)[X×x*](\d+(?:\.\d+)?)$/))) { r.a = +m[1]; r.b = +m[2]; }
@@ -3165,6 +3184,7 @@ function runAnalysis() {
     else log('No PDF vectors in memory — plate geometry kept; re-import the AFC PDF to re-trace outlines');
     const notes = []; ST.pages.forEach(pg => SPC.visibleItems(pg).forEach(i => { if (/^\d+\.\s/.test(i.s.trim()) && /EDGE|BEVEL|CUT|GRIND|SHARP|FINISH|PAINT|GALV/i.test(i.s)) notes.push(i.s.trim().replace(/^\d+\.\s*/, '')); }));
     ST.afcNotes = [...new Set(notes)];
+    if (window.BanVeChung) { const A = ST.A, P = ST.plates, pg = ST.pages; setTimeout(() => BanVeChung.fromCutting(A, P, pg), 1500); } // the other tools reuse this BOM
     log(`Analysis: ${ST.A.mto.length} MTO rows, ${ST.plates.length} plate items, ${ST.A.details.length} detail views, ${ST.A.extracted.filter(d => d.vector && d.vector.status === 'OK').length} vector outlines, ${ST.A.callouts.length} arrangement callouts (${Math.round(performance.now() - t0)} ms)`);
   }
   ST.V = ST.A ? SPC.validate(ST.A, ST.plates) : [];
@@ -4386,6 +4406,8 @@ table.t tr:hover td{background:#20252e}
 </style>
 
 <script>window.__JOB_TOOL={id:'steel-cutting',name:'Steel Plate Cutting',openPdf:function(b,n){return handleFiles([new File([b],n,{type:'application/pdf'})])},save:function(){return UI.exportProjectFile()},open:function(f){return UI.importProjectFile(f)},ready:function(){return typeof UI!=='undefined'&&!!UI.importProjectFile}};</script>
+<script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
+<script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.

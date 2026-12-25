@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Đối chiếu REV</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--warn:#a86200;--err:#b3261e;--head:#0f1d33;--soft:#f7f8fb;--redbg:#fdecea;--warnbg:#fff4e0;--okbg:#e5f5ea}
+[data-theme=dark]{--bg:#12161d;--panel:#1a2029;--ink:#e6eaf1;--muted:#98a3b5;--line:#313a48;--pri:#7fb0f0;--acc:#5fd0b8;--warn:#f0b45a;--err:#ff8f85;--soft:#222a35;--redbg:#3a2020;--warnbg:#382c17;--okbg:#18321f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:13.5px/1.5 "Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--head);color:#fff;flex-wrap:wrap}
+header a{background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600}
+.brand{font-weight:700;font-size:15px;letter-spacing:.4px}.brand small{color:#9fb0cc;font-weight:400;margin-left:6px}
+main{max-width:1240px;margin:0 auto;padding:14px;display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+h2{margin:0 0 8px;font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.drop{border:1.5px dashed var(--line);border-radius:8px;padding:12px;background:var(--soft)}.drop.on{border-color:var(--pri)}.drop.has{border-style:solid;border-color:var(--acc)}
+.drop b{display:block}.drop .nm{word-break:break-all;margin:3px 0 7px}
+button{padding:6px 13px;border:1px solid var(--line);background:var(--panel);border-radius:4px;cursor:pointer;min-height:32px;font:inherit;color:var(--ink)}
+button:hover:not(:disabled){border-color:var(--pri)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible,input:focus-visible,tr:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.pri{background:#163f73;color:#fff;border-color:#163f73}
+select,input[type=date],input[type=search]{padding:5px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);min-height:32px;font:inherit;max-width:100%}
+.muted{color:var(--muted)}.small{font-size:12px}.grow{flex:1}
+.hint{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:7px 11px;margin-top:8px;font-size:12.5px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.sum button{text-align:left;padding:9px 12px;border-radius:7px}.sum b{display:block;font-size:20px;line-height:1.2}.sum .on{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.tw{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:6px}
+table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--soft);font-size:12px;color:var(--muted);position:sticky;top:0;z-index:1}td.n{white-space:nowrap}
+.tag{display:inline-block;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-bo,.t-red{background:var(--redbg);color:var(--err)}.t-doi,.t-warn{background:var(--warnbg);color:var(--warn)}.t-them,.t-ok{background:var(--okbg);color:var(--acc)}.t-giong{background:var(--soft);color:var(--muted)}
+.sh{border:1px solid var(--line);border-radius:7px;padding:9px 12px;margin-top:8px}.sh ul{margin:4px 0 0;padding-left:18px}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}@media(max-width:900px){.pics{grid-template-columns:1fr}}
+.pics figure{margin:0;border:1px solid var(--line);border-radius:5px;overflow:auto;background:#fff;max-height:70vh}.pics figcaption{padding:3px 8px;font-size:12px;background:var(--soft);color:var(--muted);position:sticky;left:0}
+.pics canvas{display:block;width:100%;cursor:zoom-in}.pics canvas.big{width:240%;max-width:none;cursor:zoom-out}
+#pick{border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);width:min(760px,94vw);max-height:84vh;padding:0}#pick::backdrop{background:#0008}
+#pick .hd{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel)}#pick .bd{padding:8px 14px 14px}
+.it{display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}.it span:first-child{flex:1;word-break:break-word}
+.prog{height:6px;background:var(--soft);border-radius:3px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--acc);width:0}
+@media print{header,.nop,.sum button:not(.k){display:none!important}body{background:#fff;font-size:11px}.tw{max-height:none;overflow:visible;border:0}.card{border:0;padding:4px 0}th{position:static}main{max-width:none}}
+</style>
+</head>
+<body>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">ĐỐI CHIẾU REV<small>v1.0</small></div></header>
+<main>
+  <section class="card nop">
+    <h2>1. Chọn hai REV của cùng một bản vẽ</h2>
+    <div id="pairs"></div>
+    <div class="two" style="margin-top:8px">
+      <div class="drop" data-side="a"><b>REV cũ</b><div class="nm muted" id="nmA">Chưa chọn</div><div class="row"><button type="button" data-kj="a">📁 Lấy từ Kho Job</button><button type="button" data-in="a">Chọn PDF trên máy</button></div></div>
+      <div class="drop" data-side="b"><b>REV mới</b><div class="nm muted" id="nmB">Chưa chọn</div><div class="row"><button type="button" data-kj="b">📁 Lấy từ Kho Job</button><button type="button" data-in="b">Chọn PDF trên máy</button></div></div>
+    </div>
+    <h2 style="margin-top:14px">2. Tấm đã nesting, đã cắt <span class="muted small">(không bắt buộc)</span></h2>
+    <div class="two">
+      <div class="drop" data-side="n"><b>File nesting PDF</b><div class="nm muted" id="nmN">Chưa có. Chọn được nhiều file một lần.</div><div class="row"><button type="button" data-in="n">Chọn file nesting</button><button type="button" id="clrN" hidden>Bỏ hết</button></div></div>
+      <div class="drop" data-side="c"><b>File QUẢN LÝ CUTTING</b><div class="nm muted" id="nmC">Chưa có. Có file này thì biết thêm tấm nào đã cắt.</div><div class="row"><button type="button" data-in="c">Chọn file Excel</button></div></div>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="go" type="button" disabled>So hai REV</button><label class="small">Ngày nhận REV mới <input type="date" id="revDate"></label><span class="small muted" id="say" role="status"></span></div>
+    <div class="prog" id="prog" hidden><i></i></div>
+    <input type="file" id="fA" accept=".pdf" hidden><input type="file" id="fB" accept=".pdf" hidden><input type="file" id="fN" accept=".pdf" multiple hidden><input type="file" id="fC" accept=".xlsx,.xlsm,.xls,.xlsb" hidden>
+    <div class="hint">Mọi tệp được đọc ngay trên máy này, không gửi đi đâu.</div>
+  </section>
+  <div id="out" hidden>
+    <section class="card" style="margin-bottom:12px"><div class="row" style="margin-bottom:8px"><h2 class="grow" id="ttl" style="margin:0"></h2><span class="nop row"><button type="button" id="xls">Xuất Excel</button><button type="button" onclick="print()">In</button></span></div><div id="lead"></div><div class="sum" id="sum" style="margin-top:8px"></div></section>
+    <section class="card" style="margin-bottom:12px"><div class="row nop" style="margin-bottom:8px"><h2 class="grow" style="margin:0">Bảng vật tư</h2><label class="small"><input type="checkbox" id="onlyPl" checked> Chỉ tấm thép</label><input type="search" id="q" placeholder="Tìm mã, mô tả"></div><div class="tw" id="tbl"></div></section>
+    <section class="card" style="margin-bottom:12px"><h2>Sheet có sửa</h2><div id="sheets"></div></section>
+    <section class="card" id="nestCard" hidden><h2>File nesting đã nạp</h2><div class="tw" id="nests"></div></section>
+  </div>
+</main>
+<dialog id="pick"><div class="hd"><b class="grow" id="pickT">Kho Job</b><input type="search" id="pickQ" placeholder="Tìm JEN, tên bản vẽ"><button type="button" onclick="this.closest('dialog').close()">Đóng</button></div><div class="bd" id="pickB"></div></dialog>
+<script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
+<script src="loi-so-rev.js?v=ce2c41a4"></script>
+<script>
+(function () {
+'use strict';
+const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+try { const u = JSON.parse(localStorage.getItem('fabtools-ui') || '{}'); if (u.theme === 'dark' || (u.theme === 'system' && matchMedia('(prefers-color-scheme:dark)').matches)) document.documentElement.dataset.theme = 'dark'; } catch (e) { }
+const X = { a: null, b: null, n: [], c: null, D: null, P: null, f: 'can', busy: false, docs: {} };
+const say = (t, p) => { $('#say').textContent = t || ''; $('#prog').hidden = p == null; if (p != null) $('#prog i').style.width = Math.round(p * 100) + '%'; };
+const dmy = i => i ? i.split('-').reverse().join('/') : '';
+const LB = { them: 'Thêm', bo: 'Bỏ', doi: 'Đổi', giong: 'Giữ nguyên' };
+
+/* ---------- chọn tệp ---------- */
+async function setSide(k, name, bytes, saved) {
+  X[k] = { name, bytes, rev: BanVe.revOf(name), dwg: BanVe.dwgOf(name), saved: saved || 0 };
+  if (k === 'b' && saved) $('#revDate').value = new Date(saved - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if (X.a && X.b && X.a.rev && X.b.rev && BanVe.revNo(X.a.rev) > BanVe.revNo(X.b.rev) && X.a.dwg === X.b.dwg) { const t = X.a; X.a = X.b; X.b = t; }
+  draw();
+}
+function draw() {
+  [['a', '#nmA'], ['b', '#nmB']].forEach(([k, id]) => { const x = X[k]; $(id).innerHTML = x ? esc(x.name) + (x.rev ? ' <span class="tag t-giong">REV ' + esc(x.rev) + '</span>' : '') : 'Chưa chọn'; $(id).classList.toggle('muted', !x); $('[data-side=' + k + ']').classList.toggle('has', !!x); });
+  $('#nmN').textContent = X.n.length ? X.n.length + ' file, ' + X.n.reduce((s, f) => s + f.parts.length, 0) + ' loại chi tiết' + (X.n.some(f => f.warn) ? '. ' + X.n.filter(f => f.warn).length + ' file không đọc được danh sách chi tiết' : '') : 'Chưa có. Chọn được nhiều file một lần.';
+  $('[data-side=n]').classList.toggle('has', !!X.n.length); $('#clrN').hidden = !X.n.length; $('[data-side=c]').classList.toggle('has', !!X.c); if (X.c) $('#nmC').textContent = X.c.name + ', ' + X.c.rows.length + ' dòng của PSD';
+  $('#go').disabled = !(X.a && X.b) || X.busy; const w = X.a && X.b && X.a.dwg && X.b.dwg && X.a.dwg !== X.b.dwg ? 'Hai tệp có số bản vẽ khác nhau: ' + X.a.dwg + ' và ' + X.b.dwg + '.' : ''; if (!X.busy) say(w);
+}
+async function take(k, files) {
+  files = [...files]; if (!files.length) return;
+  try {
+    if (k === 'c') return await readCut(files[0]);
+    const pdf = files.filter(f => /\.pdf$/i.test(f.name)); if (!pdf.length) return say('Chỉ nhận tệp PDF' + (files.some(f => /\.(rar|zip|7z)$/i.test(f.name)) ? '. Giải nén file RAR hoặc ZIP trước rồi chọn các PDF bên trong.' : '.'));
+    if (k === 'n') { for (let i = 0; i < pdf.length; i++) { say('Đang đọc nesting ' + (i + 1) + '/' + pdf.length, i / pdf.length); if (X.n.some(f => f.file === pdf[i].name)) continue; try { X.n.push(SoRev.nest((await BanVe.readPages(pdf[i].name, await pdf[i].arrayBuffer(), { text: true })).pages, pdf[i].name)); } catch (e) { X.n.push({ file: pdf[i].name, name: pdf[i].name, parts: [], jobs: [], warn: 'Không mở được: ' + (e.message || e) }); } } say(''); draw(); return relink(); }
+    const L = pdf.slice().sort((a, b) => BanVe.revNo(BanVe.revOf(a.name)) - BanVe.revNo(BanVe.revOf(b.name)));
+    if (L.length > 1) { await setSide('a', L[0].name, new Uint8Array(await L[0].arrayBuffer()), L[0].lastModified); await setSide('b', L[L.length - 1].name, new Uint8Array(await L[L.length - 1].arrayBuffer()), L[L.length - 1].lastModified); }
+    else await setSide(k, L[0].name, new Uint8Array(await L[0].arrayBuffer()), L[0].lastModified);
+  } catch (e) { say('Không đọc được: ' + (e.message || e)); }
+}
+const IN = { a: '#fA', b: '#fB', n: '#fN', c: '#fC' };
+document.querySelectorAll('[data-in]').forEach(b => { b.onclick = () => $(IN[b.dataset.in]).click(); });
+Object.keys(IN).forEach(k => { $(IN[k]).onchange = e => { const f = [...e.target.files]; e.target.value = ''; take(k, f); }; });
+document.querySelectorAll('.drop').forEach(d => { d.ondragover = e => { e.preventDefault(); d.classList.add('on'); }; d.ondragleave = () => d.classList.remove('on'); d.ondrop = e => { e.preventDefault(); d.classList.remove('on'); take(d.dataset.side, e.dataTransfer.files); }; });
+$('#clrN').onclick = () => { X.n = []; draw(); relink(); };
+
+/* ---------- Kho Job: cặp REV có sẵn và chọn từng tệp ---------- */
+let KJ = null;
+const kj = () => KJ = KJ || Promise.all([BanVe.kjPdfs(), BanVe.list()]).then(([k, l]) => { const have = new Set(k.files.map(f => f.name)); k.files = k.files.concat(l.filter(x => !have.has(x.name)).map(x => ({ id: 'm' + x.hash, name: x.name, jobName: 'Đã nạp trên máy này', folder: '', saved: x.at, afc: true, blob: x.data }))); return k; });
+const kjBytes = async f => f.blob ? new Uint8Array(await f.blob.arrayBuffer()) : BanVe.kjRead(f);
+(async () => {
+  const k = await kj(), G = {}; k.files.forEach(f => { const d = BanVe.dwgOf(f.name), r = BanVe.revOf(f.name); if (!d || !r || !/-\d+$/.test(d) || !/DES|DWG|DRG|SK|FAB/.test(d)) return; (G[d] = G[d] || {})[r] = G[d][r] || f; });
+  const L = Object.keys(G).filter(d => Object.keys(G[d]).length > 1).sort().slice(0, 40); if (!L.length) return;
+  $('#pairs').innerHTML = '<div class="row"><span class="small">Bản vẽ có từ hai REV trong Kho Job:</span><select id="pairS"><option value="">Chọn bản vẽ</option>' + L.map(d => { const r = Object.keys(G[d]).sort((a, b) => BanVe.revNo(a) - BanVe.revNo(b)), n = r.length; return '<option value="' + esc(d) + '">' + esc(d + ': REV ' + r[n - 2] + ' với REV ' + r[n - 1]) + '</option>'; }).join('') + '</select></div>';
+  $('#pairS').onchange = async e => { const g = G[e.target.value]; if (!g) return; const r = Object.keys(g).sort((a, b) => BanVe.revNo(a) - BanVe.revNo(b)), n = r.length; try { say('Đang lấy bản vẽ từ Kho Job…'); X.a = X.b = null; await setSide('a', g[r[n - 2]].name, await kjBytes(g[r[n - 2]]), g[r[n - 2]].saved); await setSide('b', g[r[n - 1]].name, await kjBytes(g[r[n - 1]]), g[r[n - 1]].saved); } catch (x) { say(x.message || String(x)); } };
+})().catch(() => { });
+let side = 'a', shown = [];
+document.querySelectorAll('[data-kj]').forEach(b => { b.onclick = async () => { side = b.dataset.kj; $('#pickT').textContent = side === 'a' ? 'Chọn REV cũ' : 'Chọn REV mới'; $('#pickB').innerHTML = '<div class="muted">Đang đọc Kho Job…</div>'; $('#pick').showModal(); const k = await kj(); $('#pickQ').value = ''; drawPick(k); }; });
+$('#pickQ').oninput = async () => drawPick(await kj());
+function drawPick(k) {
+  const q = SoRev.key($('#pickQ').value), o = X[side === 'a' ? 'b' : 'a'], sc = f => (o && o.dwg && BanVe.dwgOf(f.name) === o.dwg ? 2 : 0) + (f.afc ? 1 : 0);
+  shown = k.files.filter(f => !q || SoRev.key(f.name + f.jobName + f.folder).includes(q)).sort((a, b) => sc(b) - sc(a) || a.name.localeCompare(b.name, 'vi', { numeric: true })).slice(0, 200);
+  $('#pickB').innerHTML = (k.err ? '<div class="hint">' + esc(k.err) + '</div>' : '') + (shown.length ? shown.map((f, i) => '<div class="it"><span>' + esc(f.name) + '<br><span class="small muted">' + esc([f.jobName, f.folder].filter(Boolean).join(' / ')) + '</span></span><button type="button" data-i="' + i + '">Chọn</button></div>').join('') : '<div class="muted">Chưa có bản vẽ nào' + (q ? ' khớp' : ' trong Kho Job') + '. Bấm Chọn PDF trên máy để lấy tệp khác.</div>');
+}
+$('#pickB').onclick = async e => { const b = e.target.closest('[data-i]'); if (!b) return; const f = shown[+b.dataset.i]; b.disabled = true; b.textContent = 'Đang tải…'; try { const u = await kjBytes(f); $('#pick').close(); await setSide(side, f.name, u, f.saved); } catch (x) { b.disabled = false; b.textContent = 'Chọn'; say(x.message || String(x)); $('#pick').close(); } };
+
+/* ---------- QUẢN LÝ CUTTING ---------- */
+let xlP = null;
+const xlsx = () => window.XLSX ? Promise.resolve(window.XLSX) : xlP = xlP || (async () => { for (const h of ['https://cdn.jsdelivr.net/npm/@e965/xlsx@0.20.3/dist/', 'https://unpkg.com/@e965/xlsx@0.20.3/dist/']) { try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = h + 'xlsx.full.min.js'; s.integrity = 'sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); return window.XLSX; } catch (e) { } } xlP = null; throw new Error('chưa tải được bộ đọc Excel'); })();
+async function readCut(f) {
+  say('Đang đọc ' + f.name + '…'); const L = await xlsx(), u = new Uint8Array(await f.arrayBuffer()), wb = L.read(u, { type: 'array', cellFormula: false, cellHTML: false, dense: true });
+  const rows = SoRev.cutRows(wb.SheetNames.map(n => ({ name: n, rows: wb.Sheets[n]['!ref'] ? L.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }) : [] })));
+  if (!rows.length) return say('Chưa nhận ra ' + f.name + '. Cần file QUẢN LÝ CUTTING có cột Miêu tả, Số tấm yêu cầu, Đã cắt.'); X.c = { name: f.name, rows }; say(''); draw(); relink();
+}
+
+/* ---------- so ---------- */
+$('#go').onclick = async () => {
+  if (X.busy) return; X.busy = true; draw(); $('#out').hidden = true;
+  try {
+    const R = {}; Object.values(X.docs).forEach(d => { try { d.destroy(); } catch (e) { } }); X.docs = {};
+    say('Đang nạp bộ đọc bản vẽ…', 0.02); await BanVe.engine();
+    for (const k of ['a', 'b']) {
+      const o = k === 'a' ? 0 : 0.5, nm = k === 'a' ? 'REV cũ' : 'REV mới', r = await BanVe.readPages(X[k].name, X[k].bytes, { keep: true, say: (n, t) => say('Đang đọc ' + nm + ', trang ' + n + '/' + t, o + 0.38 * n / t) });
+      X.docs[k] = r.doc; R[k] = r.pages; say('Đang tách bảng vật tư ' + nm + '…', o + 0.4); await new Promise(z => setTimeout(z, 20)); X[k].bom = await BanVe.bom(X[k].bytes, X[k].name, { pages: r.pages }); BanVe.remember(X[k].bytes, X[k].name, { tool: 'so-rev' }).catch(() => { });
+    }
+    say('Đang so từng sheet…', 0.95); await new Promise(z => setTimeout(z, 20));
+    X.D = SoRev.diffBom(X.a.bom.rows, X.b.bom.rows); X.P = SoRev.diffPages(R.a, R.b, X.a.bom.rows.concat(X.b.bom.rows).map(r => r.item)); X.pages = { a: R.a.length, b: R.b.length, scan: R.b.filter(p => p.scanned).length + R.a.filter(p => p.scanned).length };
+    X.f = 'can'; $('#out').hidden = false; relink(); drawSheets(); say(''); $('#out').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { console.error(e); say('Không so được: ' + (e.message || e)); }
+  X.busy = false; $('#go').disabled = !(X.a && X.b); $('#prog').hidden = true;
+};
+$('#revDate').onchange = () => relink();
+function relink() {
+  if (!X.D) return; if (X.c) SoRev.linkCut(X.n, X.c.rows); SoRev.link(X.D, X.n, $('#revDate').value);
+  /* mã không đổi trong bảng nhưng chi tiết nằm ở sheet có sửa: cần xem lại */
+  const near = {}; X.P.forEach(p => { if (p.st === 'doi') p.marks.forEach(m => { (near[SoRev.key(m)] = near[SoRev.key(m)] || []).push(p.neu); }); });
+  X.D.forEach(d => { d.near = [...new Set(near[SoRev.key(d.item)] || [])]; }); drawAll();
+}
+const isPl = d => (d.b || d.a).kind === 'plate' || (d.a && d.a.kind === 'plate');
+const need = d => d.st !== 'giong' || d.lv === 'red' || d.lv === 'warn' || d.near.length || (d.b && d.b.redline);
+function drawAll() {
+  const D = X.D, pl = $('#onlyPl').checked, B = D.filter(d => !pl || isPl(d)), c = k => B.filter(d => d.st === k).length, red = D.filter(d => d.lv === 'red'), sh = X.P.filter(p => p.st !== 'giong' && p.st !== 'net').length;
+  $('#ttl').textContent = (X.b.dwg || X.b.name) + ': REV ' + (X.a.rev || '?') + ' với REV ' + (X.b.rev || '?');
+  $('#lead').innerHTML = red.length ? '<div class="tag t-red" style="white-space:normal;font-size:13.5px;padding:6px 10px">' + red.length + ' mã đã nesting hoặc đã cắt theo REV cũ: ' + esc(red.slice(0, 12).map(d => d.item).join(', ')) + (red.length > 12 ? '…' : '') + '</div>' : !D.length ? '<div class="hint">Không tách được bảng vật tư của bản vẽ này. Phần sheet có sửa bên dưới vẫn dùng được.</div>' : X.n.length ? '<div class="small muted">Không thấy tấm nào đã nesting theo khổ của REV cũ.</div>' : '<div class="small muted">Nạp thêm file nesting ở mục 2 để biết tấm nào đã nesting, đã cắt theo REV cũ.</div>';
+  if (X.pages.scan) $('#lead').innerHTML += '<div class="hint">' + X.pages.scan + ' trang là ảnh scan nên không so được chữ và nét. Mở bản vẽ để xem các trang này.</div>';
+  const S = [['can', B.filter(need).length, 'Cần xem'], ['doi', c('doi'), 'Đổi'], ['them', c('them'), 'Thêm'], ['bo', c('bo'), 'Bỏ'], ['tat', B.length, 'Tất cả mã']];
+  $('#sum').innerHTML = S.map(s => '<button type="button" data-f="' + s[0] + '" class="' + (X.f === s[0] ? 'on' : '') + '"><b>' + s[1] + '</b>' + s[2] + '</button>').join('') + '<button type="button" data-f="sheet"><b>' + sh + '/' + X.pages.b + '</b>Sheet có sửa</button>';
+  drawTable(); drawNests();
+}
+$('#sum').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; if (b.dataset.f === 'sheet') return $('#sheets').parentNode.scrollIntoView({ behavior: 'smooth' }); X.f = b.dataset.f; drawAll(); };
+$('#onlyPl').onchange = drawAll; $('#q').oninput = drawTable;
+const cell = r => r ? esc((r.thk ? 'PL' + r.thk + ' · ' : '') + (SoRev.sizeOf(r) || '?')) + '<br><span class="small muted">SL ' + (r.qty == null ? '?' : r.qty) + ' · ' + esc(r.mat || '?') + '</span>' : '<span class="muted">không có</span>';
+function rowsNow() { const q = SoRev.key($('#q').value), pl = $('#onlyPl').checked; return X.D.filter(d => (!pl || isPl(d)) && (X.f === 'tat' ? 1 : X.f === 'can' ? need(d) : d.st === X.f) && (!q || SoRev.key(d.item + (d.a || {}).desc + (d.b || {}).desc).includes(q))); }
+const notesOf = d => d.what.concat(d.b && d.b.redline ? ['Bản vẽ sửa tay ' + d.b.redline + ', xem lại'] : [], d.near.length ? ['Có sửa cạnh mã này ở sheet ' + d.near.join(', ')] : []);
+function drawTable() {
+  const L = rowsNow();
+  $('#tbl').innerHTML = L.length ? '<table><thead><tr><th>Mã</th><th>Mô tả</th><th>REV ' + esc(X.a.rev || 'cũ') + '</th><th>REV ' + esc(X.b.rev || 'mới') + '</th><th>Khác nhau</th><th>Nesting, cắt</th></tr></thead><tbody>' + L.slice(0, 600).map(d => { const r = d.b || d.a; return '<tr><td class="n"><b>' + esc(d.item) + '</b><br><span class="tag t-' + d.st + '">' + LB[d.st] + '</span></td><td>' + esc(r.desc) + '<br><span class="small muted">Sheet ' + esc(r.sheet) + '</span></td><td>' + cell(d.a) + '</td><td>' + cell(d.b) + '</td><td>' + notesOf(d).map(esc).join('<br>') + '</td><td>' + (d.tt ? '<span class="tag t-' + (d.lv || 'giong') + '" style="white-space:normal">' + esc(d.tt) + '</span>' + d.nest.slice(0, 3).map(n => '<br><span class="small muted">' + esc(n.f.name) + (n.f.date ? ', ' + dmy(n.f.date) : '') + (n.how === 'co' ? ' (khớp theo khổ)' : '') + '</span>').join('') : '<span class="muted small">' + (X.n.length ? '' : 'Chưa nạp nesting') + '</span>') + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="muted" style="padding:12px">' + (X.f === 'can' ? 'Không có mã nào cần xem lại.' : 'Không có mã nào.') + '</div>';
+}
+function drawNests() {
+  $('#nestCard').hidden = !X.n.length; if (!X.n.length) return;
+  $('#nests').innerHTML = '<table><thead><tr><th>File nesting</th><th>Ngày</th><th>Chi tiết</th><th>Khớp mã bản vẽ</th><th>Chưa khớp mã nào</th><th>Đã cắt</th></tr></thead><tbody>' + X.n.map(f => { const no = f.parts.filter(p => !(p.hit && p.hit.length)); return '<tr><td>' + esc(f.name) + (f.warn || f.other ? '<br><span class="small" style="color:var(--warn)">' + esc(f.warn || 'Nesting của ' + f.jobs.join(', ') + ', không tính cho bản vẽ này') + '</span>' : '') + '</td><td class="n">' + dmy(f.date) + '</td><td class="n">' + f.parts.length + '</td><td class="n">' + (f.parts.length - no.length) + '</td><td>' + (no.length ? esc(no.slice(0, 4).map(p => p.name + ' (' + p.a + ' x ' + p.b + ')').join('; ')) + (no.length > 4 ? ' và ' + (no.length - 4) + ' chi tiết nữa' : '') : '') + '</td><td class="n">' + (f.cut ? f.cut.cut + '/' + f.cut.need + ' tấm' : X.c ? 'không thấy trong file' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+}
+
+/* ---------- sheet có sửa, xem hình hai REV cạnh nhau ---------- */
+function drawSheets() {
+  const L = X.P.filter(p => p.st !== 'giong' && p.st !== 'net'), net = X.P.filter(p => p.st === 'net');
+  $('#sheets').innerHTML = (L.length ? L.map((p, i) => { const t = p.st === 'them' ? 'Sheet mới' : p.st === 'bo' ? 'REV mới bỏ sheet này' : p.st === 'scan' ? 'Trang scan, xem bằng mắt' : ''; const li = p.add.slice(0, 8).map(n => '<li>Thêm: ' + esc(n.text.slice(0, 220)) + '</li>').concat(p.del.slice(0, 6).map(n => '<li>Bỏ: ' + esc(n.text.slice(0, 160)) + '</li>')); if (!li.length && p.st === 'doi') li.push('<li>Chỉ nét vẽ thay đổi</li>');
+    return '<div class="sh" data-s="' + i + '"><div class="row"><b class="grow">Sheet ' + (p.neu || p.old) + (p.old && p.neu && p.old !== p.neu ? ' <span class="muted small">(REV cũ là sheet ' + p.old + ')</span>' : '') + (t ? ' · ' + t : '') + '</b><button type="button" class="nop" data-v="' + i + '">Xem hình</button></div>' + (li.length ? '<ul>' + li.join('') + '</ul>' : '') + (p.marks && p.marks.length ? '<div class="small muted">Mã nằm cạnh chỗ sửa: ' + esc(p.marks.slice(0, 20).join(', ')) + '</div>' : '') + '<div class="pv"></div></div>'; }).join('') : '<div class="muted">Không thấy sheet nào có sửa.</div>') + (net.length ? '<div class="small muted" style="margin-top:8px">Sheet ' + net.map(p => p.neu).join(', ') + ' chỉ khác một hai nét lẻ, thường do in lại bản vẽ.</div>' : '');
+  X.L = L;
+}
+$('#sheets').onclick = async e => {
+  if (e.target.tagName === 'CANVAS') return void e.target.classList.toggle('big'); const b = e.target.closest('[data-v]'); if (!b) return; const p = X.L[+b.dataset.v], v = b.closest('.sh').querySelector('.pv'); if (v.innerHTML) { v.innerHTML = ''; b.textContent = 'Xem hình'; return; } b.disabled = true;
+  try { v.innerHTML = '<div class="pics"></div>'; if (p.old) await pic(v.firstChild, 'a', p.old, p.del.concat(p.inkDel), '#c62828', 'REV ' + (X.a.rev || 'cũ') + ', phần bị bỏ khoanh đỏ'); if (p.neu) await pic(v.firstChild, 'b', p.neu, p.add.concat(p.ink), '#1b7f3b', 'REV ' + (X.b.rev || 'mới') + ', phần thêm khoanh xanh'); b.textContent = 'Ẩn hình'; } catch (x) { v.innerHTML = '<div class="hint">Không vẽ được trang này: ' + esc(x.message || x) + '</div>'; }
+  b.disabled = false;
+};
+async function pic(box, k, n, B, color, cap) {
+  const pg = await X.docs[k].getPage(n), v1 = pg.getViewport({ scale: 1 }), sc = Math.min(2.2, 2600 / v1.width), vp = pg.getViewport({ scale: sc }), f = document.createElement('figure'), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; f.innerHTML = '<figcaption>' + esc(cap) + '. Bấm vào hình để phóng to.</figcaption>'; f.appendChild(c); box.appendChild(f);
+  const g = c.getContext('2d'); await pg.render({ canvasContext: g, viewport: vp }).promise; g.strokeStyle = color; g.lineWidth = 3; g.fillStyle = color + '22'; B.forEach(o => { const z = o.box, m = 5; g.beginPath(); g.rect((z[0] - m) * sc, (z[1] - m) * sc, (z[2] - z[0] + 2 * m) * sc, (z[3] - z[1] + 2 * m) * sc); g.fill(); g.stroke(); });
+}
+
+/* ---------- xuất Excel ---------- */
+$('#xls').onclick = async () => {
+  try {
+    const L = await xlsx(), wb = L.utils.book_new(), add = (n, h, r, w) => { const s = L.utils.aoa_to_sheet([h].concat(r)); s['!cols'] = w.map(x => ({ wch: x })); s['!autofilter'] = { ref: L.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: r.length, c: h.length - 1 } }) }; L.utils.book_append_sheet(wb, s, n); }, z = r => r ? [r.thk || '', SoRev.sizeOf(r), r.qty == null ? '' : r.qty, r.mat] : ['', '', '', ''];
+    add('Vật tư', ['Mã', 'Kết quả', 'Mô tả', 'Sheet', 'Dày cũ', 'Khổ cũ', 'SL cũ', 'Mác cũ', 'Dày mới', 'Khổ mới', 'SL mới', 'Mác mới', 'Khác nhau', 'Nesting, cắt', 'File nesting'], X.D.map(d => [d.item, LB[d.st], (d.b || d.a).desc, (d.b || d.a).sheet].concat(z(d.a), z(d.b), [notesOf(d).join('; '), d.tt, d.nest.map(n => n.f.name).filter((v, i, a) => a.indexOf(v) === i).join('; ')])), [10, 11, 34, 7, 8, 16, 7, 12, 8, 16, 7, 12, 46, 40, 44]);
+    add('Sheet có sửa', ['Sheet mới', 'Sheet cũ', 'Phần thêm', 'Phần bỏ', 'Mã cạnh chỗ sửa'], X.P.filter(p => p.st !== 'giong' && p.st !== 'net').map(p => [p.neu || '', p.old || '', p.add.map(n => n.text).join('\n') || (p.st === 'them' ? 'Sheet mới' : 'Nét vẽ'), p.del.map(n => n.text).join('\n'), (p.marks || []).join(', ')]), [10, 10, 70, 50, 40]);
+    if (X.n.length) add('Nesting', ['File', 'Ngày', 'Chi tiết', 'Dài', 'Rộng', 'Đã xếp', 'Cần', 'Mã bản vẽ', 'Tấm đã cắt'], X.n.flatMap(f => f.parts.map(p => [f.name, dmy(f.date), p.name, p.a, p.b, p.got, p.need, (p.hit || []).filter((v, i, a) => a.indexOf(v) === i).join(', '), f.cut ? f.cut.cut + '/' + f.cut.need : ''])), [44, 12, 40, 10, 10, 8, 8, 24, 12]);
+    L.writeFile(wb, ('Doi chieu REV ' + (X.b.dwg || '') + ' ' + (X.a.rev || '') + '-' + (X.b.rev || '')).replace(/[\\/:*?"<>|]+/g, '_') + '.xlsx');
+  } catch (e) { say('Chưa xuất được Excel: ' + (e.message || e)); }
+};
+draw();
+})();
+</script>
+</body>
+</html>

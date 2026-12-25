@@ -263,7 +263,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">▦ WELD MAP GENERATOR<small>v2.53 · HTML · JEN-AEC-TP · CAD</small></div>
+  <div class="brand">▦ WELD MAP GENERATOR<small>v2.54 · HTML · JEN-AEC-TP · CAD</small></div>
   <div class="mode">ĐẦU VÀO: <b>BẢN VẼ KẾT CẤU AFC (PDF)</b> → ĐẦU RA: <b>WELD MAP PDF + BẢNG WELD MAP (EXCEL)</b></div>
   <div class="act">
     <span id="rsBadge" class="rs proposed" style="display:none"></span>
@@ -500,7 +500,7 @@
 
 <script src="js/15_v2.23_bom_from_afc.js?v=6be8f8a3"></script>
 
-<script src="js/16_v2.24_mo_ban_ve_afc_moi.js?v=e6a6164f"></script>
+<script src="js/16_v2.24_mo_ban_ve_afc_moi.js?v=6adb140f"></script>
 
 <script src="js/17_v2.27_bang_thep_hinh_ong_chi.js?v=efbbec42"></script>
 <script src="js/18_v2.28_kich_thuoc_han_tu_suy.js?v=b0401154"></script>
@@ -563,7 +563,7 @@ main{padding:8px 10px}
 .swatch{width:18px;height:18px;min-height:0;padding:0;border-radius:3px;border:1px solid #888}
 </style>
 <script src="js/25_v2.29_material_bom.js?v=81921bf2"></script>
-<script src="js/26_core_state_render.js?v=67bdf8d8"></script>
+<script src="js/26_core_state_render.js?v=2fbaca48"></script>
 <script src="js/27_weld_map_table_rows_referenc.js?v=0dc25c14"></script>
 <script src="js/28_navigation.js?v=dda49275"></script>
 <script>
@@ -603,8 +603,11 @@ main{padding:8px 10px}
 <script src="js/50_v2.50.6_xac_nhan_tat_ca_gon_bang_d.js?v=8858e0b9"></script>
 <script src="js/51_v2.51_ngoac_trung.js?v=80786dcb"></script>
 <script src="js/52_v2.53_wps_nhieu_trong_dong.js?v=b0832a3e"></script>
+<script src="js/53_v2.54_wps_tu_o_o.js?v=fd3385d7"></script>
 
 <script>window.__JOB_TOOL={id:'weld-map',name:'Weld Map',openPdf:function(b,n){if(typeof afcOpenNew==='function')return afcOpenNew(b,n);var i=document.getElementById('inPdf'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){return window.saveProject({saveAs:true})},open:function(){return window.openProject()},ready:function(){return typeof window.openProject==='function'},hint:'Sau khi lưu hoặc mở từ Job, bấm Lưu dự án / Ctrl+S trong Weld Map sẽ ghi đè thẳng vào file trong Job.'};</script>
+<script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
+<script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.
