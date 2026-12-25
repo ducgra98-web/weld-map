@@ -2099,6 +2099,16 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     return { sec: { f, d }, len };
   };
 
+  // ngày của báo cáo: ghi ở tên file (…_18-12-26.xlsm), không có thì lấy ngày nhập / xuất mới nhất trong sheet
+  const okDay = t => t > 1577836800000 && t < Date.now() + 86400000;
+  MRS.nameDate = function (name) {
+    let best = 0; const s = String(name || ''), add = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; const t = new Date(y, m - 1, d); if (m >= 1 && m <= 12 && t.getDate() === d && okDay(+t)) best = Math.max(best, +t); };
+    s.replace(/(?:^|\D)(20\d\d)[-._ ](\d{1,2})[-._ ](\d{1,2})(?!\d)/g, (m, y, mo, d) => add(y, mo, d)); if (best) return best;
+    s.replace(/(?:^|\D)(\d{1,2})[-._ ](\d{1,2})[-._ ](20\d\d|\d\d)(?!\d)/g, (m, d, mo, y) => add(y, mo, d)); if (best) return best;
+    s.replace(/(?:^|\D)(\d\d)(\d\d)(20\d\d)(?!\d)/g, (m, d, mo, y) => add(y, mo, d)); return best;
+  };
+  MRS.cellDate = v => { const n = num(v); if (n == null || n < 43831 || n > 80000) return 0; const u = new Date(Math.round((n - 25569) * 86400000)), t = +new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()); return okDay(t) ? t : 0; };
+
   // sheet Main input → các dòng nhập kho của thép hình (dòng xuất kho và dòng AB trống bị bỏ)
   MRS.readMain = function (sheets) {
     for (const sh of sheets || []) {
@@ -2107,7 +2117,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
         const r = rows[i] || [], fc = re => r.findIndex(c => re.test(T(c)));
         if (fc(/heat/i) < 0) continue;
         const main = /main\s*input/i.test(sh.name);
-        const c = { type: fc(/^type$/i), desc: fc(/descr/i), grade: fc(/material\s*grade/i), s1: fc(/^size\s*1$/i), s2: fc(/^size\s*2$/i), s3: fc(/^size\s*3$/i), mrir: fc(/^mrir/i), unit: fc(/^unit$/i), qty: fc(/q\.?\s*ty.*(rec|iss)/i), bal: fc(/^balance$/i), job: fc(/^job\s*no/i) };
+        const c = { type: fc(/^type$/i), desc: fc(/descr/i), grade: fc(/material\s*grade/i), s1: fc(/^size\s*1$/i), s2: fc(/^size\s*2$/i), s3: fc(/^size\s*3$/i), mrir: fc(/^mrir/i), unit: fc(/^unit$/i), qty: fc(/q\.?\s*ty.*(rec|iss)/i), bal: fc(/^balance$/i), job: fc(/^job\s*no/i), day: fc(/rec.*iss.*date/i) };
         if (c.bal < 0 && main && r.length > 27) c.bal = 27; if (c.job < 0 && main && r.length > 31) c.job = 31;
         if (c.desc < 0 || c.job < 0 || c.bal < 0) continue;
         return MRS.rowsToLots(sh.name, rows, i, c);
@@ -2116,11 +2126,12 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     return null;
   };
   MRS.rowsToLots = function (sheet, rows, hdr, c) {
-    const at = (r, k) => c[k] >= 0 ? r[c[k]] : '', lots = [], jobs = {}; let unread = 0;
+    const at = (r, k) => c[k] >= 0 ? r[c[k]] : '', lots = [], jobs = {}; let unread = 0, day = 0;
     for (let i = hdr + 1; i < rows.length; i++) {
       const r = rows[i]; if (!r) continue;
       const desc = T(at(r, 'desc')), jr = T(at(r, 'job')); if (!desc) continue;
       const jk = jr ? MRS.jobKey(at(r, 'job')) : ''; if (jk) jobs[jk] = (jobs[jk] || 0) + 1;
+      day = Math.max(day, MRS.cellDate(at(r, 'day')));
       const bal = num(at(r, 'bal')); if (bal == null) continue;              // AB trống = không có vật tư (cũng là dòng xuất kho)
       const type = T(at(r, 'type')); if (!MRS.isBar(type, desc)) continue;
       const p = MRS.parseDesc(desc, type, at(r, 's1'), at(r, 's2')), odd = [];
@@ -2141,7 +2152,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const bars = q => q == null ? null : perM ? (len ? Math.floor(q * 1000 / len + 1e-6) : null) : q;
       lots.push({ row: i + 1, desc, job: jk, jl: jr !== jk ? jr : '', sec: p.sec, gr, len: len || null, rec: bars(rec), bal: bars(bal), mrir: T(at(r, 'mrir')), odd: odd.length ? odd.join('; ') : '' });
     }
-    return { sheet, lots, jobs, unread };
+    return { sheet, lots, jobs, unread, day };
   };
 
   // Job đang làm: người dùng chọn → Job No. ở bước B → tên dự án. Chỉ nhận Job có trong cột JOB NO của MR.
@@ -3948,8 +3959,8 @@ UI.prfEdit = (item, f, v) => {
 UI.prfKgm = (key, v) => { const P = PRFS(); if (v === '' ) delete P.catalogue[key]; else if (!(+v > 0)) { toast('kg/m must be greater than 0 — value not saved'); delete P.catalogue[key]; } else P.catalogue[key] = +v; VIEWS.profile(); renderNav(); };
 UI.prfEnd = (item, side, v) => { const P = PRFS(); P.endCuts[item] = Object.assign(P.endCuts[item] || {}, { [side]: v }); };
 /* ---------- MR Kho Job → dài cây của từng nhóm thép hình ---------- */
-const MRB = { cur: null, state: 'idle', msg: '', skipped: [] };          // cur = { id, name, saved, src, lots, jobs, unread }
-const MRB_LS = 'steelcut-mr1';
+const MRB = { cur: null, state: 'idle', msg: '', skipped: [], older: [], gone: false };          // cur = { k, name, saved, src, rd: ngày báo cáo, lots, jobs, unread }
+const MRB_LS = 'steelcut-mr2';
 const mrDate = t => t ? new Date(t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
 const mrLoad = () => { try { return JSON.parse(localStorage.getItem(MRB_LS) || 'null') || {}; } catch (e) { return {}; } };
 const mrStore = o => { try { localStorage.setItem(MRB_LS, JSON.stringify(o)); } catch (e) { } };
@@ -3992,39 +4003,47 @@ const MRK = {
   async list() {
     const fs = new Map(), c = MRK.cfg(); let err = '';
     (await MRK.local()).forEach(f => fs.set(f.id, Object.assign({}, f, { here: !!f.data && !f.remote })));
-    if (c) try { const r = await MRK.get(c, 'index.json'); if (r.ok) Object.values((await r.json()).files || {}).forEach(f => { if (f.tool !== 'mr') return; const l = fs.get(f.id); if (!l) fs.set(f.id, Object.assign({}, f)); else if (!l.dirty && (f.saved || 0) > (l.saved || 0)) fs.set(f.id, Object.assign({}, f)); else l.path = l.path || f.path; }); else if (r.status !== 404 || !fs.size) err = 'Kho Job chung trả lỗi ' + r.status; } catch (e) { err = 'không nối được Kho Job chung'; }
+    if (c) try { const r = await MRK.get(c, 'index.json'); if (r.ok) { const cf = (await r.json()).files || {}; [...fs.values()].forEach(f => { if (!cf[f.id] && !f.here) fs.delete(f.id); }); Object.values(cf).forEach(f => { if (f.tool !== 'mr') return; const l = fs.get(f.id); if (!l) fs.set(f.id, Object.assign({}, f)); else if (!l.dirty && (f.saved || 0) > (l.saved || 0)) fs.set(f.id, Object.assign({}, f)); else l.path = l.path || f.path; }); } else if (r.status !== 404 || !fs.size) err = 'Kho Job chung trả lỗi ' + r.status; } catch (e) { err = 'không nối được Kho Job chung'; }
     return { files: [...fs.values()].sort((a, b) => (b.saved || 0) - (a.saved || 0)), err };
   },
   async buf(f) { if (f.here) return f.data.arrayBuffer(); const c = MRK.cfg(); if (!c) throw new Error('Kho Job chung đang tắt'); const r = await MRK.get(c, f.path || 'jobs/' + f.job + '/mr/' + f.id + '.' + (f.ext || 'xlsx')); if (!r.ok) throw new Error('không tải được (' + r.status + ')'); return r.arrayBuffer(); }
 };
-const mrUse = (meta, M) => { MRB.cur = Object.assign({}, meta, { lots: M.lots, jobs: M.jobs, unread: M.unread }); };
+/* luôn dùng MR mới nhất: so theo ngày của báo cáo (tên file, hoặc dòng nhập / xuất mới nhất), không theo ngày lưu; cùng ngày thì lấy file lưu sau.
+   Biên bản MRIR lẻ không có sheet Main input nên không được tính là MR. */
+const mrMake = (meta, M) => { const nd = MRS.nameDate(meta.name); return Object.assign({}, meta, { rd: nd || M.day || 0, rdBy: nd ? 'tên file' : M.day ? 'dòng nhập / xuất mới nhất' : '', lots: M.lots, jobs: M.jobs, unread: M.unread }); };
+const mrNewer = (a, b) => !b || (a.rd || 0) > (b.rd || 0) || ((a.rd || 0) === (b.rd || 0) && (a.saved || 0) >= (b.saved || 0));
 async function mrRead(force) {
-  if (MRB.state === 'busy') return; MRB.state = 'busy'; MRB.msg = ''; MRB.skipped = [];
-  const c0 = mrLoad(), bad = force ? {} : c0.bad || {}; if (!MRB.cur && c0.mr) MRB.cur = c0.mr;
+  if (MRB.state === 'busy') return; MRB.state = 'busy'; MRB.msg = ''; MRB.skipped = []; MRB.older = [];
+  const c0 = mrLoad(), bad = force ? {} : c0.bad || {}, days = force ? {} : c0.days || {}; if (!MRB.cur && c0.mr) MRB.cur = c0.mr;
   mrBar();
   try {
     if (!/^https?:/.test(location.protocol)) { MRB.msg = 'Tool đang mở từ file trên máy nên không thấy Kho Job.'; }
     else {
-      const L = await MRK.list(); let ok = false; if (L.err) MRB.msg = L.err.charAt(0).toUpperCase() + L.err.slice(1) + '.';
+      const L = await MRK.list(); if (L.err) MRB.msg = L.err.charAt(0).toUpperCase() + L.err.slice(1) + '.';
+      let best = c0.mr && c0.mr.src === 'máy' ? c0.mr : null, fail = false; const seen = [], keep = c0.mr && !force ? c0.mr : null; if (keep && L.files.some(f => f.id + '|' + (f.saved || 0) === keep.k)) best = mrNewer(keep, best) ? keep : best;
+      const see = m => { seen.push({ k: m.k, name: m.name, rd: m.rd }); if (mrNewer(m, best)) best = m; };
       for (const f of L.files) {
         const k = f.id + '|' + (f.saved || 0);
         if (bad[k]) { MRB.skipped.push(f); continue; }
-        if (!force && c0.mr && c0.mr.k === k) { MRB.cur = c0.mr; ok = true; break; }
-        if (c0.mr && c0.mr.src === 'máy' && (c0.mr.saved || 0) > (f.saved || 0)) { MRB.cur = c0.mr; ok = true; break; }   // file vừa mở từ máy mới hơn file ở Kho Job
-        let M = null; try { M = /\.xls$/i.test(f.name || '') ? null : await mrParse(await MRK.buf(f)); } catch (e) { MRB.msg = 'Chưa đọc được ' + f.name + ': ' + (e.message || e) + '.'; continue; }
+        if (keep && keep.k === k) { see(keep); continue; }
+        if (days[k] != null && best && best.lots && !mrNewer({ rd: days[k], saved: f.saved }, best)) { seen.push({ k, name: f.name, rd: days[k] }); continue; }   // đã biết là cũ hơn, khỏi tải lại
+        let M = null; try { M = /\.xls$/i.test(f.name || '') ? null : await mrParse(await MRK.buf(f)); } catch (e) { fail = true; MRB.msg = 'Chưa đọc được ' + f.name + ': ' + (e.message || e) + '.'; continue; }
         if (!M) { bad[k] = 1; MRB.skipped.push(f); continue; }
-        mrUse({ k, name: f.name, saved: f.saved, src: 'Kho Job' }, M); ok = true; break;
+        const m = mrMake({ k, name: f.name, saved: f.saved, src: 'Kho Job' }, M); days[k] = m.rd; see(m);
       }
-      if (!ok && !L.files.length && !L.err) MRB.msg = 'Kho Job chưa có file MR.';
+      if (best) { if (!(L.err || fail) || mrNewer(best, MRB.cur)) MRB.cur = best; }
+      else if (L.files.length && !L.err && !fail && MRB.cur && MRB.cur.src === 'Kho Job') MRB.gone = true;   // file MR đã bị thay hoặc xóa khỏi Kho Job: vẫn dùng số liệu đã đọc, có ghi rõ
+      MRB.older = seen.filter(x => MRB.cur && x.k !== MRB.cur.k);
+      if (!L.files.length && !L.err) MRB.msg = 'Kho Job chưa có file MR.';
     }
   } catch (e) { MRB.msg = 'Chưa đọc được MR: ' + (e.message || e) + '.'; }
-  MRB.state = 'done'; mrStore({ mr: MRB.cur, bad });
+  MRB.state = 'done'; mrStore({ mr: MRB.cur, bad, days });
   if (ST.view === 'profile') VIEWS.profile(); else mrSync();
 }
 UI.mrReload = () => mrRead(true);
 UI.mrFile = async f => {
   if (!f) return; toast('Đang đọc ' + f.name + '…'); await new Promise(r => setTimeout(r, 30));
-  try { const M = await mrParse(await f.arrayBuffer()); if (!M) { toast('⚠ File này không có sheet Main input (hoặc thiếu cột JOB NO, BALANCE)'); return; } mrUse({ k: 'local|' + f.name + '|' + f.lastModified, name: f.name, saved: Date.now(), fdate: f.lastModified, src: 'máy' }, M); MRB.msg = ''; MRB.skipped = []; MRB.state = 'done'; const c0 = mrLoad(); mrStore({ mr: MRB.cur, bad: c0.bad || {} }); log('MR ' + f.name + ': đọc ' + M.lots.length + ' dòng nhập kho thép cây'); VIEWS.profile(); }
+  try { const M = await mrParse(await f.arrayBuffer()); if (!M) { toast('⚠ File này không có sheet Main input (hoặc thiếu cột JOB NO, BALANCE)'); return; } const m = mrMake({ k: 'local|' + f.name + '|' + f.lastModified, name: f.name, saved: Date.now(), src: 'máy' }, M), c = MRB.cur; if (c && (c.rd || 0) > (m.rd || 0)) { log('MR ' + f.name + ' (' + mrDate(m.rd) + ') cũ hơn MR đang dùng (' + mrDate(c.rd) + ') nên không đổi'); toast('⚠ File này là MR ngày ' + mrDate(m.rd) + ', cũ hơn MR đang dùng ngày ' + mrDate(c.rd) + '. Tool giữ MR mới nhất.'); return; } MRB.cur = m; MRB.msg = ''; MRB.gone = false; MRB.state = 'done'; const c0 = mrLoad(); mrStore({ mr: m, bad: c0.bad || {}, days: c0.days || {} }); log('MR ' + f.name + ': đọc ' + M.lots.length + ' dòng nhập kho thép cây'); VIEWS.profile(); }
   catch (e) { toast('⚠ Không đọc được file Excel: ' + (e.message || e)); }
 };
 UI.mrJob = v => { PRFS().mrJob = v; VIEWS.profile(); };
@@ -4032,21 +4051,22 @@ UI.mrJob = v => { PRFS().mrJob = v; VIEWS.profile(); };
 function mrSync(rows) {
   const P = PRFS(), M = MRB.cur; if (!M || !ST.A) return;
   if (MRB.state !== 'done' && P.mrAuto && P.mrAuto.k !== M.k) return;          // chưa đọc xong Kho Job: giữ kết quả lưu trong dự án
-  if (P.mrAuto && P.mrAuto.k !== M.k && !(M.saved >= P.mrAuto.saved)) return;   // dự án đã ghép với MR mới hơn file máy này đang có
+  if (P.mrAuto && P.mrAuto.k !== M.k && !mrNewer(M, P.mrAuto)) return;   // dự án đã ghép với MR mới hơn file máy này đang có
   const J = MRS.findJob(M, P.mrJob, ST.S.tb && ST.S.tb.jobNo, ST.name);
-  P.mrAuto = { k: M.k, name: M.name, saved: M.saved, fdate: M.fdate, src: M.src, job: J.job, from: J.from || '', miss: J.miss || '', g: J.job ? MRS.match(M, J.job, rows || PRF.rows(ST.A, ST.S, P)) : {} };
+  P.mrAuto = { k: M.k, name: M.name, saved: M.saved, rd: M.rd, rdBy: M.rdBy, src: M.src, job: J.job, from: J.from || '', miss: J.miss || '', g: J.job ? MRS.match(M, J.job, rows || PRF.rows(ST.A, ST.S, P)) : {} };
 }
 function mrBarHtml() {
   const P = PRFS(), A = P.mrAuto, M = MRB.cur, gs = A ? Object.values(A.g || {}) : [], got = gs.filter(g => g.L).length;
   const jobs = M ? Object.keys(M.jobs).sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })) : A && A.job ? [A.job] : [];
   let t;
-  if (A) t = `<b>${esc(A.name)}</b> <span class="mute">(${A.src === 'máy' ? 'mở từ máy, file ngày ' : 'Kho Job, lưu '}${mrDate(A.fdate || A.saved)})</span>`;
+  if (A) t = `<b>${esc(A.name)}</b> · <b>${A.rd ? 'ngày ' + mrDate(A.rd) : 'không rõ ngày'}</b> <span class="mute" title="Ngày báo cáo lấy theo ${esc(A.rdBy || '?')}. Có nhiều MR thì tool dùng file có ngày mới nhất.">(${A.src === 'máy' ? 'mở từ máy' : 'Kho Job'}${MRB.older.length ? ', mới nhất trong ' + (MRB.older.length + 1) + ' MR' : ''})</span>`;
   else t = MRB.state === 'busy' ? 'đang đọc Kho Job…' : '<b style="color:var(--warn)">chưa có MR</b>';
   const sel = A ? ` · Job <select onchange="UI.mrJob(this.value)" style="${A.job ? '' : 'border-color:var(--err)'}"><option value="">${A.job ? '' : '— chọn Job —'}</option>${jobs.map(j => `<option value="${esc(j)}" ${j === A.job ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>` : '';
   const sum = A && A.job ? ` <span class="mute">(theo ${esc(A.from)})</span> · tự lấy <b>${got}/${gs.length}</b> nhóm${got < gs.length ? ', còn lại điền tay' : ''}` : A ? ` <span style="color:var(--warn)">${A.miss ? 'MR không có Job ' + esc(A.miss) + '.' : 'Chưa biết Job của dự án này.'} Chọn Job để tool lấy dài cây, hoặc điền tay.</span>` : '';
-  const sk = MRB.skipped.length ? `<div style="color:var(--warn)">Bỏ qua ${MRB.skipped.map(f => '<b>' + esc(f.name) + '</b> (' + mrDate(f.saved) + ')').join(', ')} trong Kho Job vì không có sheet Main input.${A ? '' : ' Đưa file MATERIAL STOCK REPORT vào mục MR của Kho Job, hoặc mở file từ máy.'}</div>` : '';
+  const sk = MRB.skipped.length ? `<div style="color:var(--warn)">Bỏ qua ${MRB.skipped.map(f => '<b>' + esc(f.name) + '</b> (' + mrDate(f.saved) + ')').join(', ')} trong Kho Job vì không phải báo cáo tồn kho (không có sheet Main input).${A ? '' : ' Đưa file MATERIAL STOCK REPORT vào mục MR của Kho Job, hoặc mở file từ máy.'}</div>` : '';
+  const gn = MRB.gone ? '<div style="color:var(--warn)">File MR này không còn trong Kho Job, tool đang dùng số liệu đã đọc trước đó.</div>' : '';
   const ur = M && A && A.job && M.k === A.k ? M.lots.filter(l => !l.sec && l.job === A.job).length : 0;
-  return `<div class="row" style="gap:6px;align-items:center">📊 <b>MR:</b> ${t}${sel}${sum}<span style="flex:1"></span><button class="sm" onclick="UI.mrReload()" title="Đọc lại file MR mới nhất trong Kho Job. Ô bạn đã gõ giữ nguyên.">↻ Đọc lại MR</button><button class="sm" onclick="document.getElementById('mrfile').click()" title="Dùng file Excel MR trên máy, khi Kho Job chưa có">Mở file MR…</button><input type="file" id="mrfile" accept=".xlsx,.xlsm" style="display:none" onchange="UI.mrFile(this.files[0]);this.value=''"></div>${sk}${MRB.msg ? `<div style="color:var(--warn)">${esc(MRB.msg)}</div>` : ''}${ur ? `<div class="mute">${ur} dòng ống / thép cây của ${esc(A.job)} trong MR tool chưa đọc được tiết diện.</div>` : ''}`;
+  return `<div class="row" style="gap:6px;align-items:center">📊 <b>MR:</b> ${t}${sel}${sum}<span style="flex:1"></span><button class="sm" onclick="UI.mrReload()" title="Đọc lại file MR mới nhất trong Kho Job. Ô bạn đã gõ giữ nguyên.">↻ Đọc lại MR</button><button class="sm" onclick="document.getElementById('mrfile').click()" title="Dùng file Excel MR trên máy, khi Kho Job chưa có">Mở file MR…</button><input type="file" id="mrfile" accept=".xlsx,.xlsm" style="display:none" onchange="UI.mrFile(this.files[0]);this.value=''"></div>${sk}${gn}${MRB.msg ? `<div style="color:var(--warn)">${esc(MRB.msg)}</div>` : ''}${ur ? `<div class="mute">${ur} dòng ống / thép cây của ${esc(A.job)} trong MR tool chưa đọc được tiết diện.</div>` : ''}`;
 }
 function mrBar() { const b = $('#mrbar'); if (b) b.innerHTML = mrBarHtml(); }
 /* dòng giải thích dưới mỗi nhóm: lấy từ dòng nào của MR, Job nào, bao nhiêu cây, dòng gần giống nào không dùng */
