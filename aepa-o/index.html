@@ -34,7 +34,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.3 · chỉ đọc</small></div></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.3.1 · chỉ đọc</small></div></header>
 <main>
   <div class="bar" id="linkBar"></div>
   <div class="card">
@@ -208,7 +208,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     return segs;
   }
   async function readPages(name, buf, base) {
-    var pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise, pages = [];
+    var pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise, pages = [];
     for (var n = 1; n <= pdf.numPages; n++) {
       var page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), items = [];
       tc.items.forEach(function (it) {
@@ -317,7 +317,21 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     try { var P = await pos(say); o.po = P.list; if (P.bad) o.errors.push(P.bad + ' tệp hoặc thư mục PO không đọc được'); } catch (e2) { o.errors.push('PO: ' + String(e2 && e2.message || e2).slice(0, 160)); }
     say('Đọc xong lúc ' + hm(Date.now()) + (o.week ? ', ' + o.week.data.n + ' dòng báo cáo tuần' : '') + (o.po.length ? ', ' + o.po.length + ' PO' : '') + '.'); return o;
   }
-  window.__aoTest = { weekly: weekly, plist: plist, days: days, poName: poName };
+  window.__aoTest = { oldRevs: oldRevs, dwgKey: dwgKey, weekly: weekly, plist: plist, days: days, poName: poName };
+
+  /** Cùng một bản vẽ có nhiều REV hoặc nhiều tên (JEN2077-DES-0004_Rev3_AFC_Enclosure và JEN2077-DES-0004_Rev1_Enclosure): chỉ giữ REV mới nhất, nếu không tấm bị cộng hai lần. */
+  var REVRE = /[-_ (]*REV[-_ .]*([0-9]{1,2}|[A-H])(?![A-Za-z0-9])\)?/i;
+  function dwgKey(p) {
+    var n = String(p).split('\\').pop().replace(/\.pdf$/i, ''), m = REVRE.exec(n);
+    var k = n.replace(REVRE, ' ').toUpperCase().replace(/\(?\b20\d\d[._-]\d{1,2}[._-]\d{1,2}\b\)?/g, ' ').replace(/(^|[^A-Z])(AFC|ACF|IFC|IFF|FOR[ _-]*CONSTRUCTION)(?![A-Z])/g, '$1 ').replace(/[^A-Z0-9]+/g, '');
+    return { k: /JEN\d{4}/.test(k) && /\d{3}/.test(k.replace(/JEN\d{4}/, '')) ? k : '', r: !m ? -1 : /\d/.test(m[1]) ? +m[1] : (m[1].toUpperCase().charCodeAt(0) - 91) / 100 };
+  }
+  function oldRevs(paths, scan) {
+    var up = {}, best = {}, out = {}, all = paths.map(function (p) { return [p, 0, 0]; }).concat((scan || []).filter(function (f) { return /\.pdf$/i.test(f[0]) && !/ECR|ECN|WELD-?MAP|CUTTING|NESTING|SIGNED|SUPERSEDE|\\OLD\\/i.test(f[0]) && /AFC|IFC|IFF|-DFB-|-DES-|FOR\s*CONSTRUCTION/i.test(f[0]); }));
+    (scan || []).forEach(function (f) { up[String(f[0]).toUpperCase()] = f[2] || 0; });
+    all.forEach(function (f) { var x = dwgKey(f[0]); if (!x.k) return; var P = String(f[0]).toUpperCase(), t = up[P] || 0, c = best[x.k]; if (!c || x.r > c.r || (x.r === c.r && (t > c.t || (t === c.t && P < c.p)))) best[x.k] = { r: x.r, t: t, p: P }; });
+    paths.forEach(function (p) { var x = dwgKey(p); if (x.k && best[x.k].p !== String(p).toUpperCase()) out[p] = 1; }); return out;
+  }
 
   window.addEventListener('message', async function (e) {
     var d = e.data; if (!LINK.token || !d || typeof d !== 'object' || d.token !== LINK.token || !window.opener || e.source !== window.opener) return;
@@ -329,11 +343,11 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     if (e.origin !== LINK.origin) return;
     if (d.type === 'ao-watch') { (Array.isArray(d.watch) ? d.watch : []).forEach(function (p) { LINK.watch[String(p).toUpperCase()] = 1; }); return; }
     if (d.type === 'ao-nest') {
-      var P = (Array.isArray(d.paths) ? d.paths : []).filter(function (x) { return /\.pdf$/i.test(x); }).slice(0, 8), got = [], sum = 0, res = { type: 'ao-plates', id: String(d.id), job: String(d.job || ''), files: [], plates: [], skipped: [], error: '' };
+      var P = (Array.isArray(d.paths) ? d.paths : []).filter(function (x) { return /\.pdf$/i.test(x); }).slice(0, 8), old = oldRevs(P, ST.last && ST.last.files), nOld = 0, got = [], sum = 0, res = { type: 'ao-plates', id: String(d.id), job: String(d.job || ''), files: [], plates: [], skipped: [], error: '' };
       bar('', 'Đang đọc BOM của ' + (d.job || 'Job') + ' trong ' + P.length + ' bản vẽ, ngay trên máy này…');
-      for (var i = 0; i < P.length; i++) { try { var g = await fileAt(P[i]); if (sum + g.size > 60 * 1048576) { res.skipped.push(g.name); continue; } sum += g.size; got.push({ name: g.name, data: await g.arrayBuffer() }); res.files.push(g.name); } catch (x) { res.skipped.push(String(P[i]).split('\\').pop()); } }
-      if (!got.length) res.error = 'Không đọc được bản vẽ nào trên ổ O:.'; else try { res.plates = (await localBom(got)).slice(0, 600); if (!res.plates.length) res.error = 'Không thấy bảng BOM có tấm thép. Bản vẽ có thể là ảnh quét.'; } catch (x2) { res.error = 'Chưa đọc được BOM: ' + String(x2 && x2.message || x2).slice(0, 200); }
-      post(res); bar('ok', res.error ? (d.job || '') + ': ' + res.error : '✔ Đã đọc ' + res.plates.length + ' dòng tấm của ' + (d.job || '') + ' và chuyển danh sách sang AEPA. Bản vẽ vẫn ở máy này.'); return;
+      for (var i = 0; i < P.length; i++) { if (old[P[i]]) { nOld++; res.skipped.push(String(P[i]).split('\\').pop() + ' (REV cũ)'); continue; } try { var g = await fileAt(P[i]); if (sum + g.size > 60 * 1048576) { res.skipped.push(g.name); continue; } sum += g.size; got.push({ name: g.name, data: await g.arrayBuffer() }); res.files.push(g.name); } catch (x) { res.skipped.push(String(P[i]).split('\\').pop()); } }
+      if (!got.length && nOld === P.length) { /* cả nhóm là REV cũ: không phải lỗi */ } else if (!got.length) res.error = 'Không đọc được bản vẽ nào trên ổ O:.'; else try { res.plates = (await localBom(got)).slice(0, 600); if (!res.plates.length) res.error = 'Không thấy bảng BOM có tấm thép. Bản vẽ có thể là ảnh quét.'; } catch (x2) { res.error = 'Chưa đọc được BOM: ' + String(x2 && x2.message || x2).slice(0, 200); }
+      post(res); bar('ok', res.error ? (d.job || '') + ': ' + res.error : '✔ Đã đọc ' + res.plates.length + ' dòng tấm của ' + (d.job || '') + ' và chuyển danh sách sang AEPA' + (nOld ? ', bỏ ' + nOld + ' bản vẽ REV cũ' : '') + '. Bản vẽ vẫn ở máy này.'); return;
     }
     if (d.type === 'ao-info') {
       if (!ST.ok || ST.info) return post({ type: 'ao-data', busy: true, errors: [] }); ST.info = true; bar('', 'Đang đọc báo cáo tuần, List dự án và PO, ngay trên máy này…');

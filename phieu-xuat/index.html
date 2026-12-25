@@ -1252,7 +1252,7 @@ function pdfLib(){if(pdfReady)return pdfReady;return pdfReady=(async()=>{
   if(used!==PDFCDN.pdf){try{await loadScript(relU('../weld-map/lib/pdf.worker.b64.js'));L.GlobalWorkerOptions.workerSrc=URL.createObjectURL(new Blob([atob(window.__PDF_WORKER_B64__||'')],{type:'text/javascript'}))}catch(e){L.GlobalWorkerOptions.workerSrc=PDFCDN.pdfW}}
   else L.GlobalWorkerOptions.workerSrc=PDFCDN.pdfW;
   return L})().catch(e=>{pdfReady=null;throw e})}
-async function pdfPages(buf){const L=await pdfLib();const doc=await L.getDocument({data:new Uint8Array(buf)}).promise;const pages=[];
+async function pdfPages(buf){const L=await pdfLib();const doc=await L.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise;const pages=[];
   for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i);const tc=await p.getTextContent();pages.push({items:tc.items.map(t=>({str:t.str,x:t.transform[4],y:t.transform[5],w:t.width}))})}
   try{doc.destroy()}catch(e){}return pages}
 const gradeKey=g=>String(g||'').toUpperCase().replace(/ASTM|A240|GR\.?|\bTP|\bSUS|\bSS(?=\d)|TYPE/g,' ').replace(/[^A-Z0-9\/]/g,'');

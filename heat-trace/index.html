@@ -1058,7 +1058,7 @@ async function review(name,res,pages,src){const rows=res.rows;
     [{label:'Nhập các dòng đã chọn',cls:'pri',value:b=>{const no=b.querySelector('#mvNo').value.trim();const out=rows.map(r=>({...r}));
         b.querySelectorAll('input[data-i]').forEach(x=>{const r=out[+x.dataset.i];if(x.dataset.k==='on')r.on=x.checked;else r[x.dataset.k]=x.value.trim()});return {no,rows:out.filter(r=>r.on!==false)}}},{label:'Huỷ',value:null}],true)}
 
-async function read(file){const L=await pdfLib();const buf=await file.arrayBuffer();const pdf=await L.getDocument({data:new Uint8Array(buf)}).promise;
+async function read(file){const L=await pdfLib();const buf=await file.arrayBuffer();const pdf=await L.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise;
   const pages=await pickPages(pdf,file.name);if(!pages||!pages.length)return null;
   const list=[];const t0=Date.now();secondLook.prev=null;lineCells.specCol=-1;
   for(let k=0;k<pages.length;k++){prog((k+.2)/(pages.length+.5),`Đang đọc trang ${pages[k]} (${k+1}/${pages.length})…`);

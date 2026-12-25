@@ -657,7 +657,24 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     }
     return hrows.concat(rows);
   };
+  // JEN2077-DES-0004: the bolt table, the revision block and the title block stand right beside / between the MTO rows.
+  // A row of another table caught in the band is dropped (it has its own unit or is a bolt line off this row's baseline)…
+  SPC.onRow = (mark, t) => Math.abs(t.y - mark.y) <= Math.max(2.5, (mark.size || 7) * 0.4);
+  SPC.ownRow = function (mark, band) {
+    const own = band.filter(t => SPC.onRow(mark, t)), off = band.filter(t => !SPC.onRow(mark, t));
+    if (!off.some(t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg|inch|BOLT|NUT|WASHER|SCREW)$/i.test(t.s))) return band;
+    const unit = own.some(t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg)$/i.test(t.s)), dim = own.some(t => /^(?:Ø|DIA)?\d+(?:\.\d+)?(?:[X×x*]\d+(?:\.\d+)?)?$/.test(t.s));
+    return unit && dim ? own : band;
+  };
+  // …and the grade is only the text run that starts the material column, on this row's baseline
+  SPC.ownMaterial = function (mark, after) {
+    const own = after.filter(t => SPC.onRow(mark, t)); if (!own.length) return after;
+    const out = [own[0]];
+    for (let i = 1; i < own.length; i++) { const p = own[i - 1]; if (own[i].x - (p.x + p.s.length * p.size * 0.55) > Math.max(14, p.size * 2.5)) break; out.push(own[i]); }
+    return out;
+  };
   SPC.parseMTORow = function (mark, band, pg, tb, S) {
+    band = SPC.ownRow(mark, band);
     const r = { item: mark.s, page: pg.page, sheet: tb.sheet, drawingNo: tb.drawingNo, rev: tb.rev, x: mark.x, y: mark.y, raw: band.map(t => t.s).join(' '), issues: [] };
     const isUnit = t => /^(Sq\.?mm|mm2?|m2?|No'?s?\.?|NOS|EA|PCS|kg)$/i.test(t.s);
     const isDim = t => /^(?:Ø|DIA)?\s*\d+(?:\.\d+)?(?:\s*[X×x*]\s*\d+(?:\.\d+)?)?$/.test(t.s);
@@ -678,7 +695,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     const descEnd = qtok ? qtok.x : dims ? dims.x : (ui >= 0 ? band[ui].x : Infinity);
     r.desc = band.filter(t => t.x < descEnd - 1).map(t => t.s).join(' ').replace(/(\d)\s*THK/i, '$1 THK');
     const after = ui >= 0 ? band.slice(ui + 1) : [];
-    r.material = after.map(t => t.s).join(' ').trim();
+    r.material = SPC.ownMaterial(mark, after).map(t => t.s).join(' ').trim();
     const tm = r.desc.match(/(\d+(?:\.\d+)?)\s*THK/i); r.thk = tm ? +tm[1] : null;
     if (r.qty == null) r.issues.push('Quantity not readable in AFC MTO row');
     if (!dims) r.issues.push('Dimension not readable in AFC MTO row');
@@ -686,7 +703,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     return r;
   };
   SPC.classifyMTO = function (r, S) {
-    const d = (r.desc || '').toUpperCase(), mat = (r.material || '').toUpperCase();
+    const d = (r.desc || '').toUpperCase().replace(/\bCAP\s+(?=PLATE\b|PL\b)/g, ''), mat = (r.material || '').toUpperCase(); // "6 THK CAP PLATE" is a cut plate, not a pipe cap
     if (new RegExp(S.profileRe, 'i').test(d)) return { plate: false, why: 'Steel profile / pipe section' };
     if (new RegExp('\\b(' + S.excludeWords + ')', 'i').test(d)) return { plate: false, why: 'Non-plate item (' + (d.match(new RegExp(S.excludeWords, 'i')) || [''])[0] + ')' };
     if (new RegExp(S.nonSteelMaterials, 'i').test(mat)) return { plate: false, why: 'Non-steel material' };
@@ -3040,7 +3057,7 @@ UI.go = function (v) { ST.view = v; renderNav(); $('#vtitle').textContent = NAV.
 const MUL = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
 async function readPDF(file, base) {
   const buf = await file.arrayBuffer(); FILEBYTES[file.name] = buf.slice(0);
-  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise; PDFDOCS[file.name] = pdf;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; PDFDOCS[file.name] = pdf;
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
     const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 });
@@ -4294,7 +4311,7 @@ UI.openProjectDlg = async function () {
 async function loadSnapshot(d) {
   Object.assign(ST, { name: d.name, files: d.files, pages: d.pages, plates: d.plates, dxfPlates: d.dxfPlates || [], S: Object.assign(SPC.defaultSettings(), d.S), log: d.log || [], approver: d.approver || '', nest: null });
   for (const k in PDFDOCS) delete PDFDOCS[k];
-  if (d.bytes) for (const [n, b] of Object.entries(d.bytes)) { FILEBYTES[n] = b; try { PDFDOCS[n] = await pdfjsLib.getDocument({ data: new Uint8Array(b.slice(0)) }).promise; } catch (e) { } }
+  if (d.bytes) for (const [n, b] of Object.entries(d.bytes)) { FILEBYTES[n] = b; try { PDFDOCS[n] = await pdfjsLib.getDocument({ data: new Uint8Array(b.slice(0)), isEvalSupported: false }).promise; } catch (e) { } }
   const hasVec = ST.pages.some(p => p.segs && p.segs.length);
   ST.A = ST.pages.length ? SPC.analyse(ST.pages, ST.S) : null;
   if (ST.A && hasVec) ST.plates = SPC.buildPlates(ST.A, ST.S, ST.plates); // full project: rebuild, locked/approved items kept
@@ -4659,7 +4676,7 @@ table.t tr:hover td{background:#20252e}
       try {
         setSync('⏳ Đang đồng bộ với GitHub…');
         var gi = await getIndex(), ix = gi.idx, changed = false, id;
-        if (gi.none && !ghCfg()) { lastPull = Date.now(); setSync('chưa có dữ liệu chung'); return false; }
+        if (gi.none && !ghCfg()) { lastPull = Date.now(); setSync('cần token để xem'); return false; }
         for (id in ix.deleted) {
           var t = ix.deleted[id], lj = await get('jobs', id), lf = await get('files', id);
           if (lj && (lj.updated || 0) <= t) { await delJobLocal(id); changed = true; }
@@ -4696,16 +4713,16 @@ table.t tr:hover td{background:#20252e}
   }
   function syncBar() {
     var c = rdCfg(), w = ghCfg();
-    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job chung trên GitHub' + (w ? '' : ' – máy này chỉ xem, muốn lưu lên chung thì bấm ⚙ nhập token') + '">☁ <b>' + esc(c.repo.split('/')[1] || c.repo) + '</b>' + (w ? '' : ' <i>(chỉ xem)</i>') + '</span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Cập nhật ngay">⟳</button>'
+    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job chung trên GitHub' + (w ? '' : ' – máy này chưa có token, muốn xem và lưu lên chung thì bấm ⚙ nhập token') + '">☁ <b>' + esc(c.repo.split('/')[1] || c.repo) + '</b>' + (w ? '' : ' <i>(chưa có token)</i>') + '</span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Cập nhật ngay">⟳</button>'
       : '<span>☁ Đã tắt Kho Job chung trên máy này</span>') + '<button class="ib" data-a="ghset" title="Cài đặt GitHub">⚙</button></div>';
   }
   function settings() {
     var c = JSON.parse(localStorage.getItem(GHK) || 'null') || {}; if (!c.repo) c.repo = DEF_REPO;
     var w = document.createElement('div'); w.id = 'fjxSetBg';
     w.innerHTML = '<div id="fjx" class="set"><div class="hd"><b>☁ Lưu Kho Job lên GitHub (dùng chung nhiều máy)</b><button data-x>✕</button></div><div class="bd">' +
-      '<div class="note">Không cần token vẫn <b>xem và mở</b> được Kho Job chung (repo Public). Chỉ máy nào cần <b>lưu lên</b> Kho Job chung mới nhập token. Token chỉ lưu trong trình duyệt của máy đó.</div>' +
+      '<div class="note">Kho Job chung để riêng tư, nên máy nào cần <b>xem</b> hoặc <b>lưu lên</b> đều phải nhập token. Token chỉ lưu trong trình duyệt của máy đó.</div>' +
       '<div class="frm"><label>Repo GitHub (chủ/tên)</label><input id="ghRepo" placeholder="vd: ducgra98-web/weld-map-jobs" value="' + esc(c.repo || '') + '">' +
-      '<label>Mã truy cập (token) – để trống nếu chỉ xem</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
+      '<label>Mã truy cập (token) – cần để xem và lưu</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
       '<label>Tên của bạn (hiện ở file đã lưu)</label><input id="ghUser" placeholder="vd: Giàu" value="' + esc(c.user || '') + '"></div>' +
       '<div class="mu" style="margin-top:8px">Tạo token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained token</a>, chọn <b>Only select repositories</b> = repo trên, quyền <b>Contents: Read and write</b>. Token chỉ lưu trên máy này, không gửi đi đâu ngoài GitHub.</div>' +
       '<div class="wait" id="ghMsg" style="display:none"></div></div>' +
@@ -4715,13 +4732,13 @@ table.t tr:hover td{background:#20252e}
     w.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = close; });
     w.addEventListener('mousedown', function (e) { if (e.target === w) close(); });
     var msg = function (m, ok) { var e = w.querySelector('#ghMsg'); e.style.display = 'flex'; e.innerHTML = m; e.style.background = ok ? '#1d3326' : ''; e.style.borderColor = ok ? '#2f5a3e' : ''; e.style.color = ok ? '#cfe9d6' : ''; };
-    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Xóa token trên máy này? Máy này vẫn xem được Kho Job chung nhưng không lưu lên được nữa.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
+    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Xóa token trên máy này? Máy này sẽ không xem và không lưu lên Kho Job chung được nữa.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
     w.querySelector('[data-ok]').onclick = async function () {
       var repo = w.querySelector('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
       var cfg = { repo: repo, token: w.querySelector('#ghTok').value.trim(), user: w.querySelector('#ghUser').value.trim(), api: c.api };
       if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) return msg('Repo phải dạng <b>chủ/tên</b>, vd ducgra98-web/weld-map-jobs');
       msg('⏳ Đang kiểm tra…');
-      if (!cfg.token) { localStorage.setItem(GHK, JSON.stringify(cfg)); lastPull = 0; await pull(true); msg(syncBad ? '✖ ' + esc(syncMsg) : '✔ Chế độ chỉ xem Kho Job chung <b>' + esc(repo) + '</b>', !syncBad); refresh(); if (!syncBad) setTimeout(close, 1200); return; }
+      if (!cfg.token) { localStorage.setItem(GHK, JSON.stringify(cfg)); lastPull = 0; await pull(true); var no = syncBad || /token/.test(syncMsg); msg(no ? '✖ ' + (syncBad ? esc(syncMsg) : 'Chưa nhập token nên chưa xem được Kho Job chung <b>' + esc(repo) + '</b>') : '✔ Chế độ chỉ xem Kho Job chung <b>' + esc(repo) + '</b>', !no); refresh(); if (!no) setTimeout(close, 1200); return; }
       try {
         var r = await gh('GET', null, null, false, cfg); if (!r.ok) throw await ghErr(r);
         var info = await r.json();
@@ -5185,7 +5202,7 @@ table.t tr:hover td{background:#20252e}
       };
       return at('', 0);
     }
-    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này lưu lên được, mọi người mở link đều xem được.' : rdCfg() ? 'Đang <b>xem</b> Kho Job chung (ai có link đều xem được). Job tạo trên máy này chỉ lưu ở máy này; muốn lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json (mở đúng công cụ), PDF (thêm vào Job) hoặc Excel (lưu vào MR) vào trang.</div>';
+    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này xem và lưu lên được. Kho để riêng tư, chỉ máy đã nhập token mới xem được.' : rdCfg() ? 'Máy này <b>chưa có token</b> nên chưa xem được Kho Job chung (kho để riêng tư). Job tạo trên máy này chỉ lưu ở máy này; muốn xem và lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json (mở đúng công cụ), PDF (thêm vào Job) hoặc Excel (lưu vào MR) vào trang.</div>';
     var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
     wire(el, null);
   }

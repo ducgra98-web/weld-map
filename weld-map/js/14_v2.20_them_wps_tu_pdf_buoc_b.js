@@ -25,7 +25,7 @@ const WPSPDF_LBL={no:'WPS No.',rev:'Rev',proc:'Process',pqr:'PQR',std:'Standard'
 /* chữ trong PDF -> [{p,x,y,w,h,s}] theo hệ toạ độ trang đã xoay (y từ trên xuống, y = đường chân chữ) */
 async function wpsPdfItems(bytes){
   if(typeof setupPdfJs==='function')setupPdfJs();
-  const doc=await pdfjsLib.getDocument({data:bytes.slice(0)}).promise,out=[];
+  const doc=await pdfjsLib.getDocument({data:bytes.slice(0),isEvalSupported:false}).promise,out=[];
   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:1}),tc=await pg.getTextContent();
     tc.items.forEach(t=>{if(!t.str||!t.str.trim())return;const m=pdfjsLib.Util.transform(vp.transform,t.transform);
       const rot=Math.abs(m[1])>Math.abs(m[0]),h=Math.hypot(m[2],m[3])||t.height||7;

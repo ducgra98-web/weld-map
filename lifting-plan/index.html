@@ -2730,7 +2730,7 @@ async function readJobPdf(file) {
   if (!window.pdfjsLib) { toast('Chưa tải được pdf.js (cần internet lần đầu)'); return; }
   try {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
     const pages = [];
     for (let i = 1; i <= Math.min(doc.numPages, 40); i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); pages.push(Object.assign(tq(pg, tc), { page: i, text: tc.items.map(x => x.str).join('\n'), items: tc.items.map(x => ({ s: x.str, a: Math.atan2(x.transform[1], x.transform[0]) * 180 / Math.PI, x: x.transform[4], y: x.transform[5] })) })); }
     const cd = mkClientDwg(file.name, pages, await pdfPageImages(doc));
@@ -2778,7 +2778,7 @@ async function loadClientPdf(file) {
   if (!window.pdfjsLib) { toast('Chưa tải được pdf.js (cần internet lần đầu)'); return; }
   try {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
     const pages = [];
     for (let i = 1; i <= Math.min(doc.numPages, CD_MAXPG); i++) { const pg = await doc.getPage(i), tc = await pg.getTextContent(); pages.push(Object.assign(tq(pg, tc), { page: i, text: tc.items.map(x => x.str).join(' ') })); }
     setClientDwg(mkClientDwg(file.name, pages, await pdfPageImages(doc)));
@@ -3775,7 +3775,7 @@ async function readPdfInput(file) {
   if (!window.pdfjsLib) { toast('Chưa tải được pdf.js (cần internet lần đầu)'); return; }
   try {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
     const pages = [];
     for (let i = 1; i <= Math.min(doc.numPages, 40); i++) { const pg = await doc.getPage(i); const tc = await pg.getTextContent(); pages.push({ page: i, text: tc.items.map(x => x.str).join(' ') }); }
     const C = LP.parseInputText(pages);

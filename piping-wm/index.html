@@ -4168,7 +4168,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     return n;
   }
   async function pdfTextPages(bytes) {
-    const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), verbosity: 0 }).promise;
+    const doc = await pdfjsLib.getDocument({ data: bytes.slice(0), verbosity: 0, isEvalSupported: false }).promise;
     const pages = [];
     for (let p = 1; p <= doc.numPages; p++) { const pg = await doc.getPage(p); pages.push({ num: p, view: pg.view, items: (await pg.getTextContent()).items }); }
     doc.destroy();
@@ -4535,7 +4535,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   $('hUndo').onclick = undo; $('hRedo').onclick = redo;
 
   /* ---------- 3D view: CAD conversion of the source pages + view pick + placement in the frame ---------- */
-  async function pdfDoc(name) { if (!S.pdfDocs.has(name)) S.pdfDocs.set(name, pdfjsLib.getDocument({ data: S.drawings.get(name).bytes.slice(0), verbosity: 0 }).promise); return S.pdfDocs.get(name); }
+  async function pdfDoc(name) { if (!S.pdfDocs.has(name)) S.pdfDocs.set(name, pdfjsLib.getDocument({ data: S.drawings.get(name).bytes.slice(0), verbosity: 0, isEvalSupported: false }).promise); return S.pdfDocs.get(name); }
   async function cadPages(name) {
     if (S.cadPages.has(name)) return S.cadPages.get(name);
     const doc = await pdfDoc(name), out = {}, bx = {};
@@ -6379,7 +6379,7 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
       try {
         setSync('⏳ Đang đồng bộ với GitHub…');
         var gi = await getIndex(), ix = gi.idx, changed = false, id;
-        if (gi.none && !ghCfg()) { lastPull = Date.now(); setSync('chưa có dữ liệu chung'); return false; }
+        if (gi.none && !ghCfg()) { lastPull = Date.now(); setSync('cần token để xem'); return false; }
         for (id in ix.deleted) {
           var t = ix.deleted[id], lj = await get('jobs', id), lf = await get('files', id);
           if (lj && (lj.updated || 0) <= t) { await delJobLocal(id); changed = true; }
@@ -6416,16 +6416,16 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
   }
   function syncBar() {
     var c = rdCfg(), w = ghCfg();
-    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job chung trên GitHub' + (w ? '' : ' – máy này chỉ xem, muốn lưu lên chung thì bấm ⚙ nhập token') + '">☁ <b>' + esc(c.repo.split('/')[1] || c.repo) + '</b>' + (w ? '' : ' <i>(chỉ xem)</i>') + '</span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Cập nhật ngay">⟳</button>'
+    return '<div class="fjx-cl">' + (c ? '<span title="Kho Job chung trên GitHub' + (w ? '' : ' – máy này chưa có token, muốn xem và lưu lên chung thì bấm ⚙ nhập token') + '">☁ <b>' + esc(c.repo.split('/')[1] || c.repo) + '</b>' + (w ? '' : ' <i>(chưa có token)</i>') + '</span><span class="fjx-sync' + (syncBad ? ' bad' : '') + '">' + esc(syncMsg) + '</span><button class="ib" data-a="sync" title="Cập nhật ngay">⟳</button>'
       : '<span>☁ Đã tắt Kho Job chung trên máy này</span>') + '<button class="ib" data-a="ghset" title="Cài đặt GitHub">⚙</button></div>';
   }
   function settings() {
     var c = JSON.parse(localStorage.getItem(GHK) || 'null') || {}; if (!c.repo) c.repo = DEF_REPO;
     var w = document.createElement('div'); w.id = 'fjxSetBg';
     w.innerHTML = '<div id="fjx" class="set"><div class="hd"><b>☁ Lưu Kho Job lên GitHub (dùng chung nhiều máy)</b><button data-x>✕</button></div><div class="bd">' +
-      '<div class="note">Không cần token vẫn <b>xem và mở</b> được Kho Job chung (repo Public). Chỉ máy nào cần <b>lưu lên</b> Kho Job chung mới nhập token. Token chỉ lưu trong trình duyệt của máy đó.</div>' +
+      '<div class="note">Kho Job chung để riêng tư, nên máy nào cần <b>xem</b> hoặc <b>lưu lên</b> đều phải nhập token. Token chỉ lưu trong trình duyệt của máy đó.</div>' +
       '<div class="frm"><label>Repo GitHub (chủ/tên)</label><input id="ghRepo" placeholder="vd: ducgra98-web/weld-map-jobs" value="' + esc(c.repo || '') + '">' +
-      '<label>Mã truy cập (token) – để trống nếu chỉ xem</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
+      '<label>Mã truy cập (token) – cần để xem và lưu</label><input id="ghTok" type="password" placeholder="github_pat_…" value="' + esc(c.token || '') + '">' +
       '<label>Tên của bạn (hiện ở file đã lưu)</label><input id="ghUser" placeholder="vd: Giàu" value="' + esc(c.user || '') + '"></div>' +
       '<div class="mu" style="margin-top:8px">Tạo token: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Settings → Fine-grained token</a>, chọn <b>Only select repositories</b> = repo trên, quyền <b>Contents: Read and write</b>. Token chỉ lưu trên máy này, không gửi đi đâu ngoài GitHub.</div>' +
       '<div class="wait" id="ghMsg" style="display:none"></div></div>' +
@@ -6435,13 +6435,13 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
     w.querySelectorAll('[data-x]').forEach(function (b) { b.onclick = close; });
     w.addEventListener('mousedown', function (e) { if (e.target === w) close(); });
     var msg = function (m, ok) { var e = w.querySelector('#ghMsg'); e.style.display = 'flex'; e.innerHTML = m; e.style.background = ok ? '#1d3326' : ''; e.style.borderColor = ok ? '#2f5a3e' : ''; e.style.color = ok ? '#cfe9d6' : ''; };
-    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Xóa token trên máy này? Máy này vẫn xem được Kho Job chung nhưng không lưu lên được nữa.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
+    var off = w.querySelector('[data-off]'); if (off) off.onclick = function () { if (!confirm('Xóa token trên máy này? Máy này sẽ không xem và không lưu lên Kho Job chung được nữa.')) return; var o = JSON.parse(localStorage.getItem(GHK) || '{}'); delete o.token; localStorage.setItem(GHK, JSON.stringify(o)); syncMsg = ''; close(); refresh(); };
     w.querySelector('[data-ok]').onclick = async function () {
       var repo = w.querySelector('#ghRepo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
       var cfg = { repo: repo, token: w.querySelector('#ghTok').value.trim(), user: w.querySelector('#ghUser').value.trim(), api: c.api };
       if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) return msg('Repo phải dạng <b>chủ/tên</b>, vd ducgra98-web/weld-map-jobs');
       msg('⏳ Đang kiểm tra…');
-      if (!cfg.token) { localStorage.setItem(GHK, JSON.stringify(cfg)); lastPull = 0; await pull(true); msg(syncBad ? '✖ ' + esc(syncMsg) : '✔ Chế độ chỉ xem Kho Job chung <b>' + esc(repo) + '</b>', !syncBad); refresh(); if (!syncBad) setTimeout(close, 1200); return; }
+      if (!cfg.token) { localStorage.setItem(GHK, JSON.stringify(cfg)); lastPull = 0; await pull(true); var no = syncBad || /token/.test(syncMsg); msg(no ? '✖ ' + (syncBad ? esc(syncMsg) : 'Chưa nhập token nên chưa xem được Kho Job chung <b>' + esc(repo) + '</b>') : '✔ Chế độ chỉ xem Kho Job chung <b>' + esc(repo) + '</b>', !no); refresh(); if (!no) setTimeout(close, 1200); return; }
       try {
         var r = await gh('GET', null, null, false, cfg); if (!r.ok) throw await ghErr(r);
         var info = await r.json();
@@ -6905,7 +6905,7 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
       };
       return at('', 0);
     }
-    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này lưu lên được, mọi người mở link đều xem được.' : rdCfg() ? 'Đang <b>xem</b> Kho Job chung (ai có link đều xem được). Job tạo trên máy này chỉ lưu ở máy này; muốn lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json (mở đúng công cụ), PDF (thêm vào Job) hoặc Excel (lưu vào MR) vào trang.</div>';
+    el.innerHTML = h + '</div><div class="jh-note">' + (ghCfg() ? 'Kho Job chung trên GitHub: máy này xem và lưu lên được. Kho để riêng tư, chỉ máy đã nhập token mới xem được.' : rdCfg() ? 'Máy này <b>chưa có token</b> nên chưa xem được Kho Job chung (kho để riêng tư). Job tạo trên máy này chỉ lưu ở máy này; muốn xem và lưu lên chung thì bấm ⚙ nhập token.' : 'Job chỉ lưu trong <b>trình duyệt này trên máy này</b>.') + ' Kéo thả file .json (mở đúng công cụ), PDF (thêm vào Job) hoặc Excel (lưu vào MR) vào trang.</div>';
     var qi = el.querySelector('#fjxQ'); qi.oninput = function () { var p = qi.selectionStart; renderHub(js).then(function () { var n = el.querySelector('#fjxQ'); n.focus(); n.setSelectionRange(p, p); }); };
     wire(el, null);
   }

@@ -215,7 +215,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     return segs;
   }
   async function readPages(name, buf, base) {
-    var pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise, pages = [];
+    var pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise, pages = [];
     for (var n = 1; n <= pdf.numPages; n++) {
       var page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 }), tc = await page.getTextContent(), items = [];
       tc.items.forEach(function (it) {
