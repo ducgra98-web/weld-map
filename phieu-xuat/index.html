@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Phiếu xuất vật tư v1.6</title>
+<title>Phiếu xuất vật tư v1.7</title>
 <style>
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;
 --pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--need:#6a3fb5;--pend:#7a8294;--head:#0f1d33;--rel:#0b5cab}
@@ -80,6 +80,10 @@ details.card summary{cursor:pointer}
 td.mtc{font-variant-numeric:tabular-nums}
 .dlg.wide{width:min(1180px,96vw)}
 .nestT td{vertical-align:top}.nestT select{width:100%}
+#mrWarn{background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:5px 10px;margin-bottom:6px;font-size:12.5px}#mrWarn[hidden]{display:none}
+tr.grpr td{background:#f4f8fd;border-bottom:2px solid #b9cde8;white-space:normal}tr.grp td:first-child{border-left:3px solid var(--pri)}
+.ldiff{color:var(--err);font-size:12px;margin-top:2px;white-space:normal}
+.npk{display:flex;gap:5px;align-items:center;margin-bottom:3px;white-space:normal}.npk .n{width:52px;min-height:26px;text-align:right;padding:2px 5px}
 .sigg{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 14px}
 .sgi{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fbfcfe}
 .sgp{height:46px;display:flex;align-items:center;margin-top:4px}.sgp img{max-height:44px;max-width:100%}
@@ -124,7 +128,7 @@ td.mtc{font-variant-numeric:tabular-nums}
 <body>
 <header class="no-print">
   <a id="hHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a>
-  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.6 · HTML</small></div>
+  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.7 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>MR KHO JOB (EXCEL · SHEET MAIN INPUT) + FILE NESTING PDF</b> → ĐẦU RA: <b>PHIẾU XUẤT VẬT TƯ MRIV (PDF A4 + EXCEL)</b></div>
   <div class="act">
     <button id="hSave" title="Lưu phiếu đang lập vào lịch sử">Lưu phiếu</button>
@@ -139,9 +143,10 @@ td.mtc{font-variant-numeric:tabular-nums}
     <!-- ================= A. MR ================= -->
     <section class="sec on" id="sA">
       <div class="sh"><h2>A. MR KHO JOB</h2><span id="mrInfo" class="muted small"></span><span class="grow"></span><button class="acc" id="aNext">Sang bước B (Lập phiếu) →</button></div>
-      <div class="hint"><b>Bước 1:</b> bấm <b>📊 Lấy MR từ Kho Job</b> (hoặc <b>Mở file Excel từ máy</b>, hoặc kéo thả file vào trang). Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> và bỏ các dòng có <b>cột AB trống</b> (không có vật tư). Chọn Job, chọn <b>Loại</b> (Plate, Pipe, Fitting, Flange, Profile…) để xổ thêm ô chọn Size inch, SCH, Class, độ dày; gõ từ khóa để lọc, bấm <b>+</b> để đưa vật tư vào phiếu. Có file nesting thì bấm <b>📐 File nesting → phiếu</b> (hoặc kéo thả PDF nesting vào trang) để tự tạo phiếu xuất tấm.</div>
+      <div class="hint"><b>Bước 1:</b> công cụ tự mở <b>MR có ngày báo cáo mới nhất</b> trong Kho Job (bấm <b>📊 Lấy MR mới nhất</b> để đọc lại, hoặc <b>Mở file Excel từ máy</b>, kéo thả file vào trang). Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> và bỏ các dòng có <b>cột AB trống</b> (không có vật tư). Chọn Job, chọn <b>Loại</b> (Plate, Pipe, Fitting, Flange, Profile…) để xổ thêm ô chọn Size inch, SCH, Class, độ dày; gõ từ khóa để lọc, bấm <b>+</b> để đưa vật tư vào phiếu; cần nhiều hơn số tồn thì công cụ mở hộp chọn để <b>lấy thêm loại khác</b> cho đủ. Có file nesting thì bấm <b>📐 File nesting → phiếu</b> (hoặc kéo thả PDF nesting vào trang) để tự tạo phiếu xuất tấm.</div>
+      <div id="mrWarn" hidden></div>
       <div class="bar">
-        <button class="pri" id="aKho">📊 Lấy MR từ Kho Job</button><button class="pri" id="aFile">Mở file Excel từ máy</button><button id="aNest" title="Đọc file nesting PDF (khổ tấm, số tấm, độ dày, mác) và tự tạo phiếu xuất tấm, lấy Mã hạng mục / Heat từ MR đang mở">📐 File nesting → phiếu</button>
+        <button class="pri" id="aKho" title="Đọc lại Kho Job và mở MR có ngày báo cáo mới nhất">📊 Lấy MR mới nhất</button><button class="pri" id="aFile">Mở file Excel từ máy</button><button id="aNest" title="Đọc file nesting PDF (khổ tấm, số tấm, độ dày, mác) và tự tạo phiếu xuất tấm, lấy Mã hạng mục / Heat từ MR đang mở">📐 File nesting → phiếu</button>
         <input type="file" id="nestFile" accept=".pdf,application/pdf" multiple hidden>
         <input type="file" id="mrFile" accept=".xlsx,.xlsm,.xls,.xlsb,.csv" hidden>
         <span class="sep"></span>
@@ -159,14 +164,14 @@ td.mtc{font-variant-numeric:tabular-nums}
       </details>
       <div class="tw" id="aTw">
         <table class="clk" id="stockTbl"></table>
-        <div class="empty" id="aEmpty"><div class="big">Chưa có MR</div>Bấm <b>📊 Lấy MR từ Kho Job</b> hoặc kéo thả file Excel MR (vd MATERIAL STOCK REPORT AND MRIR …xlsm) vào đây.<br><span class="small">File được đọc ngay trên máy này, không tải lên đâu cả và không bị sửa.</span></div>
+        <div class="empty" id="aEmpty"><div class="big">Chưa có MR</div>Bấm <b>📊 Lấy MR mới nhất</b> hoặc kéo thả file Excel MR (vd MATERIAL STOCK REPORT AND MRIR …xlsm) vào đây.<br><span class="small">File được đọc ngay trên máy này, không tải lên đâu cả và không bị sửa.</span></div>
       </div>
     </section>
 
     <!-- ================= B. LẬP PHIẾU ================= -->
     <section class="sec" id="sB">
       <div class="sh"><h2>B. LẬP PHIẾU</h2><span id="bStats" class="muted small"></span><span class="grow"></span><button id="bBack">← Chọn thêm từ MR</button><button class="acc" id="bNext">Sang bước C (Xem &amp; in) →</button></div>
-      <div class="hint"><b>Bước 2:</b> kiểm tra thông tin phiếu và các dòng vật tư. Sửa trực tiếp trong ô. Cảnh báo màu đỏ cần xem lại trước khi in.</div>
+      <div class="hint"><b>Bước 2:</b> kiểm tra thông tin phiếu và các dòng vật tư. Sửa trực tiếp trong ô. Một loại không đủ số lượng thì bấm <b>＋ Loại khác</b> ở dòng đó để chọn thêm loại cho cùng nhu cầu. Cảnh báo màu đỏ cần xem lại trước khi in.</div>
       <div id="warns"></div>
       <div class="scroll">
         <div class="card"><h4>Thông tin phiếu</h4>
@@ -262,7 +267,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 (function(){
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const LS={set:'pxk_settings',map:'pxk_map',draft:'pxk_draft',hist:'pxk_history',sigmap:'pxk_sigmap'};
+const LS={set:'pxk_settings',map:'pxk_map',draft:'pxk_draft',hist:'pxk_history',sigmap:'pxk_sigmap',mri:'pxk_mrinfo'};
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){toast('Không lưu được vào trình duyệt: '+e.message,'err')}};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -312,33 +317,94 @@ function kjCfg(){let c=null;try{c=JSON.parse(localStorage.getItem(KJ_GH)||'null'
 function kjIdb(){return new Promise(res=>{if(!window.indexedDB)return res(null);let r;try{r=indexedDB.open(KJ_DB)}catch(e){return res(null)}
   r.onupgradeneeded=()=>{try{r.transaction.abort()}catch(e){}res(null)};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}
 function kjAll(d,st){return new Promise(res=>{try{const q=d.transaction(st,'readonly').objectStore(st).getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])}catch(e){res([])}})}
-async function kjListMr(){const files=new Map(),msg=[];
-  const d=await kjIdb();if(d){(await kjAll(d,'files')).forEach(f=>{if(f.tool==='mr')files.set(f.id,{...f,local:true})})}
-  const c=kjCfg();if(c){try{const r=await fetch((c.raw||'https://raw.githubusercontent.com')+'/'+c.repo+'/HEAD/index.json?t='+Date.now(),{cache:'no-store'});
-      if(r.ok){const o=await r.json();Object.values(o.files||{}).forEach(f=>{if(f.tool!=='mr')return;const l=files.get(f.id);if(!l)files.set(f.id,{...f,cloud:true});else{l.cloud=true;l.path=l.path||f.path;if(f.saved>(l.saved||0)&&!l.dirty)l.newer=true}})}
-      else if(r.status!==404)msg.push('Kho Job chung: lỗi '+r.status)}catch(e){msg.push('Không đọc được Kho Job chung trên GitHub ('+(e.message||e)+')')}}
-  return {files:[...files.values()].sort((a,b)=>(b.saved||0)-(a.saved||0)),msg}}
+const kjPath=(c,path)=>c.token?fetch((c.api||'https://api.github.com')+'/repos/'+c.repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/'),{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw+json'}})
+  :fetch((c.raw||'https://raw.githubusercontent.com')+'/'+c.repo+'/HEAD/'+path+'?t='+Date.now(),{cache:'no-store'});
+/* danh sách file MR: trên máy này + Kho Job chung (chỉ đọc) */
+async function kjListMr(){const files=new Map();let err='';
+  const d=await kjIdb();if(d){(await kjAll(d,'files')).forEach(f=>{if(f.tool==='mr')files.set(f.id,{...f,here:!!f.data&&!f.remote})});try{d.close()}catch(e){}}
+  const c=kjCfg()||(localStorage.getItem(KJ_GH)?null:{repo:KJ_REPO,token:''});
+  if(c){try{const r=await kjPath(c,'index.json');
+      if(r.ok){const cf=(await r.json()).files||{};[...files.values()].forEach(f=>{if(!cf[f.id]&&!f.here)files.delete(f.id)});
+        Object.values(cf).forEach(f=>{if(f.tool!=='mr')return;const l=files.get(f.id);if(!l||(!l.dirty&&(f.saved||0)>(l.saved||0)))files.set(f.id,{...f});else l.path=l.path||f.path})}
+      else if(r.status!==404||!files.size)err='Kho Job chung trả lỗi '+r.status}catch(e){err='Không nối được Kho Job chung'}}
+  return {files:[...files.values()],err}}
 async function kjReadBuf(f){
-  if(f.local&&f.data&&!f.remote&&!f.newer)return await f.data.arrayBuffer();
-  const c=kjCfg();if(!c)throw new Error('File này nằm trên Kho Job chung, nhưng Kho Job chung đang tắt trên máy này');
-  const path=f.path||('jobs/'+f.job+'/'+f.tool+'/'+f.id+'.'+(f.ext||'xlsx'));let r;
-  if(c.token)r=await fetch((c.api||'https://api.github.com')+'/repos/'+c.repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/'),{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw+json'}});
-  else r=await fetch((c.raw||'https://raw.githubusercontent.com')+'/'+c.repo+'/HEAD/'+path+'?t='+Date.now(),{cache:'no-store'});
-  if(!r.ok)throw new Error('Không tải được '+f.name+' ('+r.status+')');return await r.arrayBuffer()}
-$('#aKho').onclick=async()=>{
-  const box=modal('📊 Lấy MR từ Kho Job','<div class="muted">Đang đọc Kho Job…</div>');
-  let L;try{L=await kjListMr()}catch(e){L={files:[],msg:[String(e.message||e)]}}
-  const local=!/^https?:/.test(location.protocol);
-  box.innerHTML=(L.msg.length?`<div class="small" style="color:var(--warn)">${L.msg.map(esc).join('<br>')}</div>`:'')+(L.files.length
-    ?`<div class="small muted" style="margin-bottom:6px">Chọn file MR. Công cụ đọc sheet <b>Main input</b>, chia theo cột <b>JOB NO</b>, bỏ dòng có cột <b>AB</b> trống.</div>${L.files.map(f=>`<button class="kj-f" data-id="${esc(f.id)}">📊 ${esc(f.name)}<span class="muted small"> · ${f.saved?new Date(f.saved).toLocaleString('vi-VN'):''}${f.size?' · '+(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):''}${f.local?'':' · ☁'}</span></button>`).join('')}`
-    :`<div class="muted">Kho Job chưa có file MR${local?' mà trang này thấy được':''}.</div>`+
-      (local?`<p class="small">Công cụ đang mở từ file trên máy, nên không đọc được Kho Job của trang bộ công cụ (Chrome tách riêng dữ liệu của từng trang). Bấm <b>Mở file Excel từ máy</b> và chọn cùng file MR đã lưu vào Kho Job.</p>`
-        :`<p class="small">Ở trang chủ, bấm <b>📊 MR</b> để lưu file Excel MR vào Kho Job, hoặc mở file từ máy.</p>`))+
-    `<div class="bar" style="margin-top:10px"><button class="pri" id="kjLocal">Mở file Excel từ máy…</button></div>`;
-  $('#kjLocal').onclick=()=>{closeModal();$('#mrFile').click()};
-  box.querySelectorAll('.kj-f').forEach(b=>b.onclick=async()=>{const f=L.files.find(x=>x.id===b.dataset.id);b.disabled=true;b.textContent='Đang tải '+f.name+'…';
-    try{const buf=await kjReadBuf(f);closeModal();openBuf(buf,f.name,'Kho Job')}catch(err){toast(err.message||String(err),'err',7000);b.disabled=false;b.textContent=f.name}});
-};
+  if(f.here)return await f.data.arrayBuffer();
+  const c=kjCfg()||(localStorage.getItem(KJ_GH)?null:{repo:KJ_REPO,token:''});if(!c)throw new Error('Kho Job chung đang tắt trên máy này');
+  const r=await kjPath(c,f.path||('jobs/'+f.job+'/'+f.tool+'/'+f.id+'.'+(f.ext||'xlsx')));
+  if(!r.ok)throw new Error('không tải được ('+r.status+')');return await r.arrayBuffer()}
+/* ---------- MR mới nhất (v1.7) ----------
+   Luôn dùng báo cáo tồn kho có NGÀY BÁO CÁO mới nhất (cùng quy tắc với Steel Plate Cutting): ngày ở tên file (…_18-12-26.xlsm),
+   không có thì lấy ngày nhập / xuất mới nhất trong sheet Main input; cùng ngày thì lấy file lưu sau. Không xét theo ngày lưu.
+   File không có sheet Main input (vd biên bản MRIR lẻ) không phải MR nên bị bỏ qua. MR đang dùng được nhớ trên máy này. */
+const MRN={cur:null,msg:'',skipped:[],older:[],gone:false,run:null};
+const mrDay=t=>t?new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+const okDay=t=>t>1577836800000&&t<Date.now()+86400000;
+function nameDate(name){let best=0;const s=String(name||''),add=(y,m,d)=>{y=+y;m=+m;d=+d;if(y<100)y+=2000;const t=new Date(y,m-1,d);if(m>=1&&m<=12&&t.getDate()===d&&okDay(+t))best=Math.max(best,+t)};
+  s.replace(/(?:^|\D)(20\d\d)[-._ ](\d{1,2})[-._ ](\d{1,2})(?!\d)/g,(m,y,mo,d)=>add(y,mo,d));if(best)return best;
+  s.replace(/(?:^|\D)(\d{1,2})[-._ ](\d{1,2})[-._ ](20\d\d|\d\d)(?!\d)/g,(m,d,mo,y)=>add(y,mo,d));if(best)return best;
+  s.replace(/(?:^|\D)(\d\d)(\d\d)(20\d\d)(?!\d)/g,(m,d,mo,y)=>add(y,mo,d));return best}
+const mrNewer=(a,b)=>!b||(a.rd||0)>(b.rd||0)||((a.rd||0)===(b.rd||0)&&(a.saved||0)>=(b.saved||0));
+/* xem file có phải MR tồn kho không, và ngày của báo cáo */
+function mrProbe(buf,name){
+  const sn=XLSX.read(buf,{type:'array',bookSheets:true}).SheetNames.find(n=>/main\s*input/i.test(n));if(!sn)return null;
+  const nd=nameDate(name);if(nd)return {rd:nd,rdBy:'tên file'};
+  const ws=XLSX.read(buf,{type:'array',sheets:[sn],cellDates:true,cellFormula:false,cellHTML:false}).Sheets[sn];
+  const R=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});let c=-1,day=0;
+  for(let i=0;i<R.length;i++){if(c<0){if(i>40)break;c=(R[i]||[]).findIndex(v=>/rec.*iss.*date/i.test(String(v)));continue}
+    const v=R[i][c];if(v instanceof Date){const t=+new Date(v.getFullYear(),v.getMonth(),v.getDate());if(okDay(t))day=Math.max(day,t)}}
+  return {rd:day,rdBy:day?'dòng nhập / xuất mới nhất trong file':''}}
+/* nhớ MR đang dùng trên máy này: Kho Job bị thay file thì vẫn còn MR để làm */
+function memDb(){return new Promise(res=>{if(!window.indexedDB)return res(null);let r;try{r=indexedDB.open('pxk-mr',1)}catch(e){return res(null)}
+  r.onupgradeneeded=()=>r.result.createObjectStore('mr');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)})}
+async function memGet(){const d=await memDb();if(!d)return null;return new Promise(res=>{try{const q=d.transaction('mr').objectStore('mr').get('cur');q.onsuccess=()=>{d.close();res(q.result||null)};q.onerror=()=>{d.close();res(null)}}catch(e){res(null)}})}
+async function memPut(m){const d=await memDb();if(!d)return;try{const t=d.transaction('mr','readwrite');t.objectStore('mr').put(m,'cur');t.oncomplete=t.onabort=()=>d.close()}catch(e){}}
+/* tìm và mở MR mới nhất. extra: file vừa nhận từ AI Mail hoặc mở từ máy {name,buf,src,saved} */
+function mrNewest(extra){
+  const run=async()=>{
+    MRN.msg='';MRN.skipped=[];MRN.older=[];MRN.gone=false;
+    $('#mrInfo').textContent='Đang tìm MR mới nhất…';
+    const info=load(LS.mri,{}),bad=info.bad||{},days=info.days||{},nb={},nd={};
+    const mem=await memGet();let best=null,fail=false,L={files:[],err:''};const seen=[];
+    const see=m=>{seen.push(m);if(mrNewer(m,best))best=m};
+    const probe=m=>{const p=mrProbe(m.buf,m.name);if(!p)return false;Object.assign(m,p);see(m);return true};
+    let exBad=false;
+    if(extra){extra.k=extra.src+'|'+extra.name+'|'+extra.buf.byteLength;try{exBad=!probe(extra)}catch(e){fail=true;MRN.msg='Không đọc được '+extra.name+': '+(e.message||e)}
+      if(exBad)MRN.skipped.push(extra)}
+    if(/^https?:/.test(location.protocol))L=await kjListMr();else L.err='Công cụ đang mở từ file trên máy nên không đọc được Kho Job';
+    const K=L.files.map(f=>({f,k:f.id+'|'+(f.saved||0),rd:nameDate(f.name)})).sort((a,b)=>(b.rd||9e15)-(a.rd||9e15)||(b.f.saved||0)-(a.f.saved||0));
+    for(const x of K){const f=x.f,m={k:x.k,name:f.name,saved:f.saved||0,src:'Kho Job'};
+      if(bad[x.k]){nb[x.k]=1;MRN.skipped.push(m);continue}
+      const rd=x.rd||days[x.k];if(rd)nd[x.k]=rd;
+      if(rd&&best&&!mrNewer({rd,saved:f.saved},best)){seen.push(Object.assign(m,{rd}));continue}/* đã biết là cũ hơn, khỏi tải */
+      if(mem&&mem.k===x.k){see(mem);continue}
+      try{m.buf=await kjReadBuf(f);if(!probe(m)){nb[x.k]=1;MRN.skipped.push(m);continue}nd[x.k]=m.rd}
+      catch(e){fail=true;MRN.msg='Chưa đọc được '+f.name+': '+(e.message||e)}}
+    if(L.err)MRN.msg=(MRN.msg?MRN.msg+'. ':'')+L.err;
+    save(LS.mri,{bad:L.err?Object.assign({},bad,nb):nb,days:L.err?Object.assign({},days,nd):nd});
+    if(mem&&!seen.some(m=>m.k===mem.k)&&(!best||(mrNewer(mem,best)&&mem.rd>(best.rd||0)))){best=mem;MRN.gone=mem.src==='Kho Job'&&!L.err}
+    const had=MRN.cur;MRN.older=best?seen.filter(m=>m.k!==best.k).map(m=>({name:m.name,rd:m.rd})):[];
+    if(best&&!(had&&had.k===best.k&&MR.stock.length)){MRN.cur=best;if(!mem||mem.k!==best.k)await memPut(best);await openBuf(best.buf,best.name,best.src);MRN.cur={k:best.k,name:best.name,saved:best.saved,src:best.src,rd:best.rd,rdBy:best.rdBy}}
+    mrShow();
+    return {best,exBad,exOld:!!(extra&&best&&!exBad&&best.k!==extra.k)}};
+  return MRN.run=(MRN.run||Promise.resolve()).catch(()=>{}).then(run)}
+/* dòng cho biết đang dùng MR nào, ngày nào */
+const mrTag=()=>{const c=MRN.cur;return c?`MR ngày ${c.rd?mrDay(c.rd):'?'}`:''};
+function mrShow(){
+  const c=MRN.cur,w=[];const li=x=>`<b>${esc(x.name)}</b>${x.saved?' (lưu '+mrDay(x.saved)+')':''}`;
+  if(MRN.skipped.length)w.push(`Bỏ qua ${MRN.skipped.map(li).join(', ')}: không phải MR tồn kho (không có sheet Main input), chỉ là biên bản hoặc file khác.`);
+  if(MRN.gone)w.push('File MR này không còn trong Kho Job. Công cụ dùng bản đã nhớ trên máy này vì vẫn là MR mới nhất từng đọc.');
+  if(MRN.msg)w.push(esc(MRN.msg)+'.');
+  if(!c&&!MR.rows.length)w.unshift((MRN.msg?'<b>Chưa có MR để dùng.</b>':'<b>Kho Job chưa có MR tồn kho.</b>')+' Lưu file MATERIAL STOCK REPORT … vào mục 📊 MR ở trang chủ, hoặc bấm <b>Mở file Excel từ máy</b>.');
+  const b=$('#mrWarn');b.hidden=!w.length;b.innerHTML=w.map(x=>'⚠ '+x).join('<br>');
+  if(c&&MR.rows.length)$('#mrInfo').innerHTML=`📊 <b>MR ngày ${c.rd?mrDay(c.rd):'(không rõ)'}</b> · ${esc(c.name)} <span title="Ngày lấy theo ${esc(c.rdBy||'?')}${MRN.older.length?'. Cũ hơn: '+esc(MRN.older.map(o=>o.name+' ('+(mrDay(o.rd)||'?')+')').join(', ')):''}">(${esc(c.src)}${MRN.older.length?', mới nhất trong '+(MRN.older.length+1)+' MR':''})</span> · ${esc(MR.sum||'')}`;
+  else if(!MR.rows.length)$('#mrInfo').textContent='';
+}
+$('#aKho').onclick=async()=>{const b=$('#aKho');b.disabled=true;
+  try{const r=await mrNewest();if(r.best)toast('Đang dùng '+mrTag()+' ('+MRN.cur.name+')','ok',4000);
+    else{const box=modal('📊 Lấy MR mới nhất',`<p style="margin-top:0"><b>Chưa có MR tồn kho nào để dùng.</b></p><p class="small">${$('#mrWarn').innerHTML}</p><div class="bar" style="margin-top:10px"><button class="pri" id="kjLocal">Mở file Excel từ máy…</button></div>`);
+      box.querySelector('#kjLocal').onclick=()=>{closeModal();$('#mrFile').click()}}}
+  catch(e){toast('Không đọc được MR: '+(e.message||e),'err',7000)}finally{b.disabled=false}};
 
 /* ---------- Phân loại vật tư (v1.3): nhóm + chi tiết + inch/SCH/class/kích thước ---------- */
 const MT_GROUPS=[['plate','Plate – thép tấm'],['pipe','Pipe – ống'],['fitting','Fitting – phụ kiện ống'],['flange','Flange – mặt bích'],['profile','Profile – thép hình'],['gasket','Gasket – gioăng'],['bolt','Bolt / Nut – bu lông'],['valve','Valve – van'],['insul','Insulation – bảo ôn'],['other','Khác']];
@@ -505,10 +571,15 @@ const QTY_FALLBACK=[/q\.?\s*'?\s*ty/,/so luong/,/quantity/];
 let MR={name:'',src:'',buf:null,names:[],sheet:'',rows:[],header:0,cols:[],map:{},stock:[],noMat:0,jobs:new Map(),jobHint:''};
 const savedMap=load(LS.map,{});
 $('#aFile').onclick=()=>$('#mrFile').click();
-$('#mrFile').onchange=e=>{const f=e.target.files[0];if(f)f.arrayBuffer().then(b=>openBuf(b,f.name,'máy'));e.target.value=''};
+$('#mrFile').onchange=e=>{const f=e.target.files[0];if(f)openLocal(f);e.target.value=''};
+/* mở file từ máy: vẫn chỉ dùng khi là MR mới nhất */
+async function openLocal(f){try{const buf=await f.arrayBuffer(),r=await mrNewest({name:f.name,buf,src:'máy',saved:Date.now()});
+    if(r.exBad){if(confirm('File '+f.name+' không có sheet Main input nên không phải MR tồn kho.\n\nVẫn đọc file này?')){MRN.cur=null;await openBuf(buf,f.name,'máy, không phải MR tồn kho')}}
+    else if(r.exOld)toast('File này là MR ngày '+(mrDay(nameDate(f.name))||'cũ hơn')+', cũ hơn '+mrTag()+'. Công cụ giữ MR mới nhất.','warn',8000)}
+  catch(e){toast('Không đọc được file '+f.name+': '+(e.message||e),'err',8000)}}
 document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
-document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const fs=[...e.dataTransfer.files];const pdf=fs.filter(f=>/\.pdf$/i.test(f.name));if(pdf.length){nestOpen(pdf).catch(err=>toast('Lỗi đọc nesting: '+(err.message||err),'err',7000));return}const f=fs[0];if(f){go('A');f.arrayBuffer().then(b=>openBuf(b,f.name,'máy'))}});
+document.addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');const fs=[...e.dataTransfer.files];const pdf=fs.filter(f=>/\.pdf$/i.test(f.name));if(pdf.length){nestOpen(pdf).catch(err=>toast('Lỗi đọc nesting: '+(err.message||err),'err',7000));return}const f=fs[0];if(f){go('A');openLocal(f)}});
 $('#mrSheet').onchange=e=>useSheet(e.target.value,true);
 $('#mrHeader').onchange=e=>{MR.header=Math.max(0,(parseInt(e.target.value)||1)-1);buildCols(true);buildStock()};
 
@@ -596,7 +667,7 @@ function buildStock(){
     const q=toNum(cell(r,'qty')),sn=str(cell(r,'sn')),mrir=str(cell(r,'mrir'));
     let item=str(cell(r,'item'));if(!item&&sn&&mrir)item='#'+sn+'-'+mrirShort(mrir);
     const jraw=str(cell(r,'job')),jk=jraw?jobKey(jraw):'';
-    const o={i,row:i+1,desc,item,heat:str(cell(r,'heat')),unit:str(cell(r,'unit')),qty:isNaN(q)?'':q,job:jk,jobRaw:jraw,mrir,remark:str(cell(r,'remark')),has:str(cell(r,'has'))};
+    const o={i,row:i+1,desc,desc0,item,heat:str(cell(r,'heat')),unit:str(cell(r,'unit')),qty:isNaN(q)?'':q,job:jk,jobRaw:jraw,mrir,remark:str(cell(r,'remark')),has:str(cell(r,'has'))};
     try{o.mt=mtClassify(desc0||desc,str(cell(r,'type')),str(cell(r,'s1')),str(cell(r,'s2')),str(cell(r,'s3')),grade)}catch(e){o.mt={g:'other',sub:''}}
     MR.stock.push(o);if(jk)MR.jobs.set(jk,(MR.jobs.get(jk)||0)+1);
   }
@@ -606,12 +677,106 @@ function buildStock(){
   const want=keys.find(k=>jobEq(k,cur));sel.value=want||'';
   if(want&&!D.lines.length&&!jobEq($('#f_job').value,want)){$('#f_job').value=want;saveDraft()}
   else if(!keys.length&&MR.jobHint&&!$('#f_job').value){$('#f_job').value=MR.jobHint;saveDraft()}
-  $('#mrInfo').innerHTML=`<b>${esc(MR.name)}</b> (${esc(MR.src)}) · sheet “${esc(MR.sheet)}” · ${MR.stock.length} dòng có vật tư`+(keys.length?` · ${keys.length} Job`:'')+(MR.noMat?` · bỏ ${MR.noMat} dòng cột ${MR.map.has!=null?colName(MR.map.has):'AB'} trống`:'');
+  MR.sum=`${MR.stock.length} dòng có vật tư`+(keys.length?` · ${keys.length} Job`:'')+(MR.noMat?` · bỏ ${MR.noMat} dòng cột ${MR.map.has!=null?colName(MR.map.has):'AB'} trống`:'');
+  if(MRN.cur)mrShow();else $('#mrInfo').innerHTML=`<b>${esc(MR.name)}</b> (${esc(MR.src)}) · sheet “${esc(MR.sheet)}” · ${MR.sum}`;
+  if(!D.histId)syncLines();
   renderStock();
 }
 $('#mrJob').onchange=()=>{const j=$('#mrJob').value;if(j&&!D.lines.length){$('#f_job').value=j;saveDraft()}renderStock()};
 const skey=o=>[norm(o.item),norm(o.heat),norm(o.desc)].join('|');
 function issuedByTool(o,job){let n=0;const k=skey(o);load(LS.hist,[]).forEach(h=>{if(job&&!jobEq(h.job,job))return;h.lines.forEach(l=>{if(skey(l)===k)n+=+l.qIss||0})});return n}
+/* ---------- Nhiều loại vật tư cho một nhu cầu (v1.7) ----------
+   Cần 3 cây mà loại A còn 1, loại B còn 1 → chọn cả A và B. Mỗi loại là một dòng phiếu riêng (Mã hạng mục, Heat riêng),
+   các dòng cùng l.grp thuộc một nhu cầu: l.need = số cần, l.ask = loại đang cần (để so mác, tiết diện), l.diff = chỗ khác. */
+const uKey=u=>{u=norm(u).replace(/\.$/,'');return /^(pcs?|ea|cay|cai|pieces?|bars?)$/.test(u)?'pcs':/^(sheets?|sht|tam)$/.test(u)?'sheet':/^(m|met|meters?|metres?|mtr|md)$/.test(u)?'m':u};
+function gradeSet(txt,raw){
+  const s=' '+String(txt||'').toUpperCase().replace(/\s+/g,' ')+' ',o=[],add=g=>{if(!o.includes(g))o.push(g)};let m;
+  let re=/(?:^|[^A-Z0-9.])(?:GR\.?\s?)?(?:SUS|SS|TP|TYPE|WP|F)?[ .-]?(304|316|321|347)(LN|L|H)?(?:\s?\/\s?(?:TP|SS)?[ .-]?(304|316)(LN|L|H)?)?(?![A-Z0-9.])/g;
+  while((m=re.exec(s))){add(m[1]+(m[2]||''));if(m[3])add(m[3]+(m[4]||''))}
+  re=/(?:^|[^A-Z0-9])([QS]\d{3}(?:[A-Z][A-Z0-9]?)?)(?![A-Z0-9])(\s*\+\s*(?:AR|N|M|QT)(?![A-Z]))?/g;while((m=re.exec(s)))add(m[1]+(m[2]?m[2].replace(/\s+/g,''):''));
+  re=/(?:^|[^A-Z0-9])SS\s?(400|490|540)(?!\d)/g;while((m=re.exec(s)))add('SS'+m[1]);
+  re=/(?:^|[^A-Z0-9])NV\s?([A-Z]{1,2}\d{2})(?![A-Z0-9])/g;while((m=re.exec(s)))add('NV '+m[1]);
+  re=/(?:^|[^A-Z0-9])S?A\s?-?\s?(36|53|105|106|234|283|325|333|350|420|500|516|563|572|992)(?!\d)/g;while((m=re.exec(s)))add('A'+m[1]);
+  if(!o.length&&raw){const c=String(txt||'').replace(/\s+/g,' ').trim().toUpperCase();if(c&&c!=='-')add(c)}
+  return o}
+const SPEC={plate:['thk'],pipe:['inch','sch','len'],fitting:['sub','inch','sch','cl'],flange:['sub','inch','cl','sch'],profile:['sub','dim','len'],gasket:['sub','inch','cl'],bolt:['sub','inch','len'],valve:['sub','inch','cl'],insul:['sub','inch'],other:['sub']};
+const SPECN={thk:'dày',inch:'size',sch:'SCH / dày',cl:'class',sub:'loại',dim:'tiết diện',len:'dài'};
+const numSet=s=>[...new Set((String(s||'').replace(/(\d),(?=\d{3}\b)/g,'$1').match(/\d+(?:\.\d+)?/g)||[]).map(Number))].filter(n=>![304,316].includes(n));
+const grLet=s=>((String(s||'').toUpperCase().match(/\bGR(?:ADE)?\.?\s*([A-Z]{1,3}\d{0,2})\b/)||[])[1]||'');
+/* thứ đang cần: lấy từ một dòng MR, từ khổ tấm nesting, hoặc từ dòng phiếu gõ tay */
+function askLot(o){const m=o.mt||{},v={};(SPEC[m.g]||[]).concat(m.g==='plate'?['w','len']:[]).forEach(k=>v[k]=mtVal(m,k));
+  const c=gradeSet(m.grade,true);return {desc:o.desc,g:m.g||'other',v,gr:c.length?c:gradeSet(o.desc0||o.desc),unit:o.unit||'',job:o.job||'',ref:o.desc0||o.desc}}
+function askPlate(R,s){return {desc:`PL${fmtD(R.thk)} x ${fmtD(s.W)} x ${fmtD(s.L)}${R.grade?', '+R.grade:''}`,g:'plate',v:{thk:fmtD(R.thk),w:fmtD(s.W),len:fmtD(s.L)},gr:gradeSet(R.grade,true),unit:'Sheet',job:R.job||'',ref:''}}
+function askLine(l){if(l.ask)return l.ask;const o=lineLot(l);if(o)return askLot(o);const m=mtClassify(l.desc,'','','','','');return Object.assign(askLot({desc:l.desc,mt:m,unit:l.unit}),{gr:gradeSet(l.desc),job:(D.job||'').trim()})}
+/* lô khác thứ đang cần ở chỗ nào (rỗng = đúng loại) */
+function lotDiff(A,o){const m=o.mt||{},d=[];if(!A)return d;const push=(t,w)=>d.push({t,w});
+  if(A.g!==(m.g||'other'))push(`loại vật tư: cần ${MT_GNAME[A.g]||'?'}, đây là ${MT_GNAME[m.g]||'?'}`,20);
+  else{(SPEC[A.g]||[]).forEach(k=>{const a=A.v[k]||'',b=mtVal(m,k)||'';if(a===b)return;push(`${SPECN[k]}: cần ${a||'(không rõ)'}, đây là ${b||'(không ghi)'}`,k==='len'?2:6)});
+    if(A.g==='plate'){const s=v=>[+v.w||0,+v.len||0].sort((a,b)=>a-b),a=s(A.v),b=s(m);if(Math.abs(a[0]-b[0])>10||Math.abs(a[1]-b[1])>Math.max(10,a[1]*.005))push(`khổ: cần ${a.map(fmtD).join(' x ')}, đây là ${b.map(fmtD).join(' x ')}`,3)}}
+  const c=gradeSet(m.grade,true),g=c.length?c:gradeSet(o.desc0||o.desc);
+  if(A.gr.length){if(!g.length)push(`mác: cần ${A.gr.join('/')}, MR không ghi mác`,2);else if(!g.some(x=>A.gr.includes(x)))push(`mác: cần ${A.gr.join('/')}, đây là ${g.join('/')}`,3)}
+  if(!d.length&&A.ref){const a=numSet(A.ref),b=numSet(o.desc0||o.desc),x=a.filter(n=>!b.includes(n)),y=b.filter(n=>!a.includes(n)),ga=grLet(A.ref),gb=grLet(o.desc0||o.desc);
+    if(x.length&&y.length)push(`mô tả ghi số khác: cần ${x.join(', ')}, đây là ${y.join(', ')}`,2);else if(ga&&gb&&ga!==gb)push(`grade: cần Gr.${ga}, đây là Gr.${gb}`,3)}
+  if(A.unit&&o.unit&&uKey(A.unit)!==uKey(o.unit))push(`đơn vị: cần ${A.unit}, đây là ${o.unit}`,4);
+  return d}
+/* MR tự ghi lệch: cột mác khác mác trong mô tả */
+function lotOdd(o){const c=gradeSet(o.mt&&o.mt.grade),d=gradeSet(o.desc0||o.desc);return c.length&&d.length&&!d.some(x=>c.some(y=>x===y||x.startsWith(y+'+')||y.startsWith(x+'+')))?`MR ghi lệch mác: cột ${c.join('/')}, mô tả ${d.join('/')}`:''}
+function lineLot(l){if(!l||!String(l.item||'').trim()&&!String(l.heat||'').trim())return null;const k=skey(l),c=MR.stock.filter(o=>skey(o)===k);return c.find(o=>o.row===l.mrRow)||c.find(o=>+o.qty>0)||c[0]||null}
+/* số còn lấy được của lô = tồn MR trừ số đã đưa vào phiếu này (bỏ qua các dòng của skip) */
+function lotLeft(o,skip){if(o.qty===''||o.qty==null)return Infinity;const k=skey(o);return Math.max(0,+(+o.qty-D.lines.reduce((a,l)=>a+(!(skip&&skip(l))&&skey(l)===k?(+l.qIss||0):0),0)).toFixed(3))}
+const newGrp=()=>'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const r3=n=>+(+n).toFixed(3);
+function grpInfo(id){const L=[];D.lines.forEach((l,i)=>{if(l.grp===id)L.push({l,i})});if(!L.length)return null;
+  const A=L[0].l.ask||{},need=+L[0].l.need||0,unit=A.unit||L[0].l.unit||'',mix=L.some(x=>x.l.unit&&unit&&uKey(x.l.unit)!==uKey(unit));
+  const got=r3(L.reduce((a,x)=>a+(+x.l.qIss||0),0));return {id,L,ask:A,need,got,unit,mix,short:r3(need-got),last:L[L.length-1].i,nos:L.map(x=>x.i+1).join(', ')}}
+const grpIds=()=>[...new Set(D.lines.map(l=>l.grp).filter(Boolean))];
+const needTxt=(need,got,unit,mix)=>{const u=unit?' '+unit:'',s=r3(need-got);
+  if(mix)return ['bad',`Các loại đã chọn khác đơn vị tính nên không cộng được, bạn tự kiểm tra số lượng.`];
+  return s>0?['bad',`CÒN THIẾU ${fmtN(s)}${esc(u)}`]:s<0?['bad',`Dư ${fmtN(-s)}${esc(u)}`]:['ok','Đủ']};
+function grpHTML(g){const t=needTxt(g.need,g.got,g.unit,g.mix);return `<b>Cần ${fmtN(g.need)} ${esc(g.unit)}</b> <span class="muted">${esc(g.ask.desc||'')}</span> · đã chọn ${g.L.length} loại (dòng ${g.nos}): <b>${fmtN(g.got)}</b> · <span class="badge ${t[0]}" style="font-size:12px;font-weight:600">${t[1]}</span> <button class="sm" data-grp="${g.id}">Sửa / chọn thêm loại</button>`}
+/* biến các lô đã chọn thành dòng phiếu */
+function lotLines(A,need,picks,old){const id=newGrp(),many=picks.length>1||r3(picks.reduce((a,p)=>a+p.q,0))!==r3(need);
+  return picks.map(p=>{const o=p.o,k=skey(o),e=(old||[]).find(l=>skey(l)===k),u=o.unit||A.unit||S.unit;
+    const l=Object.assign({desc:o.desc,item:o.item,heat:o.heat,unit:u,unit2:u,remark:o.remark||S.remark},e||{},{qReq:p.q,qIss:p.q,stock:o.qty,srcJob:o.job,mrRow:o.row,ask:A,diff:lotDiff(A,o).map(x=>x.t)});
+    if(many){l.grp=id;l.need=need}else{delete l.grp;delete l.need}return l})}
+/* Hộp chọn nhiều loại. opt: {ask,need,picks:[[lô,SL]],skip(l),done(need,[{o,q}])} */
+function pickLots(opt){
+  const A=opt.ask,sel=new Map();(opt.picks||[]).forEach(([o,q])=>sel.set(o.i,{o,q}));let need=opt.need;
+  const top=[...sel.keys()],iss=new Map();load(LS.hist,[]).forEach(h=>{if(h.id!==D.histId)h.lines.forEach(l=>{const k=skey(l);iss.set(k,(iss.get(k)||0)+(+l.qIss||0))})});
+  const all=MR.stock.filter(o=>sel.has(o.i)||o.qty===''||+o.qty>0).map(o=>{const d=lotDiff(A,o),same=!A.job||!o.job||jobEq(o.job,A.job);return {o,d,same,left:lotLeft(o,opt.skip),w:d.reduce((a,x)=>a+x.w,0)+(same?0:2.5)}})
+    .sort((a,b)=>(top.includes(b.o.i)-top.includes(a.o.i))||a.w-b.w||((b.left>0)-(a.left>0))||a.o.i-b.o.i);
+  const box=modal('Chọn vật tư cho một nhu cầu',`<div class="bar" style="font-size:14px"><span>Cần</span><input class="n" id="pkNeed" value="${fmtN(need)}" style="width:70px;text-align:right;font-weight:700"><b>${esc(A.unit||'')}</b> <span>${esc(A.desc)}</span></div>
+   <div id="pkSum" style="margin:2px 0 8px"></div>
+   <div class="bar"><input id="pkQ" class="grow" placeholder="🔍 Tìm loại khác trong MR: mô tả, mã, heat, Job…"><label class="chk"><input type="checkbox" id="pkOk"> Chỉ hiện đúng loại</label><span class="muted small">${mrTag()}</span></div>
+   <div class="tw flat" style="max-height:50vh;overflow:auto"><table class="clk"><thead><tr><th>Lấy</th><th class="r">SL</th><th class="r">Còn lấy được</th><th>Mô tả vật tư</th><th>So với loại đang cần</th><th>Job</th><th>Mã hạng mục</th><th>Heat / Tag</th><th>ĐVT</th></tr></thead><tbody id="pkB"></tbody></table></div>
+   <div class="bar" style="margin-top:10px"><span class="small muted">Mỗi loại thành một dòng riêng trên phiếu, có Mã hạng mục và Heat riêng.</span><span class="grow"></span><button id="pkNo">Hủy</button><button class="pri" id="pkGo"></button></div>`);
+  $('#modal .dlg').classList.add('wide');
+  const got=()=>r3([...sel.values()].reduce((a,x)=>a+(+x.q||0),0));
+  const sum=()=>{const n=[...sel.values()].filter(x=>+x.q>0).length,mix=[...sel.values()].some(x=>A.unit&&x.o.unit&&uKey(x.o.unit)!==uKey(A.unit)),t=needTxt(need,got(),A.unit,mix);
+    $('#pkSum').innerHTML=`Đã chọn <b>${n} loại</b>, <b>${fmtN(got())} ${esc(A.unit||'')}</b> / ${fmtN(need)} <span class="badge ${t[0]}" style="font-size:13px;font-weight:700">${t[1]}</span>`;
+    $('#pkGo').textContent=`Đưa vào phiếu (${n} dòng)`;$('#pkGo').disabled=!n};
+  const draw=()=>{const q=norm($('#pkQ').value).split(' ').filter(Boolean),ok=$('#pkOk').checked;
+    const L=all.filter(x=>sel.has(x.o.i)||((!ok||!x.d.length)&&(q.length?q.every(w=>norm([x.o.desc,x.o.item,x.o.heat,x.o.jobRaw].join(' ')).replace(/\s+/g,'').includes(w)):x.w<20))),show=L.slice(0,80);
+    $('#pkB').innerHTML=show.map(x=>{const o=x.o,s=sel.get(o.i),odd=lotOdd(o),is=iss.get(skey(o));return `<tr class="${s?'sel':''}"><td class="c"><input type="checkbox" data-pk="${o.i}" ${s?'checked':''} ${!s&&x.left<=0?'disabled title="Đã đưa hết vào phiếu này"':''}></td>
+      <td class="r"><input class="n" data-pq="${o.i}" value="${s?fmtN(s.q):''}" ${s?'':'disabled'} style="width:58px;text-align:right"></td><td class="r"><b>${x.left===Infinity?'?':fmtN(x.left)}</b>${is?`<div class="small" style="color:var(--warn)">phiếu đã lưu: ${fmtN(is)}</div>`:''}</td><td class="wrapc">${esc(o.desc)}</td>
+      <td class="wrapc small">${x.d.length?`<span style="color:var(--err);font-weight:600">Khác ${esc(x.d.map(y=>y.t).join('; '))}</span>`:'<span style="color:var(--pass)">Đúng loại</span>'}${odd?`<div style="color:var(--warn)">${esc(odd)}</div>`:''}</td>
+      <td${x.same?'':' style="color:var(--err);font-weight:600"'}>${esc(o.job)}${x.same?'':' (Job khác)'}</td><td class="mono">${esc(o.item)}</td><td class="mono">${esc(o.heat)}</td><td>${esc(o.unit)}</td></tr>`}).join('')+
+      (L.length>show.length?`<tr><td colspan="9" class="muted">… còn ${L.length-show.length} dòng, gõ từ khóa để lọc.</td></tr>`:'')+(!L.length?`<tr><td colspan="9" class="muted" style="padding:16px">MR không có dòng nào còn tồn khớp.</td></tr>`:'');
+    $$('#pkB [data-pk]').forEach(c=>c.onchange=()=>{const x=all.find(y=>y.o.i===+c.dataset.pk);if(c.checked){const rem=r3(need-got());sel.set(x.o.i,{o:x.o,q:Math.min(x.left,rem>0?rem:1)})}else sel.delete(x.o.i);draw()});
+    $$('#pkB [data-pq]').forEach(i=>i.oninput=()=>{const s=sel.get(+i.dataset.pq);if(!s)return;const n=toNum(i.value),x=all.find(y=>y.o.i===+i.dataset.pq);s.q=isNaN(n)||n<0?0:n;i.style.borderColor=s.q>x.left?'var(--err)':'';i.title=s.q>x.left?'Lớn hơn số còn lấy được':'';sum()});
+    sum()};
+  $('#pkNeed').oninput=e=>{const n=toNum(e.target.value);need=isNaN(n)||n<0?0:n;sum()};
+  $('#pkQ').oninput=draw;$('#pkOk').onchange=draw;$('#pkNo').onclick=closeModal;
+  $('#pkGo').onclick=()=>{const P=[...sel.values()].filter(x=>+x.q>0);if(!P.length)return;closeModal();opt.done(need||r3(P.reduce((a,p)=>a+p.q,0)),P)};
+  draw()}
+/* mở hộp chọn cho dòng i của phiếu (cả nhóm nếu dòng thuộc một nhu cầu) */
+function pickForLine(i){const l=D.lines[i];if(!l)return;if(!MR.stock.length){toast('Chưa có MR ở bước A nên chưa chọn được loại khác.','warn',5000);return}
+  const g=l.grp?grpInfo(l.grp):null,L=g?g.L.map(x=>x.l):[l],A=askLine(L[0]),need=g?g.need:(+l.qReq||+l.qIss||1),inG=x=>L.includes(x);
+  const picks=L.map(x=>{const o=lineLot(x);if(!o)return null;const left=lotLeft(o,inG);return [o,g?+x.qIss||0:Math.min(+x.qIss||0,left)]}).filter(Boolean);
+  pickLots({ask:A,need,picks,skip:inG,done:(n,P)=>{const at=D.lines.indexOf(L[0]),N=lotLines(A,n,P,L);D.lines=D.lines.filter(x=>!inG(x));D.lines.splice(Math.max(0,at),0,...N);save(LS.draft,D);renderSlip();renderStock();
+    const sh=r3(n-P.reduce((a,p)=>a+p.q,0));toast(`Đã đưa ${N.length} loại vào phiếu`+(sh>0?`, còn thiếu ${fmtN(sh)} ${A.unit||''}`:''),sh>0?'warn':'ok',5000)}})}
+/* mở MR mới: cập nhật tồn cho các dòng của phiếu đang lập */
+function syncLines(){if(!D.lines.length||!MR.stock.length)return;let ch=false;D.lines.forEach(l=>{if(l.stock===''||l.stock==null)return;const o=lineLot(l),q=o?o.qty:0;if(l.stock!==q||!!l.gone!==!o){l.stock=q;if(o){delete l.gone;l.mrRow=o.row}else l.gone=true;ch=true}});if(ch)save(LS.draft,D)}
 /* ---------- Lọc theo loại vật tư (bấm là xổ ra) ---------- */
 let MTF={g:'',f:{}};
 const MT_NONE='\u2205';
@@ -659,6 +824,10 @@ function renderStock(){
    (!list.length?`<tr><td colspan="${13+mcols.length}" class="muted" style="padding:20px">Không có dòng nào khớp.${MTF.g?' Thử bỏ bớt ô chọn Loại / Size / SCH.':''}${job?' Thử chọn Job “tất cả”.':''}</td></tr>`:'')+'</tbody>';
   $$('#stockTbl .addbtn').forEach(b=>b.onclick=()=>{
     const o=MR.stock.find(x=>x.i===+b.dataset.i);const n=toNum($('#sq'+o.i).value);const qty=isNaN(n)||n<=0?1:n;
+    const left=lotLeft(o);
+    if(qty>left){/* loại này không đủ: cho chọn thêm loại khác cho cùng nhu cầu */
+      const A=askLot(o);pickLots({ask:A,need:qty,picks:left>0?[[o,left]]:[],done:(need,P)=>{if(!$('#f_job').value.trim()&&P[0].o.job)$('#f_job').value=P[0].o.job;D.lines.push(...lotLines(A,need,P));HF.forEach(k=>D[k]=$('#f_'+k).value);save(LS.draft,D);renderLines();renderPreview();renderWarns();renderStock();
+        const sh=r3(need-P.reduce((a,p)=>a+p.q,0));toast(`Đã đưa ${P.length} loại vào phiếu`+(sh>0?`, còn thiếu ${fmtN(sh)} ${A.unit}`:''),sh>0?'warn':'ok',5000)}});return}
     addLine({desc:o.desc,item:o.item,heat:o.heat,qReq:qty,unit:o.unit||S.unit,qIss:qty,unit2:o.unit||S.unit,remark:o.remark||S.remark,stock:o.qty,srcJob:o.job,mrRow:o.row});
     toast('Đã thêm vào phiếu: '+o.desc,'ok');
   });
@@ -679,14 +848,17 @@ $('#addBlank').onclick=()=>addLine({desc:'',item:'',heat:'',qReq:'',unit:S.unit,
 const LC=[['desc','Mô tả vật tư [1]',''],['item','Mã hạng mục [2]',''],['heat','Heat / Tag No [3]',''],['qReq','SL yêu cầu [4]','n'],['unit','ĐVT [5]','n'],['qIss','SL xuất [6]','n'],['unit2','ĐVT [7]','n'],['remark','Chú thích [8]','']];
 function renderLines(){
   $('#lineTbl').innerHTML=`<thead><tr><th>TT</th>${LC.map(c=>`<th>${c[1]}</th>`).join('')}<th>Tồn MR</th><th></th></tr></thead><tbody>`+
-   (D.lines.length?D.lines.map((l,i)=>`<tr><td class="c">${i+1}</td>${LC.map(c=>`<td><input data-i="${i}" data-k="${c[0]}" class="${c[2]}" value="${esc(c[0]==='qReq'||c[0]==='qIss'?fmtN(l[c[0]]):l[c[0]])}"></td>`).join('')}<td class="r muted">${fmtN(l.stock)}</td><td style="white-space:nowrap"><button class="sm" data-up="${i}" title="Lên">▲</button> <button class="sm" data-dn="${i}" title="Xuống">▼</button> <button class="sm dng" data-del="${i}" title="Xóa dòng">✕</button></td></tr>`).join(''):`<tr><td colspan="11"><div class="empty"><div class="big">Chưa có dòng vật tư</div>Sang bước <b>A</b> để chọn vật tư từ MR, hoặc bấm <b>+ Thêm dòng trống</b>.</div></td></tr>`)+'</tbody>';
+   (D.lines.length?D.lines.map((l,i)=>`<tr class="${l.grp?'grp':''}"><td class="c">${i+1}</td>${LC.map(c=>`<td><input data-i="${i}" data-k="${c[0]}" class="${c[2]}" value="${esc(c[0]==='qReq'||c[0]==='qIss'?fmtN(l[c[0]]):l[c[0]])}">${c[0]==='desc'&&l.diff&&l.diff.length?`<div class="ldiff">Khác ${esc(l.diff.join('; '))}</div>`:''}</td>`).join('')}<td class="r muted">${fmtN(l.stock)}</td><td style="white-space:nowrap"><button class="sm" data-more="${i}" title="Loại này không đủ: chọn thêm loại khác trong MR cho cùng nhu cầu">＋ Loại khác</button> <button class="sm" data-up="${i}" title="Lên">▲</button> <button class="sm" data-dn="${i}" title="Xuống">▼</button> <button class="sm dng" data-del="${i}" title="Xóa dòng">✕</button></td></tr>${(g=>g&&g.last===i?`<tr class="grpr"><td colspan="11" id="gr_${g.id}">${grpHTML(g)}</td></tr>`:'')(l.grp&&grpInfo(l.grp))}`).join(''):`<tr><td colspan="11"><div class="empty"><div class="big">Chưa có dòng vật tư</div>Sang bước <b>A</b> để chọn vật tư từ MR, hoặc bấm <b>+ Thêm dòng trống</b>.</div></td></tr>`)+'</tbody>';
   $$('#lineTbl input').forEach(inp=>inp.oninput=()=>{
     const l=D.lines[+inp.dataset.i],k=inp.dataset.k;let v=inp.value;
     if(k==='qReq'||k==='qIss'){const n=toNum(v);v=isNaN(n)?'':n;
       if(k==='qReq'){const o=inp.closest('tr').querySelector('[data-k=qIss]');if(l.qIss===''||l.qIss===l.qReq){l.qIss=v;o.value=fmtN(v)}}}
     if(k==='unit'){const o=inp.closest('tr').querySelector('[data-k=unit2]');if(l.unit2===l.unit){l.unit2=v;o.value=v}}
-    l[k]=v;save(LS.draft,D);renderPreview();renderWarns();
+    l[k]=v;if(l.grp){const g=grpInfo(l.grp),c=$('#gr_'+l.grp);if(c){c.innerHTML=grpHTML(g);bindGrp()}}
+    save(LS.draft,D);renderPreview();renderWarns();
   });
+  const bindGrp=()=>$$('#lineTbl [data-grp]').forEach(b=>b.onclick=()=>pickForLine(D.lines.findIndex(l=>l.grp===b.dataset.grp)));bindGrp();
+  $$('#lineTbl [data-more]').forEach(b=>b.onclick=()=>pickForLine(+b.dataset.more));
   const mv=(i,j)=>{if(j<0||j>=D.lines.length)return;[D.lines[i],D.lines[j]]=[D.lines[j],D.lines[i]];save(LS.draft,D);renderSlip()};
   $$('#lineTbl [data-del]').forEach(b=>b.onclick=()=>{const l=D.lines[+b.dataset.del];
     /* v1.6: dòng tấm không có Mã hạng mục (MR không có vật tư) → bỏ khỏi phiếu nhưng giữ lại để AI Mail ghi vào "Tôn chưa làm phiếu xuất" */
@@ -695,7 +867,7 @@ function renderLines(){
     D.lines.splice(+b.dataset.del,1);save(LS.draft,D);renderSlip()});
   $$('#lineTbl [data-up]').forEach(b=>b.onclick=()=>mv(+b.dataset.up,+b.dataset.up-1));
   $$('#lineTbl [data-dn]').forEach(b=>b.onclick=()=>mv(+b.dataset.dn,+b.dataset.dn+1));
-  $('#bStats').textContent=D.lines.length?D.lines.length+' dòng vật tư':'';
+  $('#bStats').textContent=[D.lines.length?D.lines.length+' dòng vật tư':'',mrTag()].filter(Boolean).join(' · ');
 }
 function warnList(){
   const w=[];const job=(D.job||'').trim();
@@ -703,10 +875,17 @@ function warnList(){
   if(job&&MR.jobHint&&!MR.jobs.size&&!jobEq(job,MR.jobHint))w.push(['e',`File MR đang mở là của ${MR.jobHint}, nhưng phiếu ghi ${esc(job)}. Kiểm tra lại Job No.`]);
   D.lines.forEach((l,i)=>{
     if(job&&l.srcJob&&!jobEq(l.srcJob,job))w.push(['e',`Dòng ${i+1}: vật tư thuộc ${esc(l.srcJob)} trong MR, khác Job của phiếu (${esc(job)}).`]);
-    if(l.stock!==''&&l.stock!=null&&+l.qIss>+l.stock)w.push(['w',`Dòng ${i+1}: SL xuất ${fmtN(l.qIss)} lớn hơn tồn trong MR (${fmtN(l.stock)}).`]);
+    if(l.gone)w.push(['w',`Dòng ${i+1}: ${mrTag()||'MR mới nhất'} không còn vật tư này (mã ${esc(l.item||'?')}).`]);
+    else if(l.stock!==''&&l.stock!=null&&+l.qIss>+l.stock)w.push(['w',`Dòng ${i+1}: SL xuất ${fmtN(l.qIss)} lớn hơn tồn trong MR (${fmtN(l.stock)}). Bấm <b>＋ Loại khác</b> ở dòng đó để lấy thêm loại khác cho đủ.`,1]);
+    if(l.diff&&l.diff.length)w.push(['w',`Dòng ${i+1} khác loại đang cần: ${esc(l.diff.join('; '))}.`,1]);
     if(!l.desc)w.push(['w',`Dòng ${i+1}: chưa có mô tả vật tư.`]);
     if(l.qReq===''||l.qReq==null)w.push(['w',`Dòng ${i+1}: chưa có số lượng.`]);
   });
+  grpIds().forEach(id=>{const g=grpInfo(id),u=esc(g.unit);if(g.mix)w.push(['w',`Dòng ${g.nos}: các loại đã chọn khác đơn vị tính, tự kiểm tra lại số lượng.`,1]);
+    else if(g.short>0)w.push(['w',`Dòng ${g.nos}: cần ${fmtN(g.need)} ${u}, mới chọn ${fmtN(g.got)}, <b>còn thiếu ${fmtN(g.short)} ${u}</b> (${esc(g.ask.desc||'')}).`,1]);
+    else if(g.short<0)w.push(['w',`Dòng ${g.nos}: cần ${fmtN(g.need)} ${u} nhưng đang xuất ${fmtN(g.got)}, dư ${fmtN(-g.short)}.`,1])});
+  const lot=new Map();D.lines.forEach((l,i)=>{if(l.stock===''||l.stock==null||l.gone||!(l.item||l.heat))return;const k=skey(l),x=lot.get(k)||{q:0,s:+l.stock,n:[]};x.q+=+l.qIss||0;x.n.push(i+1);lot.set(k,x)});
+  lot.forEach(x=>{if(x.n.length>1&&x.q>x.s+1e-6)w.push(['w',`Dòng ${x.n.join(', ')} cùng lấy một lô: tổng ${fmtN(x.q)} lớn hơn tồn trong MR (${fmtN(x.s)}).`,1])});
   w.push(...sigWarns(D));
   const dup=load(LS.hist,[]).find(h=>h.no&&norm(h.no)===norm(D.no)&&h.id!==D.histId);
   if(dup)w.push(['w',`Số phiếu ${esc(D.no)} đã có trong lịch sử (ngày ${dmy(dup.reqDate)}, ${esc(dup.job)}).`]);
@@ -975,7 +1154,7 @@ function sheetsHTML(d){
     html+=sheetHTML(d,rows,p+1,P.length,no);no+=rows.length});
   return html;
 }
-function renderPreview(){$('#preview').innerHTML=sheetsHTML(D);const cw=$('#cWarn');if(cw)cw.innerHTML=(()=>{try{return sigWarns(D)}catch(e){return []}})().map(x=>`<div class="w" style="background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:5px 10px;margin-bottom:6px;font-size:12.5px">⚠ ${x[1]}</div>`).join('')}
+function renderPreview(){$('#preview').innerHTML=sheetsHTML(D);const cw=$('#cWarn');if(cw)cw.innerHTML=(()=>{try{return warnList().filter(x=>x[2]).concat(sigWarns(D))}catch(e){return []}})().map(x=>`<div class="w" style="background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:5px 10px;margin-bottom:6px;font-size:12.5px">⚠ ${x[1]}</div>`).join('')}
 function renderSlip(){showDraft();renderLines();renderPreview();renderWarns()}
 const fname=d=>('PXK_'+(d.job||'')+'_'+(d.no||'')).replace(/[\\/:*?"<>|\s]+/g,'_');
 
@@ -1045,13 +1224,14 @@ $('#histLoad').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new F
 
 /* ---------- Hướng dẫn ---------- */
 $('#hHelp').onclick=()=>modal('Hướng dẫn – Phiếu xuất vật tư',`<ol style="padding-left:18px;margin:0">
-<li><b>A. MR Kho Job:</b> bấm <b>📊 Lấy MR từ Kho Job</b> (khi mở công cụ trên trang bộ công cụ) hoặc <b>Mở file Excel từ máy</b>, chọn file MR (vd MATERIAL STOCK REPORT AND MRIR …xlsm). Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> (cột AF) và bỏ các dòng có <b>cột AB</b> trống (không có vật tư).</li>
+<li><b>A. MR Kho Job:</b> công cụ luôn dùng <b>MR mới nhất</b>: so ngày báo cáo ở tên file (vd MATERIAL STOCK REPORT AND MRIR …_18-12-26.xlsm), không có thì lấy ngày nhập / xuất mới nhất trong file. Biên bản MRIR lẻ (không có sheet Main input) không được tính là MR. Dòng 📊 cho biết đang dùng file nào, ngày nào. Có thể <b>Mở file Excel từ máy</b>. Công cụ đọc sheet <b>Main input</b>, chia vật tư theo cột <b>JOB NO</b> (cột AF) và bỏ các dòng có <b>cột AB</b> trống (không có vật tư).</li>
 <li>Chọn <b>Loại</b> vật tư: Plate, Pipe, Fitting, Flange, Profile, Gasket, Bolt… Chọn xong hiện thêm hàng ô chọn theo loại (Fitting: Chi tiết, Size inch, SCH, Class; Plate: Dày, Mác; Profile: Chi tiết, Quy cách) và thêm các cột tương ứng trong bảng. Loại lấy từ cột <b>Type</b> và mô tả; Size/SCH đọc từ mô tả, thiếu thì lấy cột SIZE 1–3.</li>
 <li>Chọn <b>Job</b>, gõ từ khóa để lọc (vd <span class="mono">12x2000</span>, heat no), nhập số lượng ở cột <b>SL xuất</b> rồi bấm <b>+</b>.</li>
+<li><b>Nhiều loại cho một nhu cầu:</b> cần 3 cây mà loại A còn 1, loại B còn 1 thì nhập 3 ở <b>SL xuất</b> rồi bấm <b>+</b> (hoặc bấm <b>＋ Loại khác</b> ở bước B), tích cả A và B. Mỗi loại thành một dòng phiếu; công cụ báo <b>còn thiếu</b> bao nhiêu và ghi rõ loại nào khác mác, khác tiết diện, khác Job.</li>
 <li>Cột tự nhận sai thì mở <b>Sheet và gán cột</b> để chỉnh. Mã hạng mục lấy từ cột Item No nếu có, nếu không thì ghép <span class="mono">#S/N-MRIR</span> (vd <span class="mono">#1-ST-026</span>).</li>
 <li><b>B. Lập phiếu:</b> kiểm tra số phiếu, Job No, ngày, người ký và các dòng. Cảnh báo đỏ: Job trên phiếu khác Job của vật tư trong MR.</li>
 <li><b>C. Xem &amp; in:</b> <b>In / Lưu PDF</b> (Chrome: Lưu dưới dạng PDF, A4, lề Không) hoặc <b>Xuất Excel</b>.</li>
-<li><b>File nesting → phiếu:</b> bấm <b>📐 File nesting → phiếu</b> (hoặc kéo thả 1 hay nhiều file PDF nesting vào trang). Công cụ đọc độ dày, mác, khổ tấm và số tấm (Bystronic Job list, file nesting "Thông tin tấm", file STOCK DETAILS), tìm dòng tấm cùng Job trong MR đang mở để lấy Mã hạng mục và Heat, rồi tạo phiếu.</li>
+<li><b>File nesting → phiếu:</b> bấm <b>📐 File nesting → phiếu</b> (hoặc kéo thả 1 hay nhiều file PDF nesting vào trang). Công cụ đọc độ dày, mác, khổ tấm và số tấm (Bystronic Job list, file nesting "Thông tin tấm", file STOCK DETAILS), tìm dòng tấm cùng Job trong MR đang mở để lấy Mã hạng mục và Heat, rồi tạo phiếu. Một lô không đủ số tấm thì công cụ lấy tiếp lô cùng khổ, cùng mác; ô <b>＋ thêm lô</b> để tự chọn thêm.</li>
 <li><b>Chữ ký:</b> ở bước B, mục <b>Chữ ký</b> lấy ảnh chữ ký từ thư viện của công cụ <b>Ký duyệt bản vẽ</b> trên cùng máy. Chữ ký người lập phiếu tự đóng; chữ ký người duyệt, thủ kho, người nhận chỉ đóng khi tích <b>Đóng chữ ký</b>.</li>
 <li>Bấm <b>Lưu phiếu</b> để giữ trong mục <b>D. Lịch sử</b>; số phiếu tự tăng cho phiếu sau.</li>
 <li><b>Nối với AI Mail:</b> trong AI Mail (màn J. Phiếu xuất) bấm <b>📐 Lập phiếu bằng tool Phiếu xuất</b>. Tool mở ở tab mới, tự nạp PDF nesting và MR mới nhất từ mail. Lập phiếu như mọi khi rồi bấm <b>✉ Gửi phiếu về AI Mail</b> (thanh xanh trên cùng hoặc bước C): AI Mail lưu phiếu PDF vào thư mục job và tạo nháp gửi người ký, mail chỉ đi khi bạn duyệt trong AI Mail.</li>
@@ -1098,15 +1278,25 @@ function nestDialog(){
   const box=$('#mBody');const used=new Map();
   const jobs=[...new Set(NEST.map(r=>r.job).filter(Boolean))];
   const rows=[];NEST.forEach((R,ri)=>{if(!R.sheets.length)rows.push({R,ri,si:-1});R.sheets.forEach((s,si)=>rows.push({R,ri,si,s,qty:s.qty,del:s.W*s.L<NEW_AREA-1,auto:s.W*s.L<NEW_AREA-1}))});
-  rows.forEach(x=>{if(!x.s)return;x.c=nestCands(x.R,x.s);
-    const pick=x.del?null:(x.c.find(c=>c.sameJob&&c.gok&&(+c.o.qty||0)-(used.get(c.o.i)||0)>=x.s.qty)||x.c.find(c=>c.sameJob&&c.gok&&(+c.o.qty||0)-(used.get(c.o.i)||0)>0));
-    x.pick=pick?String(pick.o.i):'';if(pick)used.set(pick.o.i,(used.get(pick.o.i)||0)+x.s.qty)});
+  /* v1.7: mỗi khổ tấm lấy được từ nhiều lô. x.p = [{i: dòng MR, q: số tấm}] */
+  const usedBy=(i,no)=>rows.reduce((a,x)=>a+(x===no||!x.p||x.del||x.miss?0:x.p.filter(p=>p.i===i).reduce((b,p)=>b+(+p.q||0),0)),0);
+  const left=(c,x)=>c.o.qty===''?Infinity:Math.max(0,(+c.o.qty||0)-usedBy(c.o.i,x));
+  const needOf=x=>{const q=toNum(x.qty);return isNaN(q)||q<=0?x.s.qty:q},gotOf=x=>r3((x.p||[]).reduce((a,p)=>a+(+p.q||0),0));
+  /* tự chọn: cùng Job, cùng khổ, đúng mác; lô đầu không đủ thì lấy tiếp lô sau. Không có lô đúng hẳn mác mới dùng lô mác gần giống (có ghi rõ) */
+  const auto=x=>{x.p=[];const own=x.c.filter(c=>c.sameJob&&c.gok),ex=own.filter(c=>!c.d.length);let need=needOf(x);
+    const one=(ex.length?ex:own).find(c=>left(c,x)>=need);(one?[one]:ex.length?ex:own.slice(0,1)).forEach(c=>{const q=Math.min(left(c,x),need);if(q>0){x.p.push({i:c.o.i,q});need=r3(need-q)}})};
+  rows.forEach(x=>{if(!x.s)return;x.a=askPlate(x.R,x.s);x.c=nestCands(x.R,x.s).map(c=>Object.assign(c,{d:lotDiff(x.a,c.o)}));if(x.del)x.p=[];else auto(x)});
   const noMr=!MR.stock.length;
-  const keep=()=>rows.forEach((x,k)=>{if(!x.s)return;const q=box.querySelector(`[data-nq="${k}"]`),se=box.querySelector(`[data-nk="${k}"]`);if(q)x.qty=q.value;if(se)x.pick=se.value});
+  const keep=()=>rows.forEach((x,k)=>{if(!x.s)return;const q=box.querySelector(`[data-nq="${k}"]`);if(q)x.qty=q.value;box.querySelectorAll(`[data-npq^="${k}|"]`).forEach(e=>{const n=toNum(e.value),p=x.p[+e.dataset.npq.split('|')[1]];if(p)p.q=isNaN(n)||n<0?0:n})});
+  const optTxt=(c,x)=>(c.o.item||'(không mã)')+' · '+(c.o.heat||'-')+' · tồn '+fmtN(c.o.qty)+(left(c,x)!==+c.o.qty&&c.o.qty!==''?' (còn '+fmtN(left(c,x))+')':'')+' · '+(c.o.job||'')+(c.sameJob?'':' (Job khác)')+(c.d.length?' · KHÁC '+c.d.map(y=>y.t).join('; '):'')+' · '+c.o.desc;
+  const lotCell=(x,k)=>{const need=needOf(x),t=needTxt(need,gotOf(x),'tấm',false);
+    return x.p.map((p,j)=>{const c=x.c.find(c=>c.o.i===p.i);return `<div class="npk"><input class="n" data-npq="${k}|${j}" value="${fmtN(p.q)}" title="Số tấm lấy từ lô này"><span class="grow small"><b class="mono">${esc(c.o.item||'(không mã)')}</b> · ${esc(c.o.heat||'-')} · tồn ${fmtN(c.o.qty)} · ${esc(c.o.job)}${c.sameJob?'':' <b style="color:var(--err)">(Job khác)</b>'} · ${esc(c.o.desc)}${c.d.length?`<div class="ldiff">Khác ${esc(c.d.map(y=>y.t).join('; '))}</div>`:''}${p.q>left(c,x)?`<div class="ldiff">Lớn hơn số còn lấy được (${fmtN(left(c,x))})</div>`:''}</span><button class="sm dng" data-npx="${k}|${j}" title="Bỏ lô này">✕</button></div>`}).join('')+
+     (r=>r.length?`<select data-nk="${k}"><option value="">${x.p.length?'＋ thêm lô khác cho đủ số tấm…':'— chưa lấy từ MR (chỉ ghi mô tả), bấm để chọn lô —'}</option>${r.map(c=>`<option value="${c.o.i}">${esc(optTxt(c,x))}</option>`).join('')}</select>`:x.c.length?'':`<div class="muted small">${noMr?'':'MR không có tấm này'}</div>`)(x.c.filter(c=>!x.p.some(p=>p.i===c.o.i)&&left(c,x)>0))+
+     `<div class="bar" style="margin:3px 0 0">${x.p.length?`<span class="small">Cần ${fmtN(need)}, đã chọn ${fmtN(gotOf(x))}</span> <span class="badge ${t[0]}" style="font-weight:600">${t[1]}</span>`:''}${x.p.length&&need>gotOf(x)?`<button class="sm" data-nrest="${k}" style="color:#9a5b00;border-color:#f0cf86;background:#fff6e5" title="Lưu số tấm còn thiếu vào Dashboard AI Mail (Tôn chưa làm phiếu xuất)">${x.rest?'✔ Sẽ ghi thiếu '+fmtN(r3(need-gotOf(x)))+' tấm (bấm để bỏ)':'⚠ Ghi thiếu '+fmtN(r3(need-gotOf(x)))+' tấm'}</button>`:''}<button class="sm" data-nmiss="${k}" style="color:#9a5b00;border-color:#f0cf86;background:#fff6e5" title="MR không có tấm này: lưu vào Dashboard AI Mail là thiếu, không đưa vào phiếu">⚠ Thiếu cả dòng</button></div>`};
   const draw=()=>{
    const nDel=rows.filter(x=>x.s&&x.del).length,nMiss=rows.filter(x=>x.s&&!x.del&&x.miss).length,nOn=rows.filter(x=>x.s&&!x.del&&!x.miss).length;
    box.innerHTML=(noMr?`<div style="background:#fff3d6;border:1px solid #f0cf86;color:#7a4a00;border-radius:6px;padding:6px 10px;margin-bottom:8px">Chưa mở MR ở bước A nên chưa điền được <b>Mã hạng mục</b> và <b>Heat No</b>. Bấm ✕ đóng hộp này, mở MR (📊 Lấy MR từ Kho Job), rồi nhập lại file nesting.</div>`:'')+
-   `<div class="small muted" style="margin-bottom:6px">Mỗi khổ tấm là một dòng phiếu (SL = số tấm). Tấm nhỏ hơn <b>1500 x 6000</b> được coi là tấm surplus lấy ra cắt nên tự bỏ; bấm <b>✕</b> để bỏ thêm tấm, <b>↺</b> để lấy lại. Cột <b>Dòng MR</b> tự chọn tấm cùng Job, cùng độ dày, khổ, mác còn tồn.</div>
+   `<div class="small muted" style="margin-bottom:6px">Mỗi hàng là một khổ tấm (SL = số tấm). Tấm nhỏ hơn <b>1500 x 6000</b> được coi là tấm surplus lấy ra cắt nên tự bỏ; bấm <b>✕</b> để bỏ thêm tấm, <b>↺</b> để lấy lại. Cột <b>Dòng MR</b> tự chọn tấm cùng Job, cùng độ dày, khổ, mác còn tồn; một lô không đủ thì lấy tiếp lô sau, hoặc bạn <b>＋ thêm lô</b>. Mỗi lô thành một dòng phiếu. ${mrTag()}.</div>
    <div class="tw flat" style="max-height:52vh;overflow:auto"><table class="nestT"><thead><tr><th>File nesting</th><th>Job</th><th>Tấm (dày x rộng x dài, mác)</th><th class="c">Bỏ</th><th class="r">Số tấm</th><th>Dòng MR (Mã hạng mục · Heat · tồn)</th></tr></thead><tbody>`+
    rows.map((x,k)=>{const R=x.R;const notes=[...(R.warn||[]),R.matNote].filter(Boolean);
      if(!x.s)return `<tr><td class="small">${esc(R.file)}</td><td>${esc(R.job)}</td><td colspan="4" style="color:var(--err)">${esc(notes.join(' · ')||'Không có tấm')}</td></tr>`;
@@ -1119,23 +1309,28 @@ function nestDialog(){
       <td>${tam}${R.heat?`<div class="muted small">Heat: ${esc(R.heat)}</div>`:''}${notes.length?`<div class="small" style="color:var(--warn)">${esc(notes.join(' · '))}</div>`:''}</td>
       <td class="c"><button class="sm dng" data-ndel="${k}" title="Bỏ tấm này (vd tấm surplus lấy ra cắt)">✕</button></td>
       <td class="r"><input class="n" data-nq="${k}" value="${esc(x.qty)}" style="width:56px;text-align:right"></td>
-      <td><select data-nk="${k}" style="max-width:420px"><option value="">— không lấy từ MR (chỉ ghi mô tả) —</option>${x.c.map(c=>`<option value="${c.o.i}" ${String(c.o.i)===x.pick?'selected':''}>${esc((c.o.item||'(không mã)')+' · '+(c.o.heat||'-')+' · tồn '+fmtN(c.o.qty)+' · '+(c.o.job||'')+(c.sameJob?'':' (Job khác)')+(c.gok?'':' (mác khác)')+' · '+c.o.desc)}</option>`).join('')}</select><button class="sm" data-nmiss="${k}" style="margin-left:6px;color:#9a5b00;border-color:#f0cf86;background:#fff6e5" title="MR không có tấm này: lưu vào Dashboard AI Mail là thiếu, không đưa vào phiếu">⚠ Thiếu</button>${x.c.length?'':`<div class="muted small">${noMr?'':'MR không có tấm này'}</div>`}</td></tr>`}).join('')+
+      <td style="min-width:430px">${lotCell(x,k)}</td></tr>`}).join('')+
    `</tbody></table></div>
    <div class="bar" style="margin-top:10px"><label class="inl">Job phiếu <input id="nJob" value="${esc(jobs[0]||(LINK.flow&&LINK.flow.job)||$('#f_job').value||'')}" style="width:110px"></label>${jobs.length>1?`<span class="small" style="color:var(--warn)">Các file thuộc ${jobs.length} Job: ${esc(jobs.join(', '))}</span>`:''}
     <span class="small muted">${nOn} tấm xuất${nDel?` · ${nDel} tấm bỏ`:''}${nMiss?` · <b style="color:#9a5b00">${nMiss} tấm thiếu</b>`:''}</span>
     <span class="grow"></span><button id="nAdd" ${D.lines.length?'':'hidden'}>Thêm vào phiếu đang lập (${D.lines.length} dòng)</button><button class="pri" id="nNew">Tạo phiếu mới</button></div>`;
    box.querySelectorAll('[data-ndel]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.ndel].del=true;draw()});
-   box.querySelectorAll('[data-nrestore]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.nrestore].del=false;draw()});
+   box.querySelectorAll('[data-nrestore]').forEach(b=>b.onclick=()=>{keep();const x=rows[+b.dataset.nrestore];x.del=false;if(!x.p.length)auto(x);draw()});
+   box.querySelectorAll('[data-nq]').forEach(e=>e.onchange=()=>{const x=rows[+e.dataset.nq];keep();if(!x.hand)auto(x);draw()});
+   box.querySelectorAll('[data-npq]').forEach(e=>e.onchange=()=>{rows[+e.dataset.npq.split('|')[0]].hand=true;keep();draw()});
+   box.querySelectorAll('[data-npx]').forEach(b=>b.onclick=()=>{keep();const [k,j]=b.dataset.npx.split('|').map(Number);rows[k].hand=true;rows[k].p.splice(j,1);draw()});
+   box.querySelectorAll('[data-nrest]').forEach(b=>b.onclick=()=>{keep();const x=rows[+b.dataset.nrest];x.rest=!x.rest;draw()});
+   box.querySelectorAll('[data-nk]').forEach(e=>e.onchange=()=>{if(!e.value)return;keep();const x=rows[+e.dataset.nk],c=x.c.find(c=>c.o.i===+e.value),rem=r3(needOf(x)-gotOf(x));x.hand=true;x.p.push({i:c.o.i,q:Math.min(left(c,x),rem>0?rem:1)});draw()});
    box.querySelectorAll('[data-nmiss]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.nmiss].miss=true;draw()});
    box.querySelectorAll('[data-nunmiss]').forEach(b=>b.onclick=()=>{keep();rows[+b.dataset.nunmiss].miss=false;draw()});
    $('#nNew').onclick=()=>finish(true);$('#nAdd').onclick=()=>finish(false);
   };
-  const missList=()=>rows.filter(x=>x.s&&!x.del&&x.miss).map(x=>{const R=x.R,q=toNum(x.qty);
+  const missList=()=>rows.filter(x=>x.s&&!x.del&&(x.miss||(x.rest&&x.p.length&&needOf(x)>gotOf(x)))).map(x=>{const R=x.R,q=x.miss?toNum(x.qty):r3(needOf(x)-gotOf(x));
     return {desc:`Plate ${fmtD(R.thk)} x ${fmtD(x.s.W)} x ${fmtD(x.s.L)}${R.grade?', '+R.grade:''}`,item:'',qReq:isNaN(q)||q<=0?x.s.qty:q,srcJob:R.job||$('#nJob').value.trim()||''}});
-  const build=()=>{keep();const L=[];rows.forEach(x=>{if(!x.s||x.del||x.miss)return;const R=x.R;const q=toNum(x.qty);const qty=isNaN(q)||q<=0?x.s.qty:q;
-    const o=x.pick!==''?MR.stock.find(z=>z.i===+x.pick):null;
-    if(o)L.push({desc:o.desc,item:o.item,heat:o.heat||R.heat||'',qReq:qty,unit:o.unit||'Sheet',qIss:qty,unit2:o.unit||'Sheet',remark:o.remark||S.remark,stock:o.qty,srcJob:o.job,mrRow:o.row,nest:R.file});
-    else L.push({desc:`Plate ${fmtD(R.thk)} x ${fmtD(x.s.W)} x ${fmtD(x.s.L)}${R.grade?', '+R.grade:''}`,item:'',heat:R.heat||'',qReq:qty,unit:'Sheet',qIss:qty,unit2:'Sheet',remark:S.remark,stock:'',srcJob:R.job||'',nest:R.file})});return L};
+  const build=()=>{keep();const L=[];rows.forEach(x=>{if(!x.s||x.del||x.miss)return;const R=x.R,qty=needOf(x);
+    const P=x.p.filter(p=>+p.q>0).map(p=>({q:+p.q,o:MR.stock.find(z=>z.i===p.i)}));
+    if(P.length)L.push(...lotLines(x.a,qty,P).map(l=>Object.assign(l,{heat:l.heat||R.heat||'',nest:R.file})));
+    else L.push({desc:`Plate ${fmtD(R.thk)} x ${fmtD(x.s.W)} x ${fmtD(x.s.L)}${R.grade?', '+R.grade:''}`,item:'',heat:R.heat||'',qReq:qty,unit:'Sheet',qIss:qty,unit2:'Sheet',remark:S.remark,stock:'',srcJob:R.job||'',nest:R.file,ask:x.a})});return L};
   const finish=(fresh)=>{const L=build(),W=missList(),job=$('#nJob').value.trim();
     if(W.length){const sent=waitToAiMail(job,W);
       toast(`${W.length} tấm thiếu vật tư `+(sent?'đã gửi về Dashboard AI Mail (Tôn chưa làm phiếu xuất)':'sẽ vào Dashboard AI Mail khi bạn gửi phiếu về AI Mail'),'ok',6000)}
@@ -1168,7 +1363,7 @@ async function slipPdf(d){
       if(i)pdf.addPage('a4','portrait');
       let w=210,h=210*c.height/c.width;if(h>297){h=297;w=297*c.width/c.height}
       pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,0,w,h,undefined,'FAST')}
-    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.6'});
+    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.7'});
     return pdf.output('arraybuffer');
   }finally{host.remove()}
 }
@@ -1228,11 +1423,12 @@ async function aimailLoad(d,origin){
     .map(x=>{const buf=x.data;return {name:cleanStr(x.name,180).replace(/[\\/]/g,'_')||'nesting.pdf',type:'application/pdf',size:buf.byteLength,arrayBuffer:()=>Promise.resolve(buf.slice(0))}});
   LINK.files=files;
   linkBar('',flowTxt()+` · ${files.length} PDF nesting`+(d.mr&&d.mr.data?' · MR '+esc(cleanStr(d.mr.name,120)):''));
-  if(d.mr&&d.mr.data instanceof ArrayBuffer){go('A');await openBuf(d.mr.data,cleanStr(d.mr.name,180)||'MR.xlsm','AI Mail (mail MR)')}
+  if(d.mr&&d.mr.data instanceof ArrayBuffer){go('A');const x=await mrNewest({name:cleanStr(d.mr.name,180)||'MR.xlsm',buf:d.mr.data,src:'AI Mail (mail MR)',saved:Date.parse(d.mr.date)||0});if(x.exOld)toast('Kho Job có MR mới hơn file AI Mail gửi sang, công cụ dùng '+mrTag()+'.','ok',7000)}
+  else await mrNewest().catch(()=>{});
   const keep=D.aimailFlow===LINK.flow.flowId&&D.lines.length;
   if(keep){toast('Phiếu đang lập cho quy trình này vẫn còn. Bấm ✉ Gửi phiếu về AI Mail khi xong, hoặc 📐 Đọc lại nesting.','ok',8000);go('B');return}
   if(!files.length){toast('AI Mail không gửi kèm PDF nesting nào.','warn',6000);return}
-  if(!MR.stock.length){LINK.pendingNest=files;toast('AI Mail không gửi được MR'+(d.mrError?' ('+cleanStr(d.mrError,160)+')':'')+'. Chọn MR từ Kho Job, tool sẽ mở nesting ngay sau đó.','warn',9000);go('A');$('#aKho').click();return}
+  if(!MR.stock.length){LINK.pendingNest=files;toast('AI Mail không gửi được MR'+(d.mrError?' ('+cleanStr(d.mrError,160)+')':'')+' và Kho Job chưa có MR tồn kho. Mở file MR từ máy, tool sẽ mở nesting ngay sau đó.','warn',9000);go('A');return}
   await nestOpen(files);
 }
 $('#linkNest').onclick=()=>{if(LINK.files&&LINK.files.length)nestOpen(LINK.files).catch(e=>toast('Lỗi đọc nesting: '+(e.message||e),'err',7000))};
@@ -1270,6 +1466,7 @@ function aimailAck(d){
 $('#linkSend').onclick=()=>aimailSend();$('#btnMail').onclick=()=>aimailSend();
 
 showSet();renderSlip();renderStock();loadSigLib();aimailInit();
+if(!LINK.timer)mrNewest().catch(e=>{$('#mrInfo').textContent='';toast('Chưa đọc được MR: '+(e.message||e),'err',7000)});
 })();
 </script>
 </body>
