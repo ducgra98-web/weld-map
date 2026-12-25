@@ -1871,7 +1871,12 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   const N = '(\\d+(?:\\.\\d+)?)', X = '\\s*[*xX×]\\s*';
   PRF.defaultSettings = () => ({ stock: [6000, 12000], kerf: 3, trim: 10, minRemnant: 500, catalogue: {}, endCuts: {}, edits: {}, grpStock: {}, barsPerSheet: 6, barPitch: 32, mergeBars: 2, withList: false });
   // chiều dài cây riêng của từng loại vật tư (tiết diện + vật liệu); trống = dùng chiều dài chung
-  PRF.grpStock = (P, k) => { const v = P && P.grpStock && P.grpStock[k]; return Array.isArray(v) && v.some(L => L > 0) ? v.filter(L => L > 0) : null; };
+  // thứ tự: số người dùng gõ → dài cây lấy từ MR Kho Job (P.mrAuto) → trống
+  const okL = v => Array.isArray(v) && v.some(L => L > 0) ? v.filter(L => L > 0) : null;
+  PRF.handStock = (P, k) => okL(P && P.grpStock && P.grpStock[k]);
+  PRF.mrStock = (P, k) => { const g = P && P.mrAuto && P.mrAuto.g && P.mrAuto.g[k]; return g ? okL(g.L) : null; };
+  PRF.grpStock = (P, k) => PRF.handStock(P, k) || PRF.mrStock(P, k);
+  PRF.stockSrc = (P, k) => PRF.handStock(P, k) ? 'hand' : PRF.mrStock(P, k) ? 'mr' : '';
 
   /* GB/T 706 hot-rolled channel ([) and I-beam (工) nominal mass, kg/m — used only for GB designations
      (suffix a/b/c, or CH / I-BEAM prefix); shown as "bảng tra GB/T 706" so it can be checked against the supplier catalogue */
@@ -2003,6 +2008,176 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   if (typeof module !== 'undefined' && module.exports) module.exports = PRF; else G.PRF = PRF;
 })(typeof window !== 'undefined' ? window : globalThis);
 
+</script>
+<script>
+/* =====================================================================
+   DÀI CÂY THÉP HÌNH THEO MR (sheet Main input của file MATERIAL STOCK REPORT … trong Kho Job)
+   Phần tính thuần: đọc dòng nhập kho, nhận tiết diện + mác, ghép với từng nhóm cắt.
+   Quy tắc: chỉ lấy dòng của đúng Job; tiết diện và mác phải trùng hẳn; cột AB (BALANCE) trống = không có vật tư;
+   dòng tự mâu thuẫn (mô tả khác cột) và dòng khác mác chỉ hiện ra, không tự lấy.
+   ===================================================================== */
+(function (G) {
+  'use strict';
+  const PRF = G.PRF, MRS = {};
+  // GB/T 706: h x b x d x t của thép U và I (tiết diện chỉ ghi ký hiệu như CH16B)
+  MRS.CH = { '5': [50, 37, 4.5, 7], '6.3': [63, 40, 4.8, 7.5], '6.5': [65, 40, 4.3, 7.5], '8': [80, 43, 5, 8], '10': [100, 48, 5.3, 8.5], '12': [120, 53, 5.5, 9], '12.6': [126, 53, 5.5, 9], '14A': [140, 58, 6, 9.5], '14B': [140, 60, 8, 9.5], '16A': [160, 63, 6.5, 10], '16B': [160, 65, 8.5, 10], '18A': [180, 68, 7, 10.5], '18B': [180, 70, 9, 10.5], '20A': [200, 73, 7, 11], '20B': [200, 75, 9, 11], '22A': [220, 77, 7, 11.5], '22B': [220, 79, 9, 11.5], '24A': [240, 78, 7, 12], '24B': [240, 80, 9, 12], '24C': [240, 82, 11, 12], '25A': [250, 78, 7, 12], '25B': [250, 80, 9, 12], '25C': [250, 82, 11, 12], '27A': [270, 82, 7.5, 12.5], '27B': [270, 84, 9.5, 12.5], '27C': [270, 86, 11.5, 12.5], '28A': [280, 82, 7.5, 12.5], '28B': [280, 84, 9.5, 12.5], '28C': [280, 86, 11.5, 12.5], '30A': [300, 85, 7.5, 13.5], '30B': [300, 87, 9.5, 13.5], '30C': [300, 89, 11.5, 13.5], '32A': [320, 88, 8, 14], '32B': [320, 90, 10, 14], '32C': [320, 92, 12, 14], '36A': [360, 96, 9, 16], '36B': [360, 98, 11, 16], '36C': [360, 100, 13, 16], '40A': [400, 100, 10.5, 18], '40B': [400, 102, 12.5, 18], '40C': [400, 104, 14.5, 18] };
+  MRS.IB = { '10': [100, 68, 4.5, 7.6], '12': [120, 74, 5, 8.4], '12.6': [126, 74, 5, 8.4], '14': [140, 80, 5.5, 9.1], '16': [160, 88, 6, 9.9], '18': [180, 94, 6.5, 10.7], '20A': [200, 100, 7, 11.4], '20B': [200, 102, 9, 11.4], '22A': [220, 110, 7.5, 12.3], '22B': [220, 112, 9.5, 12.3], '24A': [240, 116, 8, 13], '24B': [240, 118, 10, 13], '25A': [250, 116, 8, 13], '25B': [250, 118, 10, 13], '27A': [270, 122, 8.5, 13.7], '27B': [270, 124, 10.5, 13.7], '28A': [280, 122, 8.5, 13.7], '28B': [280, 124, 10.5, 13.7], '30A': [300, 126, 9, 14.4], '30B': [300, 128, 11, 14.4], '30C': [300, 130, 13, 14.4], '32A': [320, 130, 9.5, 15], '32B': [320, 132, 11.5, 15], '32C': [320, 134, 13.5, 15], '36A': [360, 136, 10, 15.8], '36B': [360, 138, 12, 15.8], '36C': [360, 140, 14, 15.8], '40A': [400, 142, 10.5, 16.5], '40B': [400, 144, 12.5, 16.5], '40C': [400, 146, 14.5, 16.5], '45A': [450, 150, 11.5, 18], '45B': [450, 152, 13.5, 18], '45C': [450, 154, 15.5, 18], '50A': [500, 158, 12, 20], '50B': [500, 160, 14, 20], '50C': [500, 162, 16, 20] };
+  const T = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  const num = v => { if (typeof v === 'number') return v; const s = T(v).replace(/,/g, ''); return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : null; };
+  const nums = s => (String(s == null ? '' : s).match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  MRS.jobKey = s => { s = String(s == null ? '' : s).toUpperCase().split(/\r?\n/)[0].trim(); const m = s.match(/([A-Z]{1,4})[\s_.-]*(\d{3,6})/); return m ? m[1] + '-' + m[2] : s.replace(/\s+/g, ' '); };
+  MRS.jobKeysIn = s => { const o = []; String(s || '').toUpperCase().replace(/([A-Z]{1,4})[\s_.-]*(\d{3,6})/g, (m, a, b) => { o.push(a + '-' + b); return m; }); return o; };
+
+  // mác thép viết gọn: "Gr.Q355D" → Q355D, "S355J2 + N" → S355J2+N, "TP304/304L" → 304/304L
+  MRS.grades = function (txt) {
+    const s = ' ' + String(txt || '').toUpperCase().replace(/\s+/g, ' ') + ' ', out = [];
+    const add = g => { if (out.indexOf(g) < 0) out.push(g); };
+    let r = s.replace(/(^|[^A-Z0-9.])(?:GR\.?[ -]*)?(?:SUS|SS|TP|TYPE|WP|S|F)?[ .-]*(304|316|321|347)(LN|L|H)?(?:\s*\/\s*(?:TP|SS)?[ .-]*(304|316)(LN|L|H)?)?(?![A-Z0-9])/g, (m, a, n1, x1, n2, x2) => { add(n1 + (x1 || '') + (n2 ? '/' + n2 + (x2 || '') : '')); return a + ' '; });
+    r = r.replace(/(^|[^A-Z0-9])([QS]\d{3}(?:[A-Z][A-Z0-9]?)?)(?![A-Z0-9])(\s*\+\s*(?:AR|N|M|QT)(?![A-Z]))?/g, (m, a, g, p) => { add(g + (p ? p.replace(/\s+/g, '') : '')); return a + ' '; });
+    r = r.replace(/(^|[^A-Z0-9])SS\s?(400|490|540)(?!\d)/g, (m, a, n) => { add('SS' + n); return a + ' '; });
+    r = r.replace(/(^|[^A-Z0-9])S?A\s?-?\s?(36|53|106|333|500|516|572|992|283)(?!\d)(?:[ ,/-]*(?:GR\.?|GRADE)[ .-]*([A-Z]?\d{0,2}))?/g, (m, a, n, g) => { add('A' + n + (g ? ' GR' + g : '')); return a + ' '; });
+    if (!out.length) { const c = T(txt).toUpperCase().replace(/^GR\.?\s*/, ''); if (c && c !== '-') add(c); }
+    return out;
+  };
+
+  // tiết diện chuẩn hóa: { f: họ, d: [kích thước] }  (H, C, L = góc, R = hộp, D = tròn đặc, F = dẹt, P = ống OD x dày)
+  const srt = (a, t) => [Math.max(a[0], a[1]), Math.min(a[0], a[1]), t];
+  MRS.secOf = function (sec) {
+    if (!sec) return null; const d = sec.dims || {}, y = sec.type || '';
+    if (/^H BEAM|^H \/ I BEAM/.test(y) && d.h) return { f: 'H', d: [d.h, d.b, d.tw, d.tf] };
+    if (/^CHANNEL \(GB\)/.test(y)) { const k = (String(sec.size).match(/^\[([\d.]+[a-c]?)/i) || [])[1]; const g = k && MRS.CH[k.toUpperCase()]; return g ? { f: 'C', d: g.slice() } : null; }
+    if (/^I BEAM \(GB\)/.test(y)) { const g = MRS.IB[String(sec.size).toUpperCase().replace(/^I/, '')]; return g ? { f: 'I', d: g.slice() } : null; }
+    if (/^ANGLE/.test(y)) return { f: 'L', d: srt([d.a, d.b || d.a], d.t) };
+    if (/^RHS/.test(y)) return { f: 'R', d: srt([d.h, d.b], d.t) };
+    if (/^ROUND/.test(y)) return { f: 'D', d: [d.d] };
+    if (/^FLAT/.test(y)) return { f: 'F', d: [Math.max(d.b, d.t), Math.min(d.b, d.t)] };
+    if (/^PIPE/.test(y) && d.D) return { f: 'P', d: [d.D, d.t] };
+    return null;
+  };
+  MRS.sameSec = function (a, b) {
+    if (!a || !b) return false;
+    const eq = (x, y, e) => Math.abs(x - y) <= (e || 0.051);
+    if (a.f === 'P' && b.f === 'P') return eq(a.d[0], b.d[0], 0.51) && eq(a.d[1], b.d[1], 0.061);
+    const HI = s => s.f === 'H' || s.f === 'I';
+    if (a.f !== b.f && !(HI(a) && HI(b) && a.d.length === 4 && b.d.length === 4)) return false;
+    const n = Math.min(a.d.length, b.d.length); if (a.d.length !== b.d.length && !(n === 3 && /[CHI]/.test(a.f))) return false; // MR có dòng chỉ ghi h x b x dày bụng
+    for (let i = 0; i < n; i++) if (!eq(a.d[i], b.d[i])) return false;
+    return true;
+  };
+  MRS.secTxt = s => s ? ({ H: 'H ', I: 'I ', C: 'U ', L: 'L ', R: 'Hộp ', D: 'Ø', F: 'Dẹt ', P: 'Ống ' })[s.f] + s.d.join('x') : '';
+
+  const INCH = { '1/4': 8, '3/8': 10, '1/2': 15, '3/4': 20, '1': 25, '1 1/4': 32, '1 1/2': 40, '2': 50, '2 1/2': 65, '3': 80, '4': 100, '5': 125, '6': 150, '8': 200, '10': 250, '12': 300 };
+  const inch = s => { let m = String(s).trim().replace(/^(\d+)[.\- ]+(\d\/\d)$/, '$1 $2'); if (/^0?\.75$/.test(m)) m = '3/4'; if (/^0?\.5$/.test(m)) m = '1/2'; if (m === '1.25') m = '1 1/4'; if (m === '1.5') m = '1 1/2'; if (m === '2.5') m = '2 1/2'; return INCH[m] || null; };
+  const wall = (dn, sch) => { const P = PRF.PIPE[dn]; if (!P || !sch) return null; let k = String(sch).toUpperCase().replace(/^SCH/, '').trim(); if (k === '40S') k = 'STD'; else if (k === '80S') k = 'XS'; else k = k.replace(/S$/, m => /^(XS|XXS)$/.test(k) ? m : ''); return P[1][k] || null; };
+
+  // một dòng mô tả của MR → { sec, len } ; loại không phải thép cây trả null
+  const BARTYPE = /angle|shs|rhs|beam|chann?el|round\s*bar|\brod\b|flat\s*bar|^pipe$/i;
+  MRS.isBar = (type, desc) => type ? BARTYPE.test(type) : /^(?:beam|[hi]\s?beam|angle|chann?el|upn|upe|gb-?t|rhs|shs|round\s*bar|rod|flat\s*bar)\b/i.test(desc);
+  MRS.parseDesc = function (desc, type, s1, s2) {
+    let s = String(desc || '').toUpperCase().replace(/[“”″]|''/g, '"').replace(/×/g, 'X').replace(/\*/g, 'X').replace(/,/g, ' ').replace(/(\d)\s*MM\b/g, '$1 ').replace(/\s+/g, ' ').trim();
+    const y = (T(type) + ' ' + s).toLowerCase();
+    const isPipe = /^pipe$/i.test(T(type)) || (!T(type) && /\bpipe\b/.test(y));
+    const run = s.match(/\d+(?:\.\d+)?(?:\s*X\s*\d+(?:\.\d+)?)+/);
+    if (isPipe) {
+      let D = null, t = null, len = null;
+      const im = s.match(/(\d+(?:[.\- ]+\d\/\d)?|\d\/\d|\d*\.\d+)\s*"/) || T(s1).match(/^(\d+(?:[.\- ]+\d\/\d)?|\d\/\d|\d*\.\d+)\s*"/), sch = (s.match(/(?:SCH(?:SCH|EDULE)?[ .-]*|\bS(?=\d))(\d+S?|XXS|XS|STD)(?![A-Z0-9])/) || s.match(/\b((?:40|80|160|10)S)\b/) || T(s2).toUpperCase().match(/(\d+S?|XXS|XS|STD)$/) || [])[1];
+      if (im) { const dn = inch(im[1]); if (dn && PRF.PIPE[dn]) { D = PRF.PIPE[dn][0]; const w = s.match(/"\s*X\s*(\d+(?:\.\d+)?)\s*X/); t = w ? +w[1] : wall(dn, sch); } }
+      else if (run && nums(run[0])[1] < 60) { const n = nums(run[0]); D = n[0]; t = n[1]; }
+      else { const o = s.match(/(?:Ø|OD\s*)(\d+(?:\.\d+)?)/), dn = o && Object.keys(PRF.PIPE).find(k => Math.abs(PRF.PIPE[k][0] - +o[1]) < 0.6); if (dn) { D = PRF.PIPE[dn][0]; t = wall(dn, sch); } }
+      const lm = s.match(/(?:X|\s)\s*(\d{4,5})(?![\d.])/); if (lm) len = +lm[1];
+      return D && t ? { sec: { f: 'P', d: [D, t] }, len } : { sec: null, len };
+    }
+    const f = /angle/.test(y) ? 'L' : /shs|rhs/.test(y) ? 'R' : /chann?el|upn|upe|gb-?t/.test(y) ? 'C' : /beam/.test(y) ? (/\bi beam|beam i\b/.test(s.toLowerCase()) ? 'I' : 'H') : /round\s*bar|\brod\b/.test(y) ? 'D' : /flat\s*bar/.test(y) ? 'F' : null;
+    if (!f) return null;
+    const need = { L: 3, R: 3, C: 3, H: 3, I: 3, D: 1, F: 2 }[f], max = { L: 3, R: 3, C: 4, H: 4, I: 4, D: 1, F: 2 }[f];
+    let d = run ? nums(run[0]) : [], len = null;
+    if (d.length > need && d[d.length - 1] >= 300 && (d.length > max || d[d.length - 1] >= 1000)) len = d.pop();
+    if (len == null) { const rest = run ? s.slice(run.index + run[0].length) : s; const m = rest.match(/^[) ]*(?:X\s*)?(\d{4,5})(?![\d.])/) || (!run && s.match(/X\s*(\d{4,5})(?![\d.])/)); if (m) len = +m[1]; }
+    if (f === 'C' || f === 'I') { const g = s.match(f === 'C' ? /\bC(\d+(?:\.\d+)?)([ABC])\b/ : /\bI(\d+(?:\.\d+)?)([ABC])\b/); if (g && d.length < need) d = ((f === 'C' ? MRS.CH : MRS.IB)[g[1] + g[2]] || []).slice(); }
+    if (d.length < need || d.length > max) return { sec: null, len };
+    if (f === 'L' || f === 'R') d = srt(d, d[2]); if (f === 'F') d = [Math.max(d[0], d[1]), Math.min(d[0], d[1])];
+    return { sec: { f, d }, len };
+  };
+
+  // sheet Main input → các dòng nhập kho của thép hình (dòng xuất kho và dòng AB trống bị bỏ)
+  MRS.readMain = function (sheets) {
+    for (const sh of sheets || []) {
+      const rows = sh.rows || [];
+      for (let i = 0; i < Math.min(rows.length, 40); i++) {
+        const r = rows[i] || [], fc = re => r.findIndex(c => re.test(T(c)));
+        if (fc(/heat/i) < 0) continue;
+        const main = /main\s*input/i.test(sh.name);
+        const c = { type: fc(/^type$/i), desc: fc(/descr/i), grade: fc(/material\s*grade/i), s1: fc(/^size\s*1$/i), s2: fc(/^size\s*2$/i), s3: fc(/^size\s*3$/i), mrir: fc(/^mrir/i), unit: fc(/^unit$/i), qty: fc(/q\.?\s*ty.*(rec|iss)/i), bal: fc(/^balance$/i), job: fc(/^job\s*no/i) };
+        if (c.bal < 0 && main && r.length > 27) c.bal = 27; if (c.job < 0 && main && r.length > 31) c.job = 31;
+        if (c.desc < 0 || c.job < 0 || c.bal < 0) continue;
+        return MRS.rowsToLots(sh.name, rows, i, c);
+      }
+    }
+    return null;
+  };
+  MRS.rowsToLots = function (sheet, rows, hdr, c) {
+    const at = (r, k) => c[k] >= 0 ? r[c[k]] : '', lots = [], jobs = {}; let unread = 0;
+    for (let i = hdr + 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r) continue;
+      const desc = T(at(r, 'desc')), jr = T(at(r, 'job')); if (!desc) continue;
+      const jk = jr ? MRS.jobKey(at(r, 'job')) : ''; if (jk) jobs[jk] = (jobs[jk] || 0) + 1;
+      const bal = num(at(r, 'bal')); if (bal == null) continue;              // AB trống = không có vật tư (cũng là dòng xuất kho)
+      const type = T(at(r, 'type')); if (!MRS.isBar(type, desc)) continue;
+      const p = MRS.parseDesc(desc, type, at(r, 's1'), at(r, 's2')), odd = [];
+      if (!p || !p.sec) { unread++; lots.push({ row: i + 1, desc, job: jk, jl: jr, sec: null, bal }); continue; }
+      const L3 = num(at(r, 's3')); let len = p.len;
+      if (L3 && L3 >= 300) { if (len && Math.abs(len - L3) > 0.5) odd.push('dài ' + len + ' ở mô tả, ' + L3 + ' ở cột SIZE 3'); else len = L3; }
+      const g1 = MRS.grades(at(r, 'grade')).filter(g => g !== '-'), g2 = MRS.grades(desc).filter(g => /^(Q\d|S\d|SS\d|A\d|3\d\d)/.test(g));
+      let gr = g1[0] || g2[0] || '';
+      if (g1.length && g2.length && !g2.some(b => g1.some(a => a === b || b.indexOf(a + ' GR') === 0 || a.indexOf(b + ' GR') === 0))) odd.push('mác ' + g2.join('/') + ' ở mô tả, ' + g1.join('/') + ' ở cột MATERIAL GRADE');
+      else if (g1.length && g2.length) gr = g2.find(b => b.indexOf(g1[0]) === 0) || g1[0];
+      if (p.sec.f !== 'P' && p.sec.f !== 'D' && p.sec.f !== 'F') {   // kích thước ở cột SIZE 1, SIZE 2 có khác mô tả không
+        const a = nums(at(r, 's1')), b = nums(at(r, 's2')), d = p.sec.d;
+        if (a.length === 2 && !(a.every(x => Math.abs(x - d[0]) < 0.6 || Math.abs(x - d[1]) < 0.6))) odd.push('cột SIZE 1 ghi ' + T(at(r, 's1')));
+        if (b.length && Math.abs(b[0] - d[2]) > 0.051) odd.push('cột SIZE 2 ghi ' + T(at(r, 's2')));
+        else if (b.length > 1 && d.length > 3 && Math.abs(b[1] - d[3]) > 0.051) odd.push('cột SIZE 2 ghi ' + T(at(r, 's2')));
+      }
+      const u = T(at(r, 'unit')).toUpperCase(), rec = num(at(r, 'qty')), perM = /^(M|MET|METER|METRE|MTR|MD)\.?$/.test(u);
+      const bars = q => q == null ? null : perM ? (len ? Math.floor(q * 1000 / len + 1e-6) : null) : q;
+      lots.push({ row: i + 1, desc, job: jk, jl: jr !== jk ? jr : '', sec: p.sec, gr, len: len || null, rec: bars(rec), bal: bars(bal), mrir: T(at(r, 'mrir')), odd: odd.length ? odd.join('; ') : '' });
+    }
+    return { sheet, lots, jobs, unread };
+  };
+
+  // Job đang làm: người dùng chọn → Job No. ở bước B → tên dự án. Chỉ nhận Job có trong cột JOB NO của MR.
+  MRS.findJob = function (M, pick, jobNo, name) {
+    const has = k => !!(M && M.jobs[k]);
+    if (pick && has(pick)) return { job: pick, from: 'bạn chọn' };
+    const tb = [...new Set(MRS.jobKeysIn(jobNo))], tbAL = tb.filter(k => /^AL-/.test(k));
+    if (tbAL.length || tb.some(has)) { const h = tb.filter(has); return h.length === 1 ? { job: h[0], from: 'Job No. ở bước B' } : { job: '', miss: h.length ? '' : tbAL[0], many: h }; }
+    const nk = [...new Set(MRS.jobKeysIn(name))], h = nk.filter(has);
+    if (h.length === 1) return { job: h[0], from: 'tên dự án' };
+    return { job: '', miss: nk.filter(k => /^AL-/.test(k))[0] || '', many: h };
+  };
+
+  // ghép từng nhóm cắt (tiết diện + vật liệu) với các dòng MR
+  MRS.gk = (key, mat) => key + ' | ' + mat;
+  const slim = l => ({ row: l.row, len: l.len, rec: l.rec, bal: l.bal, gr: l.gr, job: l.job, jl: l.jl || '', mrir: l.mrir, odd: l.odd || '', desc: l.desc });
+  MRS.match = function (M, job, rows) {
+    const g = {};
+    rows.forEach(r => {
+      const k = MRS.gk(r.key, r.material); if (g[k]) return;
+      const sec = MRS.secOf({ type: r.type, size: r.size, dims: r.dims }), want = MRS.grades(r.material);
+      const o = g[k] = { L: null, used: [], state: '', near: [], other: [] };
+      if (!sec) { o.state = 'nosec'; return; }
+      const same = M.lots.filter(l => l.sec && MRS.sameSec(sec, l.sec)), okGr = l => want.indexOf(l.gr) >= 0;
+      const mine = same.filter(l => l.job === job && okGr(l) && !l.odd && l.len);
+      const stock = mine.filter(l => l.bal > 0), use = stock.length ? stock : mine;   // còn tồn thì lấy cây còn tồn; đã xuất hết thì vẫn đúng chiều dài cây đã mua cho Job
+      if (use.length) { o.L = [...new Set(use.map(l => l.len))].sort((a, b) => a - b); o.used = use.map(slim); o.state = stock.length ? 'stock' : 'issued'; }
+      else o.state = 'none';
+      o.near = same.filter(l => l.job === job && use.indexOf(l) < 0 && mine.indexOf(l) < 0 && (l.bal > 0 || !use.length)).map(slim);
+      o.other = use.length ? [] : same.filter(l => l.job !== job && okGr(l) && l.bal > 0 && l.len).map(slim);
+    });
+    return g;
+  };
+  G.MRS = MRS;
+  if (typeof module !== 'undefined' && module.exports) module.exports = MRS;
+})(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
 /* =====================================================================
@@ -3007,7 +3182,7 @@ VIEWS.import = function () {
   const l = $('#implog'); if (l) l.scrollTop = 1e9;
 };
 UI.ocr = async n => { const pg = ST.pages.find(p => p.page === n); try { await ocrPage(pg); runAnalysis(); VIEWS.import(); } catch (e) { log('OCR failed: ' + e.message); } };
-UI.clearAll = async () => { if (!await dlg('Clear all imported files and results?')) return; Object.assign(ST, { files: [], pages: [], A: null, plates: [], dxfPlates: [], V: [], nest: null, sel: null, log: [] }); renderNav(); VIEWS.import(); };
+UI.clearAll = async () => { if (!await dlg('Clear all imported files and results?')) return; Object.assign(ST, { files: [], pages: [], A: null, plates: [], dxfPlates: [], V: [], nest: null, sel: null, log: [] }); if (ST.S.prf) { delete ST.S.prf.mrAuto; delete ST.S.prf.mrJob; } renderNav(); VIEWS.import(); };
 
 VIEWS.preview = function () {
   if (!ST.pages.length) { $('#view').innerHTML = '<div class="card">No PDF imported.</div>'; return; }
@@ -3732,10 +3907,11 @@ VIEWS.settings = function () {
 
 /* ======================= PROFILE CUTTING (thép hình) — UI module ======================= */
 const PRFS = () => { ST.S.prf = Object.assign(PRF.defaultSettings(), ST.S.prf || {}); return ST.S.prf; };
-const prfRows = () => PRF.rows(ST.A, ST.S, PRFS());
+const prfRows = () => { const R = PRF.rows(ST.A, ST.S, PRFS()); mrSync(R); return R; };
 VIEWS.profile = function () {
   const P = PRFS();
   if (!ST.A) { $('#view').innerHTML = '<div class="card">Import the AFC first — steel sections are read from the AFC Material Take-Off.</div>'; return; }
+  if (MRB.state === 'idle') setTimeout(() => mrRead(false), 0);
   const R = prfRows(), PL = PRF.plan(R, P);
   const tot = R.reduce((a, r) => a + (r.totalWt || 0), 0), totL = R.reduce((a, r) => a + (r.totalLen || 0), 0), rev = R.filter(r => r.status === 'REVIEW').length;
   const k = (l, v, c) => `<div class="kpi ${c || ''}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
@@ -3755,7 +3931,8 @@ VIEWS.profile = function () {
    <label>Stock lengths mm <input id="pstk" value="${P.stock.join(', ')}" style="width:120px"></label><label>Saw kerf <input type="number" id="pkerf" value="${P.kerf}" step="0.5" style="width:60px"></label>
    <label>End trim (each end) <input type="number" id="ptrim" value="${P.trim}" style="width:60px"></label><label>Keep remnant ≥ <input type="number" id="prem" value="${P.minRemnant}" style="width:70px"> mm</label><button class="pri" onclick="UI.prfSet()">Recalculate</button></div>
    <p class="small mute">Best-fit-decreasing 1-D cutting per section + material; for each group every stock length is tried and the one with the least waste is kept.</p>
-   ${PL.map(g => g.error ? `<div class="note err"><b>${esc(g.desc)}</b> · ${esc(g.material)}: ${esc(g.error)}${prfStkBox(g)}</div>` : `<div style="margin:12px 0 4px"><b>${esc(g.desc)}</b> <span class="mute">${esc(g.type)} · ${esc(g.material)}</span> — stock <b>${g.stockL}</b> mm × <b>${g.nBars}</b> · ${g.parts} pcs · utilisation <b>${g.util}%</b> · remnants ${g.remnants.length ? g.remnants.map(v => f0(v)).join(', ') + ' mm' : 'none'}${g.stockWt != null ? ' · stock weight ' + f1(g.stockWt) + ' kg' : ''}${prfStkBox(g)}</div>
+   <div id="mrbar" class="note info notr">${mrBarHtml()}</div>
+   ${PL.map(g => g.error ? `<div class="note err"><b>${esc(g.desc)}</b> · ${esc(g.material)}: ${esc(g.error)}${prfStkBox(g)}${mrLine(g, PL)}</div>` : `<div style="margin:12px 0 4px"><b>${esc(g.desc)}</b> <span class="mute">${esc(g.type)} · ${esc(g.material)}</span> — stock <b>${g.stockL}</b> mm × <b>${g.nBars}</b> · ${g.parts} pcs · utilisation <b>${g.util}%</b> · remnants ${g.remnants.length ? g.remnants.map(v => f0(v)).join(', ') + ' mm' : 'none'}${g.stockWt != null ? ' · stock weight ' + f1(g.stockWt) + ' kg' : ''}${prfStkBox(g)}</div>${mrLine(g, PL)}
    ${g.bars.map((b, bi) => { let x = P.trim; const W = 100 / b.L; return `<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span class="small mute" style="width:46px">Bar ${bi + 1}</span><div style="position:relative;flex:1;height:22px;background:#e5e7eb;border:1px solid #9aa3ad;border-radius:2px">${b.cuts.map((c, ci) => { if (ci) x += P.kerf; const s = `<div title="${esc(c.item)} ${c.len} mm" style="position:absolute;left:${x * W}%;width:${c.len * W}%;top:0;bottom:0;background:#9cc3ea;border-right:1px solid #245;font-size:10px;overflow:hidden;white-space:nowrap;padding-left:2px;line-height:20px">${esc(c.item)} ${c.len}</div>`; x += c.len; return s; }).join('')}<div style="position:absolute;left:${x * W}%;right:0;top:0;bottom:0;background:${b.remnant ? '#cfe9d4' : 'repeating-linear-gradient(45deg,#e5e7eb,#e5e7eb 4px,#cfd3d8 4px,#cfd3d8 8px)'};font-size:10px;line-height:20px;padding-left:3px;color:#355">${b.remnant ? 'remnant ' + f0(b.offcut) : ''}</div></div><span class="small" style="width:70px">${f0(b.offcut)} off</span></div>`; }).join('')}`).join('')}</div>`;
   $('#view').innerHTML = h;
 };
@@ -3770,17 +3947,141 @@ UI.prfEdit = (item, f, v) => {
 };
 UI.prfKgm = (key, v) => { const P = PRFS(); if (v === '' ) delete P.catalogue[key]; else if (!(+v > 0)) { toast('kg/m must be greater than 0 — value not saved'); delete P.catalogue[key]; } else P.catalogue[key] = +v; VIEWS.profile(); renderNav(); };
 UI.prfEnd = (item, side, v) => { const P = PRFS(); P.endCuts[item] = Object.assign(P.endCuts[item] || {}, { [side]: v }); };
+/* ---------- MR Kho Job → dài cây của từng nhóm thép hình ---------- */
+const MRB = { cur: null, state: 'idle', msg: '', skipped: [] };          // cur = { id, name, saved, src, lots, jobs, unread }
+const MRB_LS = 'steelcut-mr1';
+const mrDate = t => t ? new Date(t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+const mrLoad = () => { try { return JSON.parse(localStorage.getItem(MRB_LS) || 'null') || {}; } catch (e) { return {}; } };
+const mrStore = o => { try { localStorage.setItem(MRB_LS, JSON.stringify(o)); } catch (e) { } };
+/* đọc 1 sheet Excel bằng JSZip (cách đọc giống Heat Trace) */
+async function mrXlsx(buf, want) {
+  if (!window.JSZip) throw new Error('JSZip chưa tải được');
+  const dec = s => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d)).replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&amp;/g, '&');
+  const ci = L => { let n = 0; for (const c of L) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1; };
+  const tx = x => { const o = [], re = /<(?:\w+:)?t(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?t>/g; let m; while ((m = re.exec(x))) o.push(dec(m[1])); return o.join(''); };
+  const z = await JSZip.loadAsync(buf), rd = async p => { const f = z.file(p); return f ? await f.async('string') : ''; };
+  const wb = await rd('xl/workbook.xml'), rels = await rd('xl/_rels/workbook.xml.rels'), rmap = {}; let m;
+  { const re = /<Relationship\b([^>]*)\/?>/g; while ((m = re.exec(rels))) { const id = (m[1].match(/\bId="([^"]*)"/) || [])[1]; if (id) rmap[id] = (m[1].match(/\bTarget="([^"]*)"/) || [])[1]; } }
+  const pick = []; { const re = /<(?:\w+:)?sheet\b([^>]*)\/?>/g; while ((m = re.exec(wb))) { const name = dec((m[1].match(/\bname="([^"]*)"/) || [])[1] || ''), rid = (m[1].match(/:id="([^"]*)"/) || [])[1]; if (want(name) && rmap[rid]) pick.push([name, rmap[rid]]); } }
+  if (!pick.length) return [];
+  const ss = []; { const x = await rd('xl/sharedStrings.xml'), re = /<(?:\w+:)?si>([\s\S]*?)<\/(?:\w+:)?si>/g; while ((m = re.exec(x))) ss.push(tx(m[1].replace(/<(?:\w+:)?rPh[\s\S]*?<\/(?:\w+:)?rPh>/g, ''))); }
+  const out = [];
+  for (const [name, tg0] of pick) {
+    let tg = tg0.replace(/^\//, ''); if (!/^xl\//.test(tg)) tg = 'xl/' + tg; const x = await rd(tg), rows = [];
+    const rre = /<(?:\w+:)?row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?row>)/g; let rm, ra = 0;
+    while ((rm = rre.exec(x))) {
+      const rn = (rm[1].match(/\br="(\d+)"/) || [])[1], ri = rn ? +rn - 1 : ra; ra = ri + 1; const arr = [];
+      const cre = /<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g; let cm, ca = 0;
+      while ((cm = cre.exec(rm[2] || ''))) {
+        const ref = (cm[1].match(/\br="([A-Z]+)\d+"/) || [])[1], c = ref ? ci(ref) : ca; ca = c + 1;
+        const t = (cm[1].match(/\bt="(\w+)"/) || [])[1], b = cm[2] || '', v = (b.match(/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/) || [])[1];
+        arr[c] = t === 's' ? ss[+v] || '' : t === 'inlineStr' ? tx(b) : v == null ? '' : (!t || t === 'n') && isFinite(+v) ? +v : dec(v);
+      }
+      rows[ri] = Array.from(arr, q => q == null ? '' : q);
+    }
+    out.push({ name, rows: Array.from(rows, r => r || []) });
+  }
+  return out;
+}
+async function mrParse(buf) { return MRS.readMain(await mrXlsx(buf, n => /main\s*input/i.test(n))); }
+/* Kho Job: chỉ đọc, không ghi gì */
+const MRK = {
+  cfg() { let c = null; try { c = JSON.parse(localStorage.getItem('fabtools-gh') || 'null'); } catch (e) { } c = c || {}; return c.off ? null : { repo: c.repo || window.__JOBS_REPO || 'ducgra98-web/weld-map-jobs', token: c.token || '', api: c.api || 'https://api.github.com', raw: c.raw || 'https://raw.githubusercontent.com' }; },
+  get(c, path) { return c.token ? fetch(c.api + '/repos/' + c.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store', headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github.raw+json' } }) : fetch(c.raw + '/' + c.repo + '/HEAD/' + path + '?t=' + Date.now(), { cache: 'no-store' }); },
+  local() { return new Promise(res => { let r; try { r = indexedDB.open('fabtools-jobs'); } catch (e) { return res([]); } r.onupgradeneeded = () => { try { r.transaction.abort(); } catch (e) { } }; r.onerror = () => res([]); r.onsuccess = () => { try { const q = r.result.transaction('files', 'readonly').objectStore('files').getAll(); q.onsuccess = () => { res((q.result || []).filter(f => f.tool === 'mr')); r.result.close(); }; q.onerror = () => res([]); } catch (e) { res([]); } }; }); },
+  async list() {
+    const fs = new Map(), c = MRK.cfg(); let err = '';
+    (await MRK.local()).forEach(f => fs.set(f.id, Object.assign({}, f, { here: !!f.data && !f.remote })));
+    if (c) try { const r = await MRK.get(c, 'index.json'); if (r.ok) Object.values((await r.json()).files || {}).forEach(f => { if (f.tool !== 'mr') return; const l = fs.get(f.id); if (!l) fs.set(f.id, Object.assign({}, f)); else if (!l.dirty && (f.saved || 0) > (l.saved || 0)) fs.set(f.id, Object.assign({}, f)); else l.path = l.path || f.path; }); else if (r.status !== 404 || !fs.size) err = 'Kho Job chung trả lỗi ' + r.status; } catch (e) { err = 'không nối được Kho Job chung'; }
+    return { files: [...fs.values()].sort((a, b) => (b.saved || 0) - (a.saved || 0)), err };
+  },
+  async buf(f) { if (f.here) return f.data.arrayBuffer(); const c = MRK.cfg(); if (!c) throw new Error('Kho Job chung đang tắt'); const r = await MRK.get(c, f.path || 'jobs/' + f.job + '/mr/' + f.id + '.' + (f.ext || 'xlsx')); if (!r.ok) throw new Error('không tải được (' + r.status + ')'); return r.arrayBuffer(); }
+};
+const mrUse = (meta, M) => { MRB.cur = Object.assign({}, meta, { lots: M.lots, jobs: M.jobs, unread: M.unread }); };
+async function mrRead(force) {
+  if (MRB.state === 'busy') return; MRB.state = 'busy'; MRB.msg = ''; MRB.skipped = [];
+  const c0 = mrLoad(), bad = force ? {} : c0.bad || {}; if (!MRB.cur && c0.mr) MRB.cur = c0.mr;
+  mrBar();
+  try {
+    if (!/^https?:/.test(location.protocol)) { MRB.msg = 'Tool đang mở từ file trên máy nên không thấy Kho Job.'; }
+    else {
+      const L = await MRK.list(); let ok = false; if (L.err) MRB.msg = L.err.charAt(0).toUpperCase() + L.err.slice(1) + '.';
+      for (const f of L.files) {
+        const k = f.id + '|' + (f.saved || 0);
+        if (bad[k]) { MRB.skipped.push(f); continue; }
+        if (!force && c0.mr && c0.mr.k === k) { MRB.cur = c0.mr; ok = true; break; }
+        if (c0.mr && c0.mr.src === 'máy' && (c0.mr.saved || 0) > (f.saved || 0)) { MRB.cur = c0.mr; ok = true; break; }   // file vừa mở từ máy mới hơn file ở Kho Job
+        let M = null; try { M = /\.xls$/i.test(f.name || '') ? null : await mrParse(await MRK.buf(f)); } catch (e) { MRB.msg = 'Chưa đọc được ' + f.name + ': ' + (e.message || e) + '.'; continue; }
+        if (!M) { bad[k] = 1; MRB.skipped.push(f); continue; }
+        mrUse({ k, name: f.name, saved: f.saved, src: 'Kho Job' }, M); ok = true; break;
+      }
+      if (!ok && !L.files.length && !L.err) MRB.msg = 'Kho Job chưa có file MR.';
+    }
+  } catch (e) { MRB.msg = 'Chưa đọc được MR: ' + (e.message || e) + '.'; }
+  MRB.state = 'done'; mrStore({ mr: MRB.cur, bad });
+  if (ST.view === 'profile') VIEWS.profile(); else mrSync();
+}
+UI.mrReload = () => mrRead(true);
+UI.mrFile = async f => {
+  if (!f) return; toast('Đang đọc ' + f.name + '…'); await new Promise(r => setTimeout(r, 30));
+  try { const M = await mrParse(await f.arrayBuffer()); if (!M) { toast('⚠ File này không có sheet Main input (hoặc thiếu cột JOB NO, BALANCE)'); return; } mrUse({ k: 'local|' + f.name + '|' + f.lastModified, name: f.name, saved: Date.now(), fdate: f.lastModified, src: 'máy' }, M); MRB.msg = ''; MRB.skipped = []; MRB.state = 'done'; const c0 = mrLoad(); mrStore({ mr: MRB.cur, bad: c0.bad || {} }); log('MR ' + f.name + ': đọc ' + M.lots.length + ' dòng nhập kho thép cây'); VIEWS.profile(); }
+  catch (e) { toast('⚠ Không đọc được file Excel: ' + (e.message || e)); }
+};
+UI.mrJob = v => { PRFS().mrJob = v; VIEWS.profile(); };
+/* tính lại dài cây lấy từ MR; không đụng vào giá trị người dùng gõ (P.grpStock) */
+function mrSync(rows) {
+  const P = PRFS(), M = MRB.cur; if (!M || !ST.A) return;
+  if (MRB.state !== 'done' && P.mrAuto && P.mrAuto.k !== M.k) return;          // chưa đọc xong Kho Job: giữ kết quả lưu trong dự án
+  if (P.mrAuto && P.mrAuto.k !== M.k && !(M.saved >= P.mrAuto.saved)) return;   // dự án đã ghép với MR mới hơn file máy này đang có
+  const J = MRS.findJob(M, P.mrJob, ST.S.tb && ST.S.tb.jobNo, ST.name);
+  P.mrAuto = { k: M.k, name: M.name, saved: M.saved, fdate: M.fdate, src: M.src, job: J.job, from: J.from || '', miss: J.miss || '', g: J.job ? MRS.match(M, J.job, rows || PRF.rows(ST.A, ST.S, P)) : {} };
+}
+function mrBarHtml() {
+  const P = PRFS(), A = P.mrAuto, M = MRB.cur, gs = A ? Object.values(A.g || {}) : [], got = gs.filter(g => g.L).length;
+  const jobs = M ? Object.keys(M.jobs).sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })) : A && A.job ? [A.job] : [];
+  let t;
+  if (A) t = `<b>${esc(A.name)}</b> <span class="mute">(${A.src === 'máy' ? 'mở từ máy, file ngày ' : 'Kho Job, lưu '}${mrDate(A.fdate || A.saved)})</span>`;
+  else t = MRB.state === 'busy' ? 'đang đọc Kho Job…' : '<b style="color:var(--warn)">chưa có MR</b>';
+  const sel = A ? ` · Job <select onchange="UI.mrJob(this.value)" style="${A.job ? '' : 'border-color:var(--err)'}"><option value="">${A.job ? '' : '— chọn Job —'}</option>${jobs.map(j => `<option value="${esc(j)}" ${j === A.job ? 'selected' : ''}>${esc(j)}</option>`).join('')}</select>` : '';
+  const sum = A && A.job ? ` <span class="mute">(theo ${esc(A.from)})</span> · tự lấy <b>${got}/${gs.length}</b> nhóm${got < gs.length ? ', còn lại điền tay' : ''}` : A ? ` <span style="color:var(--warn)">${A.miss ? 'MR không có Job ' + esc(A.miss) + '.' : 'Chưa biết Job của dự án này.'} Chọn Job để tool lấy dài cây, hoặc điền tay.</span>` : '';
+  const sk = MRB.skipped.length ? `<div style="color:var(--warn)">Bỏ qua ${MRB.skipped.map(f => '<b>' + esc(f.name) + '</b> (' + mrDate(f.saved) + ')').join(', ')} trong Kho Job vì không có sheet Main input.${A ? '' : ' Đưa file MATERIAL STOCK REPORT vào mục MR của Kho Job, hoặc mở file từ máy.'}</div>` : '';
+  const ur = M && A && A.job && M.k === A.k ? M.lots.filter(l => !l.sec && l.job === A.job).length : 0;
+  return `<div class="row" style="gap:6px;align-items:center">📊 <b>MR:</b> ${t}${sel}${sum}<span style="flex:1"></span><button class="sm" onclick="UI.mrReload()" title="Đọc lại file MR mới nhất trong Kho Job. Ô bạn đã gõ giữ nguyên.">↻ Đọc lại MR</button><button class="sm" onclick="document.getElementById('mrfile').click()" title="Dùng file Excel MR trên máy, khi Kho Job chưa có">Mở file MR…</button><input type="file" id="mrfile" accept=".xlsx,.xlsm" style="display:none" onchange="UI.mrFile(this.files[0]);this.value=''"></div>${sk}${MRB.msg ? `<div style="color:var(--warn)">${esc(MRB.msg)}</div>` : ''}${ur ? `<div class="mute">${ur} dòng ống / thép cây của ${esc(A.job)} trong MR tool chưa đọc được tiết diện.</div>` : ''}`;
+}
+function mrBar() { const b = $('#mrbar'); if (b) b.innerHTML = mrBarHtml(); }
+/* dòng giải thích dưới mỗi nhóm: lấy từ dòng nào của MR, Job nào, bao nhiêu cây, dòng gần giống nào không dùng */
+function mrLine(g, PL) {
+  const P = PRFS(), A = P.mrAuto, m = A && A.job && A.g ? A.g[g.key] : null; if (!m) return '';
+  const w = s => `<span style="color:var(--warn)">${s}</span>`, src = PRF.stockSrc(P, g.key);
+  const lot = l => `dòng ${l.row}${l.mrir ? ' (' + esc(l.mrir) + ')' : ''}: cây ${l.len || '?'} mm, nhận ${l.rec ?? '?'}, tồn ${l.bal ?? '?'}`, o = [];
+  if (m.L) {
+    o.push(`MR <b>${esc(A.job)}</b> · ${m.used.map(lot).join(' · ')}`);
+    if (src === 'hand') o.push(`đang dùng số bạn gõ, MR là ${m.L.join(' / ')}`);
+    if (m.state === 'issued') o.push(w('đã xuất kho hết'));
+    if (!g.error) {
+      const rows = m.used.filter(l => l.len === g.stockL), ids = rows.map(l => l.row), key = m.state === 'stock' ? 'bal' : 'rec', have = rows.reduce((a, l) => a + (l[key] || 0), 0);
+      let need = 0, n = 0; PL.forEach(q => { const x = A.g[q.key]; if (!q.error && x && q.stockL === g.stockL && x.used.some(l => ids.indexOf(l.row) >= 0)) { need += q.nBars; n++; } });
+      if (ids.length && need > have) o.push(w(`cần ${need} cây${n > 1 ? ' (gộp ' + n + ' nhóm dùng chung)' : ''}, MR ${m.state === 'stock' ? 'còn' : 'chỉ nhận'} ${have}`)); else if (ids.length && n > 1) o.push(`cần ${need} cây, gộp ${n} nhóm dùng chung`);
+    }
+  } else if (m.state === 'nosec') o.push(w('Tool chưa so được tiết diện này với MR, điền tay'));
+  else o.push(w(`MR ${esc(A.job)} không có tiết diện này đúng mác ${esc(g.material || '—')}, điền tay`));
+  if (m.near.length) o.push('Không dùng: ' + m.near.map(l => `${w(l.odd ? 'dòng ' + l.row + ' ghi lệch (' + esc(l.odd) + ')' : 'mác ' + esc(l.gr || '?'))} ${l.odd ? '' : 'dòng ' + l.row + ', '}cây ${l.len || '?'} mm, tồn ${l.bal ?? '?'}`).join(' · '));
+  if (m.other.length) o.push('Job khác có, không dùng: ' + m.other.slice(0, 4).map(l => `${esc(l.jl && l.jl !== l.job ? l.jl : l.job)} cây ${l.len} mm, tồn ${l.bal}`).join(' · ') + (m.other.length > 4 ? ' …' : ''));
+  return `<div class="notr small mute" style="margin:0 0 3px">${o.join(' · ')}</div>`;
+}
 function prfStkBox(g) {
-  const v = PRF.grpStock(PRFS(), g.key);
-  return ` <span class="notr small" style="white-space:nowrap;margin-left:6px" title="Chiều dài cây nguyên riêng cho ${esc(g.desc)} · ${esc(g.material)}. Nhập 1 hoặc nhiều giá trị (vd. 9000 hoặc 6000, 9000); để trống = dùng chiều dài chung.">Dài cây <input data-k="${esc(g.key)}" value="${v ? v.join(', ') : ''}" placeholder="${esc(P_stockTxt())}" style="width:90px;${v ? 'background:#fff4d6;border-color:#d48a00' : ''}" onchange="UI.prfGrpStk(this.dataset.k,this.value)"> mm${v ? ` <button class="sm" title="Về chiều dài chung" style="padding:0 4px" onclick="UI.prfGrpStk(this.previousElementSibling.dataset.k,'')">↺</button>` : ''}</span>`;
+  const P = PRFS(), src = PRF.stockSrc(P, g.key), v = PRF.grpStock(P, g.key), k = g.key, A = P.mrAuto, m = A && A.g && A.g[k];
+  const st = src === 'hand' ? 'background:#fff4d6;border-color:#d48a00' : src === 'mr' ? 'background:#e1f3e6;border-color:#2f9e55' : '';
+  const tag = src === 'mr' ? ' <b style="color:var(--ok)">theo MR</b>' : src === 'hand' ? ` <b style="color:var(--warn)">tự điền</b> <button class="sm" title="${m && m.L ? 'Về dài cây theo MR (' + m.L.join(', ') + ')' : 'Về chiều dài chung'}" style="padding:0 4px" onclick="UI.prfGrpStk(this.parentElement.querySelector('input').dataset.k,'')">↺</button>` : '';
+  return ` <span class="notr small" style="white-space:nowrap;margin-left:6px" title="Chiều dài cây nguyên riêng cho ${esc(g.desc)} · ${esc(g.material)}. Tự lấy theo MR trong Kho Job nếu có; gõ số khác để sửa (vd. 9000 hoặc 6000, 9000), xóa trống để về theo MR. Không có ở MR và để trống = dùng chiều dài chung.">Dài cây <input data-k="${esc(k)}" value="${v ? v.join(', ') : ''}" placeholder="${esc(P_stockTxt())}" style="width:90px;${st}" onchange="UI.prfGrpStk(this.dataset.k,this.value)"> mm${tag}</span>`;
 }
 const P_stockTxt = () => PRFS().stock.join(', ');
 UI.prfGrpStk = (k, v) => {
   const P = PRFS(); P.grpStock = P.grpStock || {};
   const a = String(v || '').split(/[,;\s]+/).filter(x => x !== '').map(Number);
-  if (!a.length) { delete P.grpStock[k]; log('Thép hình ' + k + ': dùng lại chiều dài cây chung'); }
+  if (!a.length) { delete P.grpStock[k]; const m = P.mrAuto && P.mrAuto.g && P.mrAuto.g[k]; log('Thép hình ' + k + (m && m.L ? ': về dài cây theo MR ' + m.L.join(' / ') + ' mm' : ': dùng lại chiều dài cây chung')); }
   else if (a.some(x => !(x > 0))) { toast('Chiều dài cây phải là số lớn hơn 0 — không lưu'); }
-  else { P.grpStock[k] = a; log('Thép hình ' + k + ': chiều dài cây ' + a.join(' / ') + ' mm'); }
+  else { P.grpStock[k] = a; log('Thép hình ' + k + ': chiều dài cây ' + a.join(' / ') + ' mm (tự điền)'); }
   VIEWS.profile(); renderNav();
 };
 UI.prfSet = () => { const P = PRFS(); P.stock = $('#pstk').value.split(/[,;\s]+/).map(Number).filter(v => v > 0); P.kerf = +$('#pkerf').value || 0; P.trim = +$('#ptrim').value || 0; P.minRemnant = +$('#prem').value || 0; VIEWS.profile(); };
@@ -3849,7 +4150,7 @@ const SECT = {
   bent: ['TẤM UỐN', 'Chỉ tính trải phẳng khi kỹ thuật nhập đủ góc uốn, bán kính trong và hệ số K.', null],
   mto: ['MTO THÉP TẤM', 'Khối lượng theo hình học đã bóc tách, nhóm theo vật liệu / chiều dày / hình dạng.', null],
   nest: ['F. SẮP TẤM (NESTING)', 'Xếp tấm lên khổ tôn theo khung bao chữ nhật. Chỉnh khổ tôn, mạch cắt, khe hở rồi bấm <b>Chạy sắp tấm</b>.', 'profile'],
-  profile: ['G. CUTTING THÉP HÌNH', '<b>①</b> Kiểm tra danh sách thép hình đọc từ MTO AFC, nhập <b>kg/m</b> cho tiết diện chỉ có ký hiệu (C40A, C12…) &nbsp; <b>②</b> Chọn đầu cắt &nbsp; <b>③</b> Chỉnh chiều dài cây, mạch cưa → <b>Tính lại</b> &nbsp; <b>④</b> Xem trước và tải <b>bản vẽ cắt (DXF / PDF)</b> và <b>Excel</b>.', 'excel'],
+  profile: ['G. CUTTING THÉP HÌNH', '<b>①</b> Kiểm tra danh sách thép hình đọc từ MTO AFC, nhập <b>kg/m</b> cho tiết diện chỉ có ký hiệu (C40A, C12…) &nbsp; <b>②</b> Chọn đầu cắt &nbsp; <b>③</b> Dài cây tự lấy theo <b>MR trong Kho Job</b> (đúng Job, tiết diện, mác), sửa được; không có thì điền tay. Chỉnh mạch cưa → <b>Tính lại</b> &nbsp; <b>④</b> Xem trước và tải <b>bản vẽ cắt (DXF / PDF)</b> và <b>Excel</b>.', 'excel'],
   valid: ['KIỂM TRA & ĐỐI CHIẾU MTO', 'Đối chiếu 3 chiều: bảng MTO AFC ↔ hình học bóc tách ↔ danh sách cắt. Giá trị AFC không bao giờ bị tự sửa.', null],
   excel: ['H. XUẤT EXCEL', 'Tải báo cáo đầy đủ hoặc từng file. File thép hình ghi vào <b>form Excel ở bước B</b> nếu đã chọn.', null],
   settings: ['CÀI ĐẶT', 'Khối lượng riêng vật liệu, quy tắc nhận diện. Thông tin khung tên nằm ở bước <b>B. Template</b>.', null]
