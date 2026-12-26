@@ -275,7 +275,7 @@ table.mini{border-collapse:collapse;width:100%;font-size:12px}table.mini th,tabl
 .kj-job{border:1px solid var(--bd);border-radius:6px;padding:8px;margin-bottom:8px}.kj-job.cur{border-color:var(--pri);background:#f6f9fe}.kj-f{display:block;width:100%;text-align:left;margin-top:4px}.tag{background:var(--pri);color:#fff;border-radius:3px;padding:0 5px;font-size:11px}
 #toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:60}.toast{background:#1d2733;color:#fff;padding:8px 12px;border-radius:6px;max-width:420px;box-shadow:0 2px 8px #0003}.toast.ok{background:var(--ok)}.toast.warn{background:var(--warn)}.toast.err{background:var(--err)}
 </style></head><body>
-<header><a id="htHome" href="../" style="display:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><b>▦ HEAT TRACE</b><small>Request FU/VS &amp; Material Trace từ Weld Map + Cutting Plate · v1.2.1</small><div id="progWrap"><div id="prog"></div></div><span id="progMsg"></span></header><script>if(/^https?:/.test(location.protocol))document.getElementById("htHome").style.display="inline-block";</script>
+<header><a id="htHome" href="../" style="display:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><b>▦ HEAT TRACE</b><small>Request FU/VS &amp; Material Trace từ Weld Map + Cutting Plate · v1.2.2</small><div id="progWrap"><div id="prog"></div></div><span id="progMsg"></span></header><script>if(/^https?:/.test(location.protocol))document.getElementById("htHome").style.display="inline-block";</script>
 <main>
 <div class="grid2">
  <div class="card"><h3><span class="step" id="s1">1</span>Weld Map (.json)</h3>
@@ -544,6 +544,8 @@ function matParse(raw){
     const k0=m[1];r.type=/^(I|IPE)$/.test(k0)?'I':'H';r.a=+m[2];r.b=+m[3];r.len=lenOf();
     let m5;if(r.len==null&&(m5=U.match(new RegExp(N+X+N+X+N+X+N+X+N))))r.len=+m5[5];
     r.key=r.type+r.a+'x'+r.b;r.tk=k0+m[2]+'x'+m[3]+(m[4]?'x'+m[4]+'x'+m[5]:'');return r}
+  /* BOM chỉ ghi HW200: họ HW luôn vuông, HW200 = HW200x200 */
+  if((m=U.match(/\bHW\s*(100|125|150|175|200|250|300|350|400)\b(?!\s*X)/))){r.type='H';r.a=r.b=+m[1];r.len=lenOf();r.key='H'+r.a+'x'+r.b;r.tk='HW'+r.a+'x'+r.b;return r}
   if((m=U.match(new RegExp('\\b(?:ANGLE\\s*L?|L|EA|UA|V)\\s*'+N+X+N+'(?:'+X+N+')?(?:'+X+N+')?')))&&!/^\s*L\s*=/.test(U.slice(m.index))){
     r.type='L';const n=[m[1],m[2],m[3],m[4]].filter(v=>v!=null).map(Number);let a=n[0],b=n[1],t=null,rest=n.slice(2);
     if(b<=a/4&&b<=30){t=b;b=a;rest=n.slice(2)}else{t=rest.length&&rest[0]<=40?rest.shift():null}
@@ -1174,7 +1176,7 @@ async function mrKhoChoose(G,src,sheet){
   refreshAll();toast(`Đã lấy ${lots.length} lô, ${heats} heat no của Job ${v.keys.join(', ')} từ ${src.name}${unk?` · ${unk} lô chưa nhận ra quy cách (phụ kiện, bu lông…)`:''}`,'ok',8000)}
 </script>
 <script>/* ================= HEAT TRACE – giao diện ================= */
-const HT_VERSION='1.2.1';
+const HT_VERSION='1.2.2';
 let S={drawing:{no:'',rev:'',title:'',pages:1},weldMap:{},bom:[],welds:[],profiles:[],pipes:[],delSheets:[],extraSheets:[],mr:[],trace:null};
 const HT={wm:null,wmSrc:'',plate:null,plateSrc:'',nestErr:[]};
 const $=id=>document.getElementById(id);
