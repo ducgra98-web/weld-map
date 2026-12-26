@@ -383,7 +383,7 @@ footer{border-top:1px solid var(--line);background:#fff}
 </head>
 <body>
 <header>
-  <div class="brand">▦ PIPE CUTTING TOOL<small>v1.1 · HTML</small></div>
+  <div class="brand">▦ PIPE CUTTING TOOL<small>v1.1.1 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>AFC PIPING ISO</b> → ĐẦU RA: <b>EXCEL CUTTING (THEO TEMPLATE) + CUTTING PLAN</b></div>
   <div class="act">
     <button id="hSave">Lưu dự án</button><button id="hOpen">Mở dự án</button><button id="hHelp">Hướng dẫn</button>
@@ -2098,10 +2098,15 @@ function pdfPrims(page,P,T,fonts,L,rot=0){
     const p=M(t.align==='c'?t.x-w/2:t.x,t.y); page.drawText(s,{x:p.x,y:p.y,size:t.size,font:f,color:col(t.c),rotate:L.degrees(rot)}); }
 }
 /* ---------- xuất WM PDF ---------- */
+/* Trang bìa, số WM và WPS mặc định là của AL-5609 / JEN2226: bản vẽ thuộc JEN khác thì hỏi lại trước khi xuất */
+async function wmCoverOk(drs){ const jen=s=>(String(s||'').match(/JEN[\s-]?(\d{4})/i)||[])[1]||''; const c=jen(S.wm.cover.docNo), L=[...new Set(drs.map(d=>jen(d.number)).filter(Boolean))];
+  if(!c||!L.length||L.includes(c)) return true;
+  return ask('Trang bìa đang ghi JEN khác',`<p>Bản vẽ thuộc <b>${L.map(x=>'JEN'+x).join(', ')}</b> nhưng số bản vẽ bìa đang là <b>${esc(S.wm.cover.docNo)}</b> (Job ${esc(S.wm.cover.jobNo)}).</p><p>Bấm Huỷ rồi sửa ở bước G: Số bản vẽ bìa, Job No., Project title, tiền tố số WM và WPS. Bấm Vẫn xuất nếu đã đúng.</p>`,'Vẫn xuất'); }
 function wmTargets(){ const only=$('#wOnlyChecked')?.checked; return S.drawings.filter(d=>d.wm&&d.wm.welds.length&&(!only||d.wm.checked)); }
 async function exportWmPdf(){
   const drs=wmTargets(); if(!drs.length){ ask('Xuất WM PDF','Chưa có bản vẽ nào có dữ liệu mối hàn'+($('#wOnlyChecked')?.checked?' đã tích "Đã kiểm tra"':'')+'. Nhập bản vẽ AFC ở bước A trước.'); return; }
   const miss=[...new Set(drs.filter(d=>d.kind!=='pdf'||!FILEBYTES[d.file]).map(d=>d.file||d.number))];
+  if(!await wmCoverOk(drs)) return;
   if(miss.length){ ask('Thiếu file PDF gốc',`Để chép trang bản vẽ vào WM PDF cần nạp lại file AFC gốc ở bước A:<br><b>${miss.map(esc).join('<br>')}</b>`); return; }
   prog(.05,'Đang tải thư viện PDF…'); let L; try{ L=await loadPdfLib(); }catch(e){ ask('Lỗi',esc(e.message)+'<br>Cần mạng Internet để tải thư viện pdf-lib lần đầu.'); return; }
   const out=await L.PDFDocument.create(); const fonts={r:await out.embedFont(L.StandardFonts.Helvetica),b:await out.embedFont(L.StandardFonts.HelveticaBold)};
@@ -2125,6 +2130,7 @@ async function exportWmPdf(){
 /* ---------- xuất danh sách mối hàn (Excel) ---------- */
 async function exportWmXlsx(){
   const drs=wmTargets(); if(!drs.length){ ask('Xuất danh sách mối hàn','Chưa có dữ liệu mối hàn.'); return; }
+  if(!await wmCoverOk(drs)) return;
   const JSZip=await loadJSZip(); const zip=new JSZip();
   const H1=['No.','WM Drawing No.','Drawing No.','Rev','System','Weld No.','Weld Type','WPS','VT','RT','PT/MT','Material','Status'];
   const ndt=String(S.wm.ndt||'');
