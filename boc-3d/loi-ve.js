@@ -119,7 +119,7 @@
     if (!sheets.length && !PAGES.length) newPg('NO WELD FOUND'); PAGES.forEach((p, i) => frame(p, D, opt, i + 1, PAGES.length, p.nm, p.sc)); D.nPages = PAGES.length; D.pages = PAGES; D.pdf = await VE.pdf(PAGES, D.no + ' ' + D.titleEn); D.fileName = D.no + '_STP.pdf'; return D;
   };
   /** Một dòng MTO theo cách ghi mà Steel Plate Cutting đọc được */
-  function mtoRow(it) { const o = it.o, g = o.geom; let desc = BOC.desc(o), size = '-', unit = 'mm'; if (o.kind === 'plate') { size = g.OD ? 'DIA ' + g.OD : r1(g.L) + 'x' + r1(g.W); if (o.shape && !/^(RECTANGULAR|CIRCULAR|BENT)$/.test(o.shape)) desc += ' ' + o.shape; } else if (o.len) size = String(o.len); else if (o.size) size = o.size.slice(0, 2).map(r1).join('x'); if (o.kind === 'bolt' || o.kind === 'clip') { size = '-'; unit = "No's"; } return { desc, size, unit, mat: it.s.material || '-' }; }
+  function mtoRow(it) { const o = it.o, g = o.geom; let desc = BOC.desc(o), size = '-', unit = 'mm'; if (o.kind === 'plate') { size = g.OD ? 'DIA ' + g.OD : r1(g.L) + 'x' + r1(g.W); if (o.shape && !/^(RECTANGULAR|CIRCULAR|BENT)$/.test(o.shape)) desc += ' ' + o.shape; } else if (o.len) size = String(o.len); else if (o.size) size = o.size.slice(0, 2).map(r1).join('x'); if (o.kind === 'bolt' || o.kind === 'clip') { size = '-'; unit = "No's"; } if (it.row && it.row.desc && (o.kind === 'plate' ? it.row.plate : o.len && !it.row.plate)) desc = it.row.desc; /* có AFC: tên ghi nguyên văn như BOM */ return { desc, size, unit, mat: it.s.material || '-' }; }
   VE.mtoRow = mtoRow; VE.raster = raster; VE.edges = edges;
   if (NODE) module.exports = VE; else G.VE = VE;
 })(typeof self !== "undefined" ? self : globalThis);

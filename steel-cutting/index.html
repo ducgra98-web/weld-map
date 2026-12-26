@@ -1986,7 +1986,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const sec = PRF.parseSection(r.desc);
       if (!sec) return;
       const rho = SPC.density(r.material, S);
-      const key = (r.desc || '').toUpperCase().replace(/\(\s*CUT\s*(?:PROFILE|SECTION)\s*\)/g, '').replace(/^(RHS|SHS|HSS|CHS|PIPE|FB|FL|CH|HW|HM|HN|L)\.\s*(?=\d)/, '$1').replace(/\s+/g, '');
+      const key = ((P.keyDesc || {})[r.desc] || r.desc || '').toUpperCase().replace(/\(\s*CUT\s*(?:PROFILE|SECTION)\s*\)/g, '').replace(/^(RHS|SHS|HSS|CHS|PIPE|FB|FL|CH|HW|HM|HN|L)\.\s*(?=\d)/, '$1').replace(/\s+/g, '');
       const cat = P.catalogue[key];
       let kgm = null, src = null;
       const badCat = cat != null && cat !== '' && !(+cat > 0);
@@ -2023,6 +2023,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     rows.forEach(r => { if (r.len == null || !r.qty) return; const k = r.key + ' | ' + r.material; (groups[k] = groups[k] || { key: k, desc: r.desc, type: r.type, size: r.size, material: r.material, kgm: r.kgm, rows: [] }).rows.push(r); });
     const res = [];
     Object.values(groups).forEach(g => {
+      g.desc = (g.rows.find(r => !/\(\s*CUT\s/i.test(r.desc || '')) || g.rows[0]).desc; // tên hiện ra: nguyên văn BOM của AFC, ưu tiên dòng không kèm "(CUT PROFILE)"
       const parts = []; g.rows.forEach(r => { for (let i = 0; i < r.qty; i++) parts.push({ item: r.item, len: r.len }); });
       parts.sort((a, b) => b.len - a.len);
       const usable = L => L - 2 * P.trim;
@@ -2341,15 +2342,15 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const tw = cw.reduce((a, b) => a + b, 0) * SC, tx = (FW - tw) / 2, rh = 8 * SC, n = data.length + 1 + (foot ? 1 : 0);
       for (let i = 0; i <= n; i++) Ps.push(['line', tx, top - i * rh, tx + tw, top - i * rh, 4]);
       let cx = tx; cw.concat([0]).forEach(w => { Ps.push(['line', cx, top, cx, top - n * rh, 4]); cx += w * SC; });
-      const row = (i, v, c) => { let x = tx; cw.forEach((w, k) => { Ps.push(['text', x + w * SC / 2, top - i * rh - rh * .68, 2.8 * SC, String(v[k] == null ? '' : v[k]).slice(0, Math.floor(w / 1.9)), c, 0, 'C']); x += w * SC; }); };
+      const row = (i, v, c) => { let x = tx; cw.forEach((w, k) => { const s = String(v[k] == null ? '' : v[k]), m = Math.floor(w / 1.9), h = s.length > m ? Math.max(1.5, 2.8 * m / s.length) : 2.8; Ps.push(['text', x + w * SC / 2, top - i * rh - rh * .68, h * SC, s.slice(0, Math.floor(w * 2.8 / 1.9 / h + .01)), c, 0, 'C']); x += w * SC; }); }; // chữ dài thì thu nhỏ, không cắt tên trong BOM
       row(0, hdr, 2); data.forEach((v, i) => row(i + 1, v, 7)); if (foot) row(n - 1, foot, 2);
     };
     // 1) tờ tổng hợp
     { const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: 1, t1: 'SUMMARY OF STEEL SECTION REQUIREMENT', t2: 'STOCK ' + stocks.join(' / ') + ' MM' + (tb.unitNote ? '  -  ' + tb.unitNote : '') }));
-      const hdr = ['NO.', 'SECTION', 'TYPE', 'MATERIAL', 'PCS', 'TOTAL CUT (MM)', 'STOCK (MM)', 'BARS', 'OFFCUT (MM)', 'UTIL.', 'KG/M', 'STOCK WT (KG)'], cw = [12, 34, 30, 40, 14, 28, 22, 14, 26, 18, 18, 28];
+      const hdr = ['NO.', 'SECTION', 'MATERIAL', 'PCS', 'TOTAL CUT (MM)', 'STOCK (MM)', 'BARS', 'OFFCUT (MM)', 'UTIL.', 'KG/M', 'STOCK WT (KG)'], cw = [12, 64, 40, 14, 28, 22, 14, 26, 18, 18, 28];
       let T = [0, 0, 0, 0, 0];
-      const data = plans.map((g, i) => { const off = g.stockLen - g.netLen; T = [T[0] + g.parts, T[1] + g.netLen, T[2] + g.nBars, T[3] + off, T[4] + (g.stockWt || 0)]; return [i + 1, g.desc, g.type, g.material, g.parts, Math.round(g.netLen).toLocaleString('en'), g.stockL, g.nBars, Math.round(off).toLocaleString('en'), g.util + '%', g.kgm == null ? '-' : g.kgm, g.stockWt == null ? 'KG/M?' : g.stockWt.toLocaleString('en')]; });
-      table(Ps, y1 - 50 * SC, hdr, cw, data, ['', 'TOTAL', '', '', T[0], Math.round(T[1]).toLocaleString('en'), '', T[2], Math.round(T[3]).toLocaleString('en'), '', '', Math.round(T[4] * 100) / 100 + (plans.some(g => g.stockWt == null) ? '*' : '')]);
+      const data = plans.map((g, i) => { const off = g.stockLen - g.netLen; T = [T[0] + g.parts, T[1] + g.netLen, T[2] + g.nBars, T[3] + off, T[4] + (g.stockWt || 0)]; return [i + 1, g.desc, g.material, g.parts, Math.round(g.netLen).toLocaleString('en'), g.stockL, g.nBars, Math.round(off).toLocaleString('en'), g.util + '%', g.kgm == null ? '-' : g.kgm, g.stockWt == null ? 'KG/M?' : g.stockWt.toLocaleString('en')]; });
+      table(Ps, y1 - 50 * SC, hdr, cw, data, ['', 'TOTAL', '', T[0], Math.round(T[1]).toLocaleString('en'), '', T[2], Math.round(T[3]).toLocaleString('en'), '', '', Math.round(T[4] * 100) / 100 + (plans.some(g => g.stockWt == null) ? '*' : '')]);
       const errs = PL.filter(g => g.error); errs.forEach((g, i) => Ps.push(['text', FW / 2, y1 - (60 + data.length * 8 + 14 + i * 5) * SC, 2.6 * SC, '! ' + g.desc + ' ' + g.material + ': ' + g.error, 1, 0, 'C']));
       if (plans.some(g => g.stockWt == null)) Ps.push(['text', FW / 2, y1 - (60 + data.length * 8 + 8) * SC, 2.4 * SC, '* STOCK WEIGHT EXCLUDES SECTIONS WITHOUT KG/M (ENTER CATALOGUE VALUE)', 1, 0, 'C']);
       sheets.push(Ps); }
@@ -2397,7 +2398,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
         ['line', XL, by - 7 * SC, XL + BW, by - 7 * SC, 3], ['line', XL, by - 8 * SC, XL, by - 6 * SC, 3], ['line', XL + BW, by - 8 * SC, XL + BW, by - 6 * SC, 3], ['text', XL + BW / 2, by - 6.5 * SC, 2 * SC, String(g.stockL), 3, 0, 'C']);
       legend.forEach((t, li) => Ps.push(['text', XL + (li % 7) * 48 * SC, by - 12.5 * SC - Math.floor(li / 7) * 3.6 * SC, 2 * SC, t, 7, 0, 'L']));
     };
-    const gHead = g => g.desc + ' (' + g.type + ') - ' + g.material;
+    const gHead = g => g.desc + ' - ' + g.material; // chỉ tên và mác như BOM của AFC
     pages.forEach(pg => {
       const one = pg.items.length === 1, it0 = pg.items[0], g0 = it0.g;
       const head = one ? { t1: gHead(g0), t2: 'STOCK LENGTH ' + g0.stockL + ' MM  -  BAR ' + (it0.from + 1) + '~' + (it0.from + it0.bars.length) + ' OF ' + g0.bars.length + (g0.kgm != null ? '  -  ' + g0.kgm + ' KG/M' : '') }
@@ -3902,7 +3903,7 @@ function xlHead(ws, cols, title) {
 function xlFinish(ws, hdr, ncol, nrow) { ws.autoFilter = { from: { row: hdr, column: 1 }, to: { row: hdr + Math.max(nrow, 1), column: ncol } }; }
 const colL = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 /* chọn Unit: Quantity là tổng các Unit, thêm 2 cột cuối SL 1 Unit và Unit (không dời cột cũ) */
-const unitCols = () => UNI.get() ? [['Qty / 1 Unit', 9], ['Unit', 12]] : [], unitCells = p => UNI.get() ? [p.qtyU, p.unitTxt] : [];
+const unitCols = () => UNI.get() ? [['SL / 1 Unit', 9], ['Unit của Job', 12]] : [], unitCells = p => UNI.get() ? [p.qtyU, p.unitTxt] : [];
 XL.sheetCutting = function (wb, ps) {
   ps = UNI.plates(ps);
   const ws = wb.addWorksheet('Plate Cutting List');
@@ -4197,10 +4198,10 @@ UI.prfSet = () => { const P = PRFS(); P.stock = $('#pstk').value.split(/[,;\s]+/
 XL.sheetProfiles = function (wb) {
   const R = prfRows(), PL = PRF.plan(R, PRFS());
   const ws = wb.addWorksheet('Profile Cutting List');
-  const cols = [['No.', 5], ['Item No.', 9], ['Drawing No.', 18], ['Sheet No.', 7], ['Revision', 6], ['Section (AFC)', 18], ['Type', 16], ['Size', 16], ['Material', 20], ['Length (mm)', 10, '#,##0.0'], ['Quantity', 8], ['Total Length (m)', 11, '0.000'], ['kg/m', 9, '0.000'], ['kg/m Source', 38], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['End A', 14], ['End B', 14], ['Status', 9], ['Remark', 50]].concat(unitCols());
+  const cols = [['No.', 5], ['Item No.', 9], ['Drawing No.', 18], ['Sheet No.', 7], ['Revision', 6], ['Section (AFC)', 32], ['Material', 20], ['Length (mm)', 10, '#,##0.0'], ['Quantity', 8], ['Total Length (m)', 11, '0.000'], ['kg/m', 9, '0.000'], ['kg/m Source', 38], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['End A', 14], ['End B', 14], ['Status', 9], ['Remark', 50]].concat(unitCols());
   const H = xlHead(ws, cols, 'PROFILE (STRUCTURAL SECTION) CUTTING LIST');
-  R.forEach((r, i) => { const n = H + 1 + i; ws.addRow([i + 1, r.item, r.drawingNo, r.sheet, r.rev, r.desc, r.type, r.size, r.material, r.len, r.qty, { formula: `IF(OR(J${n}="",K${n}=""),"",J${n}*K${n}/1000)` }, r.kgm, r.kgmSrc || 'ENTER CATALOGUE kg/m', { formula: `IF(OR(M${n}="",J${n}=""),"",M${n}*J${n}/1000)` }, { formula: `IF(O${n}="","",O${n}*K${n})` }, r.endA, r.endB, r.status, r.issues.join('; ')].concat(unitCells(r))); });
-  const last = H + R.length, t = ws.addRow(['', 'TOTAL']); t.font = { bold: true }; t.getCell(11).value = { formula: `SUM(K${H + 1}:K${last})` }; t.getCell(12).value = { formula: `SUM(L${H + 1}:L${last})` }; t.getCell(16).value = { formula: `SUM(P${H + 1}:P${last})` };
+  R.forEach((r, i) => { const n = H + 1 + i; ws.addRow([i + 1, r.item, r.drawingNo, r.sheet, r.rev, r.desc, r.material, r.len, r.qty, { formula: `IF(OR(H${n}="",I${n}=""),"",H${n}*I${n}/1000)` }, r.kgm, r.kgmSrc || 'ENTER CATALOGUE kg/m', { formula: `IF(OR(K${n}="",H${n}=""),"",K${n}*H${n}/1000)` }, { formula: `IF(M${n}="","",M${n}*I${n})` }, r.endA, r.endB, r.status, r.issues.join('; ')].concat(unitCells(r))); });
+  const last = H + R.length, t = ws.addRow(['', 'TOTAL']); t.font = { bold: true }; t.getCell(9).value = { formula: `SUM(I${H + 1}:I${last})` }; t.getCell(10).value = { formula: `SUM(J${H + 1}:J${last})` }; t.getCell(14).value = { formula: `SUM(N${H + 1}:N${last})` };
   xlFinish(ws, H, cols.length, R.length);
   const sm = wb.addWorksheet('Profile Summary'); const cs = [['Section', 20], ['Material', 20], ['Pieces', 8], ['Cut length (m)', 12, '0.000'], ['kg/m', 9, '0.000'], ['Weight (kg)', 12, '0.00'], ['Stock length (mm)', 12], ['Stock bars', 9], ['Utilisation %', 11, '0.0'], ['Stock weight (kg)', 12, '0.00'], ['Remnants (mm)', 26]];
   const H2 = xlHead(sm, cs, 'PROFILE SUMMARY & STOCK REQUIREMENT');
