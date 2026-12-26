@@ -254,7 +254,7 @@
 })();
 
 </script>
-<title>Bóc 3D v1.3</title>
+<title>Bóc 3D v1.4</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -294,15 +294,15 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 </style>
 </head>
 <body>
-<header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▦ BÓC 3D</h1> <span class="muted small">v1.3 · STEP ra Cutting, Weld Map và Grating · HTML</span></div><span class="pill">ĐẦU VÀO: <b>AFC (PDF) + STP</b> → ĐẦU RA: <b>WELD MAP · CUTTING · GRATING</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>
+<header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▦ BÓC 3D</h1> <span class="muted small">v1.4 · STEP ra Cutting, Weld Map và Grating · HTML</span></div><span class="pill">ĐẦU VÀO: <b>AFC (PDF) + STP</b> → ĐẦU RA: <b>WELD MAP · CUTTING · GRATING</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>
 <div class="wrap0">
-<nav aria-label="Các bước"><div id="nav" style="display:flex;flex-direction:inherit"></div><div class="flow"><b>Luồng:</b> thêm AFC và STP → bấm Chạy → xem chỗ cần xác nhận → tạo file → tải về. Bản AFC chỉ đọc trên máy này. File STP tự lưu vào mục 3D của Kho Job.</div></nav>
+<nav aria-label="Các bước"><div id="nav" style="display:flex;flex-direction:inherit"></div><div class="flow"><b>Luồng:</b> thêm AFC và STP → bấm Chạy → xem chỗ cần xác nhận → tạo file → tải về. AFC và STP tự lưu vào mục AFC, 3D của Kho Job.</div></nav>
 <main id="main">
 <div class="hd"><h2 id="ttl"></h2><span class="muted small" id="sub"></span><button class="acc" id="bNext" hidden></button></div>
 <section id="pA">
 <div class="g2">
-<div class="pn"><h3>1. Bản vẽ AFC (PDF) <span class="muted small" id="nAfc"></span></h3><div class="drop" id="dAfc" tabindex="0" role="button" aria-label="Thêm bản vẽ AFC"><b>+ Thêm AFC</b><div class="muted small">Bấm để chọn hoặc thả file PDF vào đây, được nhiều file</div></div><ul class="fl" id="lAfc"></ul></div>
-<div class="pn"><h3>2. Mô hình 3D (STP)</h3><div class="drop" id="dStp" tabindex="0" role="button" aria-label="Thêm file STP"><b>+ Thêm STP</b><div class="muted small">Bấm để chọn hoặc thả file .stp, .step vào đây, mỗi lần một file</div></div><ul class="fl" id="lStp"></ul><button class="lnk small" id="bTxt">+ Thêm file ghi chú .txt (không bắt buộc)</button><ul class="fl" id="lTxt" style="margin-top:0"></ul></div>
+<div class="pn"><h3>1. Bản vẽ AFC (PDF) <span class="muted small" id="nAfc"></span></h3><div class="drop" id="dAfc" tabindex="0" role="button" aria-label="Thêm bản vẽ AFC"><b>+ Thêm AFC</b><div class="muted small">Bấm để chọn hoặc thả file PDF vào đây, được nhiều file</div></div><ul class="fl" id="lAfc"></ul><div class="small muted" id="kAfc"></div></div>
+<div class="pn"><h3>2. Mô hình 3D (STP)</h3><div class="drop" id="dStp" tabindex="0" role="button" aria-label="Thêm file STP"><b>+ Thêm STP</b><div class="muted small">Bấm để chọn hoặc thả file .stp, .step vào đây, mỗi lần một file</div></div><ul class="fl" id="lStp"></ul><div class="small muted" id="kStp"></div><button class="lnk small" id="bTxt">+ Thêm file ghi chú .txt (không bắt buộc)</button><ul class="fl" id="lTxt" style="margin-top:0"></ul></div>
 </div>
 <div class="runr"><button class="pri big1" id="bRun" disabled>▶ Chạy</button><span class="muted" id="hint"></span></div>
 <div class="kpi" id="kpi" hidden></div>
@@ -310,7 +310,7 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 <section id="tab" hidden></section>
 <section id="pG" hidden>
 <div class="runr"><button class="pri big1" id="bMake">Tạo file</button><button class="acc big1" id="bAll" hidden>Tải tất cả (ZIP)</button><label class="small">Đánh số W khi không có AFC <select id="oMode"><option value="group">gom mối giống nhau</option><option value="single">mỗi mối một số</option></select></label></div>
-<div id="oNote"></div><div id="msg"></div>
+<div class="row" id="oTool" style="margin-bottom:10px"></div><div id="oNote"></div><div id="msg"></div>
 <div class="tw pn" style="padding:0"><table id="oWM"></table></div>
 </section>
 </main></div>
@@ -319,21 +319,21 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="../weld-map/lib/pdf-lib.min.js?v=a8b19c80"></script>
 <script src="../chung/doc-ban-ve.js?v=36772c58"></script>
-<script src="../chung/luu-3d.js?v=4d1d8c71"></script>
+<script src="../chung/luu-3d.js?v=86fe6a5e"></script>
 <script src="earcut.js?v=6bd15241"></script>
 <script src="loi-step.js?v=1c0cf84c"></script>
 <script src="loi-boc.js?v=bbceb001"></script>
 <script src="loi-han.js?v=44a8d9d6"></script>
-<script src="loi-muc.js?v=51dfde46"></script>
+<script src="loi-muc.js?v=2dcd0412"></script>
 <script src="../chung/khung-mau.js?v=cc3d10fc"></script>
-<script src="loi-ve.js?v=d07854bc"></script>
+<script src="loi-ve.js?v=d2710fa6"></script>
 <script src="loi-pdf.js?v=44e55df5"></script>
 <script src="loi-afc.js?v=e571bcdc"></script>
 <script src="loi-mau.js?v=e12b1a4e"></script>
 <script src="loi-grating.js?v=0302cdd7"></script>
-<script src="loi-noi.js?v=8b785289"></script>
+<script src="loi-noi.js?v=18ff4655"></script>
 <script src="loi-hinh.js?v=0bbcc1a4"></script>
-<script src="trang.js?v=8d2026e6"></script>
+<script src="trang.js?v=3f42f23a"></script>
 
 </body>
 </html>

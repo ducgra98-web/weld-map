@@ -9,6 +9,8 @@
      → { ok, kieu, id, job, jobName, jen, msg }
        kieu: 'moi' lưu mới · 'thay' thay bản cùng tên · 'co-san' nội dung y hệt đã có, không lưu lại
              'may-nay' chỉ lưu trên máy này (chưa nối hoặc chưa đẩy lên được Kho Job chung) · 'bo-qua' người dùng bỏ qua · 'loi' không lưu được
+   KHO3D.luuAfc(file, {al, jen, job, im, thu})   tự lưu một bản vẽ AFC (PDF) vào mục AFC, cùng cách tìm Job và cùng kết quả trả về;
+       thu   true: chưa chắc Job nào thì không hỏi, trả kieu 'cho' để trang gọi lại khi đã biết Job
    KHO3D.doc(id)   → File STEP nguyên bản, lấy từ máy này hoặc Kho Job chung.
    Trang boc-3d/?stp=<id>: file này tự lấy STEP từ Kho Job rồi đưa vào trang bằng tin nhắn {boc3d:1, files:[file]} như khi thả file.
 
@@ -73,8 +75,8 @@
     throw new Error('danh mục Job đang được người khác sửa cùng lúc');
   }
   /* Đường dẫn này phải giống hàm fpath của Kho Job trong từng tool */
-  function path(r) { return 'jobs/' + r.job + '/stp/' + r.id + '.' + (r.ext || 'stp.gz'); }
-  function meta(r) { return { id: r.id, job: r.job, tool: 'stp', name: r.name, folder: r.folder || '', mod: r.mod || 0, size: r.size, saved: r.saved, sha: r.sha, path: path(r), ext: r.ext, hash: r.hash, by: r.by || '' }; }
+  function path(r) { return r.tool === 'pdf' ? 'jobs/' + r.job + '/pdf/' + r.id + '.pdf' : 'jobs/' + r.job + '/stp/' + r.id + '.' + (r.ext || 'stp.gz'); }
+  function meta(r) { return { id: r.id, job: r.job, tool: r.tool, name: r.name, folder: r.folder || '', mod: r.mod || 0, size: r.size, saved: r.saved, sha: r.sha, path: path(r), ext: r.ext, hash: r.hash, by: r.by || '' }; }
   async function push(c, rec, job) {
     var sha = rec.sha || null, p = path(rec), content = await b64(rec.data), ok = false;
     for (var k = 0; k < 3 && !ok; k++) {
@@ -104,23 +106,28 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function bar(bad) { var d = document.createElement('div'); d.className = 'kho3d-bar'; d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:2147483004;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:92vw;background:' + (bad ? '#3b1f1d' : '#2b2615') + ';border:1px solid ' + (bad ? '#8a3f39' : '#8a7326') + ';color:' + (bad ? '#f3c4bf' : '#f6e3a1') + ';padding:8px 14px;border-radius:7px;font:13px "Segoe UI",Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.45)'; document.body.appendChild(d); return d; }
   function toast(m, bad) { var d = bar(bad); d.textContent = m; setTimeout(function () { d.remove(); }, bad ? 9000 : 5000); }
-  function ask(name, js, why) {
+  function ask(name, js, why, muc) {
     return new Promise(function (ok) {
       var cur = localStorage.getItem('fabtools-curjob'), d = bar(), css = 'font:inherit;border-radius:5px;padding:4px 10px;cursor:pointer;border:1px solid #8a7326;background:#1d1a10;color:#f6e3a1';
-      d.innerHTML = '<span>🧊 ' + esc(why) + ' Lưu <b>' + esc(name) + '</b> vào mục 3D của Job:</span><select style="' + css + '"><option value="">Chọn Job…</option>' + js.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === cur ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select><button type="button" data-y style="' + css + ';background:#8a6d12;color:#fff">Lưu</button><button type="button" data-n style="' + css + '">Bỏ qua</button>';
+      d.innerHTML = '<span>' + (muc === 'AFC' ? '📐 ' : '🧊 ') + esc(why) + ' Lưu <b>' + esc(name) + '</b> vào mục ' + muc + ' của Job:</span><select style="' + css + '"><option value="">Chọn Job…</option>' + js.map(function (j) { return '<option value="' + esc(j.id) + '"' + (j.id === cur ? ' selected' : '') + '>' + esc(j.name) + '</option>'; }).join('') + '</select><button type="button" data-y style="' + css + ';background:#8a6d12;color:#fff">Lưu</button><button type="button" data-n style="' + css + '">Bỏ qua</button>';
       d.querySelector('[data-y]').onclick = function () { var v = d.querySelector('select').value; if (!v) return d.querySelector('select').focus(); d.remove(); ok(v); };
       d.querySelector('[data-n]').onclick = function () { d.remove(); ok(''); };
     });
   }
-  function done(kq, im) { if (!im) toast((kq.ok ? '🧊 ' : '⚠ ') + kq.msg, !kq.ok || kq.kieu === 'may-nay' && kq.err); try { window.dispatchEvent(new CustomEvent('kho3d', { detail: kq })); } catch (e) { } return kq; }
+  function done(kq, im) { if (!im) toast((kq.ok ? kq.muc === 'AFC' ? '📐 ' : '🧊 ' : '⚠ ') + kq.msg, !kq.ok || kq.kieu === 'may-nay' && kq.err); try { window.dispatchEvent(new CustomEvent('kho3d', { detail: kq })); } catch (e) { } return kq; }
 
   /* ---------- lưu ---------- */
   var queue = Promise.resolve();
-  function luu(file, o) { o = o || {}; var p = queue.then(function () { return luu1(file, o); }).catch(function (e) { return { ok: false, kieu: 'loi', msg: 'Không lưu được ' + ((file && file.name) || 'file STEP') + ' vào mục 3D: ' + ((e && e.message) || e) }; }).then(function (k) { return done(k, o.im); }); queue = p; return p; }
+  function luuAfc(file, o) { return luu(file, Object.assign({}, o, { muc: 'AFC' })); }
+  function luu(file, o) { o = o || {}; var p = queue.then(function () { return luu1(file, o); }).catch(function (e) { return { ok: false, kieu: 'loi', msg: 'Không lưu được ' + ((file && file.name) || (o.muc === 'AFC' ? 'bản AFC' : 'file STEP')) + ' vào mục ' + (o.muc || '3D') + ': ' + ((e && e.message) || e) }; }).then(function (k) { k.muc = o.muc || '3D'; return done(k, o.im); }); queue = p; return p; }
   async function luu1(file, o) {
     var name = String(file.name || 'mo-hinh.stp').trim().replace(/[\\/:*?"<>|]+/g, '_');
-    if (!RX.test(name)) throw new Error('mục 3D chỉ nhận file .stp hoặc .step');
-    if (!/ISO-10303-21/.test(await file.slice(0, 1000).text())) throw new Error('nội dung không phải file STEP');
+    var AFC = o.muc === 'AFC', muc = AFC ? 'AFC' : '3D';
+    if (AFC) { if (!/\.pdf$/i.test(name) || !/%PDF-/.test(await file.slice(0, 1024).text())) throw new Error('mục AFC chỉ nhận file PDF'); }
+    else {
+      if (!RX.test(name)) throw new Error('mục 3D chỉ nhận file .stp hoặc .step');
+      if (!/ISO-10303-21/.test(await file.slice(0, 1000).text())) throw new Error('nội dung không phải file STEP');
+    }
     var c = cfg(), cloud = c && c.token ? c : null, ix = null, ixErr = '', hash = await hashOf(file);
     if (cloud) try { ix = (await index(cloud)).o; } catch (e) { ixErr = e.message || String(e); }
 
@@ -134,14 +141,14 @@
     }
     J.delete(MRJ);
     var js = Array.from(J.values()).sort(function (a, b) { return a.name.localeCompare(b.name, 'vi', { numeric: true }); }), fs = Array.from(F.values());
-    var stp = fs.filter(function (f) { return f.tool === 'stp' && J.has(f.job); });
+    var stp = fs.filter(function (f) { return (AFC ? f.tool === 'pdf' && /(^|[^A-Z])AFC([^A-Z]|$)/i.test(String(f.folder || '').split('/')[0]) : f.tool === 'stp') && J.has(f.job); });
 
     /* đã có đúng nội dung này rồi thì thôi */
-    var same = hash && stp.filter(function (f) { return f.hash === hash && (!o.job || f.job === o.job); })[0];
-    if (same && !same.dirty) return { ok: true, kieu: 'co-san', id: same.id, job: same.job, jobName: J.get(same.job).name, jen: jens(same.folder)[0] || jens(same.name)[0] || '', msg: 'File 3D này đã có trong ' + J.get(same.job).name + ' (' + same.name + '), không lưu lại' };
+    var same = hash && stp.filter(function (f) { return (f.hash ? f.hash === hash : AFC && f.name.toLowerCase() === name.toLowerCase() && f.size === file.size) && (!o.job || f.job === o.job); })[0];
+    if (same && !same.dirty) return { ok: true, kieu: 'co-san', id: same.id, job: same.job, jobName: J.get(same.job).name, jen: jens(same.folder)[0] || jens(same.name)[0] || '', msg: (AFC ? 'Bản AFC' : 'File 3D') + ' này đã có trong ' + J.get(same.job).name + ' (' + same.name + '), không lưu lại' };
 
     /* tìm Job */
-    var head = '', al = num(o.al) || alIn(name), je = jens(o.jen).concat(jens(name)); if (!al || !je.length) { head = await headOf(file); al = al || alIn(head); if (!je.length) je = jens(head); }
+    var head = '', al = num(o.al) || alIn(name), je = jens(o.jen).concat(jens(name)); if (!AFC && (!al || !je.length)) { head = await headOf(file); al = al || alIn(head); if (!je.length) je = jens(head); }
     var hasJen = function (id) { return je.length && fs.some(function (f) { return f.job === id && jens(f.name + ' ' + (f.folder || '')).indexOf(je[0]) >= 0; }); };
     var job = o.job ? J.get(o.job) : same ? J.get(same.job) : null, moiJob = false, why = '';
     if (!job && al) { var m = js.filter(function (j) { return num(j.name) === al; }); job = m.filter(function (j) { return hasJen(j.id); })[0] || m[0] || null; }
@@ -149,20 +156,23 @@
     if (!job && al && !(cloud && !ix)) { job = { id: uid(), name: 'AL-' + al, created: Date.now(), updated: Date.now() }; moiJob = true; }
     if (!job) {
       why = al ? 'Chưa xem được Kho Job chung (' + ixErr + ').' : 'Tên file không ghi số AL.';
+      if (o.thu) return { ok: false, kieu: 'cho', msg: 'Chưa biết ' + name + ' thuộc Job nào' };
       if (!js.length) throw new Error((al ? 'chưa xem được Kho Job chung (' + ixErr + ')' : 'tên file không ghi số AL') + ' và máy này chưa có Job nào để chọn');
-      var pick = await ask(name, js, why); if (!pick) return { ok: false, kieu: 'bo-qua', msg: 'Đã bỏ qua, chưa lưu ' + name + ' vào mục 3D' }; job = J.get(pick);
+      var pick = await ask(name, js, why, muc); if (!pick) return { ok: false, kieu: 'bo-qua', msg: 'Đã bỏ qua, chưa lưu ' + name + ' vào mục ' + muc }; job = J.get(pick);
     }
 
     /* nén rồi ghi */
-    var ext = RX.exec(name)[1].toLowerCase(), data = file;
-    if (window.CompressionStream) { data = await pipe(file, new CompressionStream('gzip')); ext += '.gz'; }
-    if (data.size > MAX) throw new Error('file nén xong vẫn còn ' + Math.round(data.size / 1048576) + ' MB, Kho Job chung chỉ nhận tới 25 MB');
-    var ex = stp.filter(function (f) { return f.job === job.id && f.name.toLowerCase() === name.toLowerCase(); })[0] || (same && same.job === job.id ? same : null), jen = je[0] || (ex && jens(ex.folder)[0]) || '';
-    var rec = ex ? Object.assign({}, ex) : { id: uid(), job: job.id, tool: 'stp', name: name, folder: '3D' + (jen ? '/' + jen : '') };
+    var ext = AFC ? '' : RX.exec(name)[1].toLowerCase(), data = file;
+    if (!AFC && window.CompressionStream) { data = await pipe(file, new CompressionStream('gzip')); ext += '.gz'; }
+    if (data.size > MAX) throw new Error((AFC ? 'file ' : 'file nén xong vẫn còn ') + Math.round(data.size / 1048576) + ' MB, Kho Job chung chỉ nhận tới 25 MB');
+    var ex = stp.filter(function (f) { return f.job === job.id && f.name.toLowerCase() === name.toLowerCase(); })[0] || (same && same.job === job.id ? same : null), ghi = '', jen = je[0] || (ex && jens(ex.folder)[0]) || '';
+    /* AFC cùng tên mà khác nội dung: không đè bản đang có trong Kho Job, lưu thêm bản (2), (3)… */
+    if (AFC && ex && ex !== same) { var cu = ex.name, n = 2, coTen = function (x) { return stp.some(function (f) { return f.job === job.id && f.name.toLowerCase() === x.toLowerCase(); }); }; while (coTen(cu.replace(/\.pdf$/i, '') + ' (' + n + ').pdf')) n++; name = cu.replace(/\.pdf$/i, '') + ' (' + n + ').pdf'; ex = null; ghi = 'Kho Job đang có ' + cu + ' khác nội dung: giữ nguyên bản đó, bản vừa thêm lưu tên ' + name; }
+    var rec = ex ? Object.assign({}, ex) : { id: uid(), job: job.id, tool: AFC ? 'pdf' : 'stp', name: name, folder: AFC ? 'AFC' : '3D' + (jen ? '/' + jen : '') };
     if (rec.ext && rec.ext !== ext) delete rec.sha;
-    delete rec.path; rec.ext = ext; rec.data = new Blob([data], { type: 'application/octet-stream' }); rec.size = file.size; rec.hash = hash; rec.saved = Date.now(); rec.remote = false; rec.dirty = !!cloud; rec.by = c && c.user || rec.by || '';
+    delete rec.path; if (AFC) { delete rec.ext; rec.mod = Date.now(); } else rec.ext = ext; rec.data = new Blob([data], { type: AFC ? 'application/pdf' : 'application/octet-stream' }); rec.size = file.size; rec.hash = hash; rec.saved = Date.now(); rec.remote = false; rec.dirty = !!cloud; rec.by = c && c.user || rec.by || '';
     job = Object.assign({}, job, { updated: Date.now() }); await put('jobs', job); await put('files', rec);
-    var kq = { ok: true, kieu: ex ? 'thay' : 'moi', id: rec.id, job: job.id, jobName: job.name, jen: jen, msg: 'Đã lưu vào Kho Job, mục 3D / ' + job.name + (jen ? ' / ' + jen : '') + ': ' + name + (moiJob ? ' (Job này vừa được tạo)' : ex ? ' (thay bản cũ cùng tên)' : '') };
+    var kq = { ok: true, kieu: ex ? 'thay' : 'moi', id: rec.id, job: job.id, jobName: job.name, jen: jen, msg: 'Đã lưu vào Kho Job, mục ' + muc + ' / ' + job.name + (jen ? ' / ' + jen : '') + ': ' + name + (moiJob ? ' (Job này vừa được tạo)' : ex ? ' (thay bản cũ cùng tên)' : '') + (ghi ? '. ' + ghi : ''), ghi: ghi };
     if (!cloud) { kq.kieu = 'may-nay'; kq.msg += '. File chỉ nằm trên máy này vì máy chưa nối Kho Job chung'; return kq; }
     try { await push(cloud, rec, job); } catch (e) { kq.kieu = 'may-nay'; kq.err = e.message || String(e); kq.msg = name + ' mới lưu trên máy này (' + job.name + '), chưa đẩy lên Kho Job chung được: ' + kq.err + '. Kho Job sẽ tự thử lại khi mở trang chủ'; }
     return kq;
@@ -183,7 +193,7 @@
     return new File([b], r.name, { type: 'application/step', lastModified: r.saved });
   }
 
-  window.KHO3D = { luu: luu, doc: doc, la: function (n) { return RX.test(n || ''); } };
+  window.KHO3D = { luu: luu, luuAfc: luuAfc, doc: doc, la: function (n) { return RX.test(n || ''); } };
 
   /* boc-3d/?stp=<id>: mở thẳng file trong mục 3D */
   var id = /\/boc-3d\//.test(location.pathname) && new URLSearchParams(location.search).get('stp');

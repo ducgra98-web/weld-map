@@ -528,7 +528,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     });
     // tables side by side: a table ends where the next one to its right begins
     tables.forEach(T => tables.forEach(U => { if (U !== T && U.b.x0 > T.b.x0 + 20 && Math.abs(U.hdrY - T.hdrY) < 400) { T.b.x1 = Math.min(T.b.x1, U.b.x0 - 4); const lc = T.cols[T.cols.length - 1]; lc.x1 = Math.min(lc.x1, T.b.x1); } }));
-    const ANCH = toks.some(t => /3D MODEL \(STEP\)|GENERATED FROM 3D MODEL/.test(t.src.s)) ? /^\d{1,4}[A-Z]?$/ /* bản vẽ dựng từ STEP: mục 4 số = tờ + mục */ : allowLetters ? /^(\d{1,3}(\.\d{1,2})?[A-Z]?|[A-Z]{1,3}\d{1,3}(\.\d)?)$/ : /^\d{1,3}(\.\d{1,2})?[A-Z]?$/;
+    const ANCH = toks.some(t => /3D MODEL \(STEP\)|GENERATED FROM 3D MODEL/.test(t.src.s)) ? /^((S\d{1,2}-)?\d{1,4}[A-Z]?|X-\d{1,3})$/ /* bản vẽ dựng từ STEP: số mục như AFC, S5-18 = mục 18 tờ 5, X-1 = AFC không có */ : allowLetters ? /^(\d{1,3}(\.\d{1,2})?[A-Z]?|[A-Z]{1,3}\d{1,3}(\.\d)?)$/ : /^\d{1,3}(\.\d{1,2})?[A-Z]?$/;
     tables.forEach(T => {
       const { b } = T, inT = t => t.x >= b.x0 && t.x < b.x1 && t.y > T.y0;
       const body = toks.filter(inT);
