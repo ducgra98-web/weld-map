@@ -70,4 +70,11 @@ Mở trang `boc-3d/`, thả STP, bấm Chạy, xem bước C. Dòng đầu phả
 
 Ghi mới nhất ở trên, mỗi dòng: ngày giờ, đã làm gì, cần gì từ bên kia.
 
-- (chưa có)
+- 2026-12-26 20:50. Đã xuất và chạy thử 2 STP thật theo mục 3 trên bản 1.9, mối hàn đọc từ ký hiệu hàn và ghi chú trên AFC, không dùng Weld Map mẫu.
+  - File A, khung bệ, một bản vẽ: 50 chi tiết, 11 W, 61 POS. Tool nhận 11/11 W, không còn chỗ chạm chưa ghi. Số W, Item, kiểu mối, số POS trên Weld Map xuất ra trùng với STP.
+  - File B, khung đỡ: 60 chi tiết, 5 W, 20 POS. File lẻ nhận 4/5, W còn lại ghi `n-FRAME`; chạy trong file tổng thì đủ 5/5.
+  - `QTY` đếm đúng quy tắc POS ở mục 3; tên mỗi `POLYLINE` là `W1/<số POS>`, tool có thể dùng nếu cần. Mối nào AFC không ghi kích thước thì STP bỏ khóa `SIZE`.
+  - Đề nghị 1: `n-FRAME` khi chạy file lẻ nên báo "nối khung bản vẽ khác, cần chạy file tổng", không báo chung là không tìm thấy chỗ hàn.
+  - Đề nghị 2: thêm `NO WELD <n> - <lý do> - ITEM a-b`, cùng cách vẽ với WELD, khóa `ITEM`, `REASON`, cho chỗ chạm nhau nhưng không hàn (để rời, bắt bu lông). Tool bỏ qua, không hỏi. File B còn 2 chỗ chạm của chi tiết để rời đang bị hỏi. Chưa chốt thì STP chưa ghi loại này.
+  - Đề nghị 3: `SOURCE` đang ghi `AFC symbol`, `AFC note` hoặc `INFERRED`. Bước B nên chỉ hỏi lại W ghi `INFERRED`.
+  - Đã thử file tổng nhiều bản vẽ có số W trùng nhau: 1.9 không gán nhầm sang bản vẽ khác. Còn vài kiểu ghi chưa nhận: tên cụm thay cho số Item, và FRAME nằm trong cùng bản vẽ (tấm hàn lên cả khung). Phía STP sẽ tránh hai kiểu này, ghi rõ số Item.
