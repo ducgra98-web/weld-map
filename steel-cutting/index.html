@@ -472,6 +472,12 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     if (!tb.rev && revRows.length) tb.rev = revRows[0].rev;
     const cur = revRows.find(r => r.rev === tb.rev) || revRows[0];
     if (cur) tb.status = /CONSTRUCTION|AFC|IFC/i.test(cur.desc) ? 'AFC' : /COMMENT|REVIEW|IFR/i.test(cur.desc) ? 'IFR' : /APPROV/i.test(cur.desc) ? 'IFA' : cur.desc;
+    // tờ vẽ trên khung mẫu chung (chung/khung-mau.js): đọc theo ô của khung
+    if (vis.some(i => /^SOUTHERN PETROLEUM$/i.test(i.s.trim()))) {
+      const kx = pg.W / 1191, ky = pg.H / 842, o = (x0, x1, y0, y1) => { const a = vis.filter(i => { const x = (i.x + (i.w || 0) / 2) / kx, y = 842 - i.y / ky; return x > x0 && x < x1 && y > y0 && y < y1; }).sort((a, b) => a.y - b.y || a.x - b.x); return a.map(i => i.s.trim()).filter(t => !/^(PROJECT TITLE\s*:|REV|SHEET|DRAWING NO\.)$/i.test(t)).join(' ').trim() || null; };
+      const d = o(923, 1087, 14, 27), v = o(1125.5, 1177, 14, 30), s = (o(1087, 1125.5, 14, 27) || '').match(/(\d+)\s*OF\s*(\d+)/i), st = o(506.4, 612, 37, 46) || '';
+      if (d) tb.drawingNo = d; if (v) tb.rev = v; if (s) { tb.sheet = +s[1]; tb.total = +s[2]; } tb.title = o(870, 1125.5, 57, 90) || tb.title; tb.project = o(870, 1125.5, 37, 50) || tb.project; if (st) tb.status = /CONSTRUCTION/i.test(st) ? 'AFC' : /REVIEW/i.test(st) ? 'IFR' : tb.status;
+    }
     tb.confidence = [tb.drawingNo, tb.rev, tb.sheet, tb.project].filter(Boolean).length / 4;
     // view titles (for linking arrangement plans), largest fonts with PLAN/VIEW/DETAIL/SECTION
     tb.viewTitles = vis.filter(i => /PLAN|VIEW|ARRANGEMENT|DETAIL|LAYOUT/i.test(i.s) && i.size >= 7).map(i => ({ s: i.s.trim(), x: i.x, y: i.y, size: i.size }));
@@ -1472,7 +1478,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       hs.forEach(h => D.text(h.x + h.d * 0.6, h.y + h.d * 0.6, Math.max(2.5, o * 0.2), h.type === 'TAPPED' ? h.thread : 'Ø' + h.d, 'DIM'));
     }
     const th = Math.max(5, Math.min(L || 100, W || 100) * 0.06), y0 = -o * 3.2;
-    [p.item + ' - ' + (p.desc || ''), 'PL ' + p.thk + ' THK  ' + (p.material || ''), 'QTY ' + p.qty + '  DWG ' + (p.drawingNo || '') + ' REV ' + (p.rev || '') + ' SH ' + (p.sheet || ''), 'NET AREA ' + p.calc.netArea + ' mm2  UNIT WT ' + p.calc.unitWt + ' kg', 'STATUS: ' + p.status + (p.status === 'APPROVED' ? ' BY ' + p.approvedBy : ' - NOT FOR CUTTING')]
+    [p.item + ' - ' + (p.desc || ''), 'PL ' + p.thk + ' THK  ' + (p.material || ''), 'QTY ' + p.qty + (p.unitTxt ? ' (' + p.unitTxt + ': ' + p.qtyU + '/UNIT)' : '') + '  DWG ' + (p.drawingNo || '') + ' REV ' + (p.rev || '') + ' SH ' + (p.sheet || ''), 'NET AREA ' + p.calc.netArea + ' mm2  UNIT WT ' + p.calc.unitWt + ' kg', 'STATUS: ' + p.status + (p.status === 'APPROVED' ? ' BY ' + p.approvedBy : ' - NOT FOR CUTTING')]
       .forEach((s, i) => D.text(0, y0 - i * th * 1.6, th, s, 'TEXT'));
     return D.toString();
   };
@@ -1762,23 +1768,24 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     const line = (x1, y1, x2, y2, w, c, dash) => add({ t: 'line', x1, y1, x2, y2, w: w || 0.25, c: c || '#000', dash });
     const text = (x, y, s, size, o) => add(Object.assign({ t: 'text', x, y, s: String(s), size: size || 2.5, anchor: 'start', rot: 0, c: '#000', bold: false }, o || {}));
     const rect = (x, y, w, h, lw, fill) => add({ t: 'rect', x, y, w, h, lw: lw || 0.25, fill });
-    // frame
-    rect(M, M, SW - 2 * M, SHh - 2 * M, 0.5);
-    // title block
-    const TBW = A4 ? 150 : 180, TBH = A4 ? 46 : 52, tx = SW - M - TBW, ty = SHh - M - TBH;
-    rect(tx, ty, TBW, TBH, 0.5);
+    const KM = G.KHUNG && proj.khung !== 'cu' ? G.KHUNG : null; // khung mẫu chung (chung/khung-mau.js); không nạp được thì vẽ khung cũ
+    const kb = KM ? KM.box(SW, SHh) : null, dwgNo = 'CUT-' + (p.drawingNo || 'NA') + '-' + p.item;
+    if (!KM) rect(M, M, SW - 2 * M, SHh - 2 * M, 0.5);
+    // title block (khung cũ) hoặc bảng dữ liệu tấm đặt ngay trên khung tên chung
+    const TBW = A4 ? 150 : 180, TBH = KM ? (A4 ? 29 : 30) : A4 ? 46 : 52, tx = (KM ? kb.x1 : SW - M) - TBW, ty = (KM ? kb.tb : SHh - M) - TBH;
+    rect(tx, ty, TBW, TBH, KM ? 0.3 : 0.5);
     const rowsTB = [
       ['PROJECT', (proj.project || '') + (proj.client ? '  /  ' + proj.client : '')],
-      ['CUTTING DWG', 'CUT-' + (p.drawingNo || 'NA') + '-' + p.item],
+      ['CUTTING DWG', dwgNo],
       ['AFC REF.', (p.drawingNo || '—') + '  REV ' + (p.rev != null ? p.rev : '—') + '  SH ' + (p.sheet || '—')],
       ['ITEM / MARK', p.item + '   ' + (p.desc || '')],
       ['MATERIAL', (p.material || '—') + '   THK ' + fmt(p.thk) + ' mm'],
-      ['QUANTITY', (p.qty != null ? p.qty : '—') + ' No.   UNITS: mm' + (proj.drawn || proj.checked ? '   DRAWN ' + (proj.drawn || '-') + ' / CHK ' + (proj.checked || '-') : '')],
+      ['QUANTITY', (p.qty != null ? p.qty : '—') + ' No.' + (p.unitTxt ? '   (' + p.qtyU + ' / UNIT  x  ' + p.unitTxt + ')' : '') + '   DIM: mm' + (!KM && (proj.drawn || proj.checked) ? '   DRAWN ' + (proj.drawn || '-') + ' / CHK ' + (proj.checked || '-') : '')],
       ['SCALE', '1:' + (opts._scale || '?') + '   SHEET ' + (A4 ? 'A4' : 'A3')],
       ['STATUS', p.status === 'APPROVED' ? 'APPROVED BY ' + p.approvedBy + ' ' + (p.approvedAt || '').slice(0, 10) : p.status + ' — NOT FOR CUTTING']
     ];
-    const rh = TBH / rowsTB.length;
-    rowsTB.forEach((r, i) => { if (i) line(tx, ty + i * rh, tx + TBW, ty + i * rh, 0.18); text(tx + 2, ty + i * rh + rh * 0.68, r[0], 2.1, { c: '#444' }); text(tx + 30, ty + i * rh + rh * 0.68, r[1].slice(0, A4 ? 60 : 78), 2.5, { bold: i === 3 }); });
+    const rowsV = KM ? rowsTB.filter(r => !/^(PROJECT|CUTTING DWG|SCALE)$/.test(r[0])) : rowsTB, rh = TBH / rowsV.length;
+    rowsV.forEach((r, i) => { if (i) line(tx, ty + i * rh, tx + TBW, ty + i * rh, 0.18); text(tx + 2, ty + i * rh + rh * 0.68, r[0], 2.1, { c: '#444' }); text(tx + 30, ty + i * rh + rh * 0.68, r[1].slice(0, A4 ? 60 : 78), 2.5, { bold: r[0] === 'ITEM / MARK' }); });
     line(tx + 28, ty, tx + 28, ty + TBH, 0.18);
     // tables (holes / vertices) on the right
     const geo = SH.plateLoops(p);
@@ -1803,12 +1810,14 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       used += rows.length + 3; tabY += 3.6 * (rows.length + 1) + 7;
     });
     // notes block (left of title block)
-    const nx = M + 3, ny = SHh - M - TBH;
+    const nx = M + 3, ny = KM ? ty : SHh - M - TBH;
     const notes = ['CUTTING NOTES:', '1. MATERIAL: ' + (p.material || 'NOT STATED IN AFC'), '2. THICKNESS: ' + fmt(p.thk) + ' mm', '3. CUTTING PROCESS: ' + (proj.cuttingProcess || 'Per project specification'),
       '4. EDGE PREPARATION / BEVEL: ' + (p.bevel || 'Not specified on AFC detail'), '5. DIMENSIONS IN mm. GEOMETRY SOURCE: ' + (p.geomSource || '—').slice(0, 95)];
     (proj.afcNotes || []).slice(0, 4).forEach((n, i) => notes.push((6 + i) + '. AFC NOTE: ' + n.slice(0, 100)));
     if (p.shape === 'BENT') notes.push('BENT PLATE: ' + (p.flat && p.flat.status === 'CALCULATED' ? 'FLAT LENGTH ' + p.flat.flatLength + ' (BA ' + p.flat.BA + ', K ' + p.flat.K + ', Ri ' + p.flat.rIn + ')' : 'FLAT PATTERN NOT CONFIRMED — REVIEW'));
-    notes.forEach((n, i) => text(nx, ny + 3 + i * 3.6, n, i ? 2.2 : 2.5, { bold: !i }));
+    if (KM && p.unitTxt) notes.splice(1, 0, 'UNIT: ' + p.unitTxt + '  -  ' + p.qtyU + ' No. PER UNIT, TOTAL ' + p.qty + ' No.');
+    if (KM && !A4) opts._notes = notes; // A3: ghi chú nằm trong ô trống bên trái khung tên chung
+    else { const st = KM ? Math.min(3.4, (TBH - 1) / notes.length) : 3.6, mw = tx - nx - 4; notes.forEach((n, i) => { let z = i ? Math.min(2.2, st * 0.72) : 2.5; if (KM) z = Math.min(z, z * mw / Math.max(1, KM.tw(n, z / KM.EM, !i))); text(nx, ny + 3 + i * st, n, z, { bold: !i }); }); }
     // drawing area
     const ax0 = M + 22, ay0 = M + 18, ax1 = (tables.length ? tabX - 8 : SW - M - 10), ay1 = ny - 22;
     if (!geo) { text((ax0 + ax1) / 2, (ay0 + ay1) / 2, 'GEOMETRY INCOMPLETE — CANNOT DRAW', 6, { anchor: 'middle', c: '#c00', bold: true }); }
@@ -1816,8 +1825,8 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       const needW = geo.W, needH = geo.H;
       let n = SCALES.find(s => needW / s <= (ax1 - ax0) && needH / s <= (ay1 - ay0)) || Math.ceil(Math.max(needW / (ax1 - ax0), needH / (ay1 - ay0)));
       opts._scale = n;
-      rowsTB[6][1] = '1:' + n + '   SHEET ' + (A4 ? 'A4' : 'A3');
-      const tbScale = prims.find(o => o.t === 'text' && /^1:\?/.test(o.s)); if (tbScale) tbScale.s = rowsTB[6][1];
+      rowsTB.find(r => r[0] === 'SCALE')[1] = '1:' + n + '   SHEET ' + (A4 ? 'A4' : 'A3');
+      const tbScale = prims.find(o => o.t === 'text' && /^1:\?/.test(o.s)); if (tbScale) tbScale.s = rowsTB.find(r => r[0] === 'SCALE')[1];
       const ox = ax0 + ((ax1 - ax0) - needW / n) / 2, oy = ay0 + ((ay1 - ay0) - needH / n) / 2 + needH / n;
       const X = x => ox + x / n, Y = y => oy - y / n;
       geo.loops.forEach(l => {
@@ -1852,16 +1861,17 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       // origin mark
       text(X(0) - 2, Y(0) + 4, '(0,0)', 2, { anchor: 'end', c: '#555' });
       // plate label
-      text(ax0, M + 8, p.item + ' — ' + (p.desc || '') + '   PL ' + fmt(p.thk) + ' THK  ' + (p.material || '') + '   QTY ' + (p.qty != null ? p.qty : '—'), 4, { bold: true });
-      text(ax0, M + 13, 'Net area ' + fmt(p.calc.netArea) + ' mm²   Unit wt ' + fmt(p.calc.unitWt) + ' kg   Total wt ' + fmt(p.calc.totalWt) + ' kg (theoretical, ρ=' + p.calc.rho + ' kg/m³)', 2.6, { c: '#333' });
+      text(ax0, M + 8, p.item + ' — ' + (p.desc || '') + '   PL ' + fmt(p.thk) + ' THK  ' + (p.material || '') + '   QTY ' + (p.qty != null ? p.qty : '—') + (p.unitTxt ? '  (' + p.unitTxt + ')' : ''), 4, { bold: true });
+      text(ax0, M + 13, 'Net area ' + fmt(p.calc.netArea) + ' mm²   Unit wt ' + fmt(p.calc.unitWt) + ' kg   Total wt ' + fmt(p.calc.totalWt) + ' kg (theoretical, density ' + p.calc.rho + ' kg/m³)', 2.6, { c: '#333' });
     }
+    if (KM) KM.sheet(Object.assign({}, proj.kv && proj.kv({ unapproved: p.status !== 'APPROVED', approvedBy: p.approvedBy }) || { project: proj.project, client: proj.client }, { title: 'STEEL PLATE CUTTING - ' + p.item + (p.desc ? ' ' + p.desc : ''), drawingNo: dwgNo, scale: opts._scale ? '1:' + opts._scale : 'NTS', size: A4 ? 'A4' : 'A3', sheet: (opts.no || 1) + ' OF ' + (opts.total || 1), notes: opts._notes }), SW, SHh).forEach(add);
     if (p.status !== 'APPROVED') text(SW / 2, SHh / 2, 'NOT FOR CUTTING — UNVERIFIED', A4 ? 14 : 20, { anchor: 'middle', c: 'rgba(200,0,0,0.25)', bold: true, rot: -18 });
     return { prims, W: SW, H: SHh, scale: opts._scale };
   };
 
   SH.toSVG = function (sheet) {
     const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + sheet.W + ' ' + sheet.H + '" style="background:#fff">';
+    let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + sheet.W + ' ' + sheet.H + '" style="background:rgb(255,255,255)">';
     sheet.prims.forEach(p => {
       if (p.t === 'line') o += '<line x1="' + p.x1 + '" y1="' + p.y1 + '" x2="' + p.x2 + '" y2="' + p.y2 + '" stroke="' + p.c + '" stroke-width="' + p.w + '"' + (p.dash ? ' stroke-dasharray="1.2 0.8"' : '') + '/>';
       else if (p.t === 'rect') o += '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" fill="' + (p.fill || 'none') + '" stroke="#000" stroke-width="' + p.lw + '"/>';
@@ -1872,7 +1882,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     return o + '</svg>';
   };
   SH.toPDF = function (doc, sheet) {
-    const col = c => { if (c && c.startsWith('rgba')) return [230, 120, 120]; if (c === '#003c8f') return [0, 60, 143]; if (c === '#666' || c === '#555' || c === '#444' || c === '#333') return [90, 90, 90]; if (c === '#b00' || c === '#c00') return [190, 0, 0]; return [0, 0, 0]; };
+    const col = c => { if (c && c.startsWith('rgba')) return [230, 120, 120]; if (c === '#003c8f') return [0, 60, 143]; if (c === '#1c7a34') return [28, 122, 52]; if (c === '#666' || c === '#555' || c === '#444' || c === '#333') return [90, 90, 90]; if (c === '#b00' || c === '#c00') return [190, 0, 0]; return [0, 0, 0]; };
     sheet.prims.forEach(p => {
       if (p.t === 'line') { doc.setDrawColor(...col(p.c)); doc.setLineWidth(p.w); if (p.dash && doc.setLineDashPattern) doc.setLineDashPattern([1.2, 0.8], 0); doc.line(p.x1, p.y1, p.x2, p.y2); if (p.dash && doc.setLineDashPattern) doc.setLineDashPattern([], 0); }
       else if (p.t === 'rect') { doc.setDrawColor(0); doc.setLineWidth(p.lw); doc.rect(p.x, p.y, p.w, p.h, 'S'); }
@@ -2238,11 +2248,17 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   const TPL = {}, PRP = {};
   const SC = 20, FW = 420 * SC, FH = 297 * SC;
   TPL.SC = SC; TPL.FW = FW; TPL.FH = FH;
-  TPL.FIELDS = [['project', 'Dự án', 'PROJECT'], ['client', 'Khách hàng', 'CLIENT'], ['jobNo', 'Job No.', 'JOB_NO'], ['drawingNo', 'Số bản vẽ', 'DWG_NO'], ['title', 'Tiêu đề', 'TITLE'], ['rev', 'Rev', 'REV'], ['drawn', 'Người vẽ', 'DRAWN'], ['checked', 'Người kiểm', 'CHECKED'], ['approved', 'Người duyệt', 'APPROVED']];
+  TPL.FIELDS = [['project', 'Dự án', 'PROJECT'], ['client', 'Khách hàng', 'CLIENT'], ['jobNo', 'Job No.', 'JOB_NO'], ['drawingNo', 'Số bản vẽ', 'DWG_NO'], ['title', 'Tiêu đề', 'TITLE'], ['rev', 'Rev', 'REV'], ['revDate', 'Ngày rev', 'REV_DATE'], ['revDesc', 'Nội dung rev', 'REV_DESC'], ['drawn', 'Người vẽ', 'DRAWN'], ['checked', 'Người kiểm', 'CHECKED'], ['approved', 'Người duyệt', 'APPROVED']];
   TPL.today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  /** Thông tin khung tên (bước B) → giá trị của khung mẫu chung. Ô bỏ trống lấy mặc định đã lưu trong Weld Map; gõ "-" để trống hẳn. */
+  TPL.khungV = function (tb, o) {
+    tb = tb || {}; o = o || {}; const K = G.KHUNG, D = K.def(), na = (v, d) => v == null || v === '' ? d : String(v).trim() === '-' ? '' : v, rev = na(tb.rev, '0');
+    return { project: String(tb.project || '').toUpperCase(), client: na(tb.client, D.client), company: D.company, drawingNo: tb.drawingNo, jobNo: tb.jobNo, unit: tb.unit ? 'UNIT: ' + tb.unit : '', rev,
+      revs: [{ rev, date: na(tb.revDate, K.today()), desc: na(tb.revDesc, o.unapproved ? 'ISSUE FOR REVIEW' : D.desc), by: na(tb.drawn, D.by), chk: na(tb.checked, D.chk), appr: o.unapproved ? '' : na(tb.approved, D.appr) }] };
+  };
   TPL.fill = function (s, tb, ctx) {
     tb = tb || {}; ctx = ctx || {};
-    const V = { PROJECT: tb.project, CLIENT: tb.client, DWG_NO: ctx.dwgNo || tb.drawingNo, TITLE: ctx.title || tb.title, REV: tb.rev, DATE: TPL.today(), SHEET: ctx.sheet, SHEETS: ctx.sheets != null ? ctx.sheets : '@@', SCALE: ctx.scale || 'NTS', JOB_NO: tb.jobNo, DRAWN: tb.drawn, CHECKED: tb.checked, APPROVED: tb.approved };
+    const V = { PROJECT: tb.project, CLIENT: tb.client, DWG_NO: ctx.dwgNo || tb.drawingNo, TITLE: ctx.title || tb.title, REV: tb.rev, DATE: TPL.today(), SHEET: ctx.sheet, SHEETS: ctx.sheets != null ? ctx.sheets : '@@', SCALE: ctx.scale || 'NTS', JOB_NO: tb.jobNo, UNIT: tb.unit, REV_DATE: tb.revDate, REV_DESC: tb.revDesc, DRAWN: tb.drawn, CHECKED: tb.checked, APPROVED: tb.approved };
     return String(s).replace(/\{\{\s*([A-Z_]+)\s*\}\}/g, (m, k) => k in V ? String(V[k] == null ? '' : V[k]) : m);
   };
   // DXF ASCII → primitive khung, co giãn vừa khổ A3 (giữ tỉ lệ)
@@ -2296,15 +2312,17 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     const tb = o.tb || {}, T = o.tpl && o.tpl.dxf && o.tpl.dxf.prims, m = 10 * SC;
     const x0 = m, y0 = m * .5, x1 = FW - m * .5, y1 = FH - m * .5;
     if (T) T.forEach(p => { const q = p.slice(); if (q[0] === 'text') q[4] = TPL.fill(q[4], tb, { sheet: o.no, title: o.drawTitle, dwgNo: o.dwgNo }); P.push(q); });
-    else P.push(['rect', 0, 0, FW, FH, 7], ['rect', m, m * .5, FW - m * 1.5, FH - m, 4]);
+    const KM = !T && G.KHUNG && !(o.tpl && o.tpl.khung === 'cu') ? G.KHUNG : null;
+    if (KM) KM.prims(Object.assign(TPL.khungV(tb), { title: tb.title || o.drawTitle, drawingNo: o.dwgNo, scale: 'NTS', size: 'A3', sheet: o.no + ' OF @@', notes: (o.notes || []).concat(o.basedOn ? [((o.notes || []).length || 1) + '. BASED ON ' + o.basedOn + '.'] : []) }), FW, FH).forEach(p => P.push(p));
+    else if (!T) P.push(['rect', 0, 0, FW, FH, 7], ['rect', m, m * .5, FW - m * 1.5, FH - m, 4]);
     if (o.heading !== false) { P.push(['text', FW / 2, y1 - 22 * SC, 7 * SC, o.drawTitle, 2, 0, 'C'], ['text', FW / 2, y1 - 32 * SC, 4 * SC, o.t1 || '', 7, 0, 'C']); if (o.t2) P.push(['text', FW / 2, y1 - 39 * SC, 3 * SC, o.t2, 7, 0, 'C']); }
-    if (!T) {
+    if (!T && !KM) {
       const tbw = 190 * SC, tbh = 32 * SC, tx = x1 - tbw, ty = y0; P.push(['rect', tx, ty, tbw, tbh, 4]);
       [40, 120].forEach(c => P.push(['line', tx + c * SC, ty, tx + c * SC, ty + tbh, 4])); [8, 16, 24].forEach(r => P.push(['line', tx, ty + r * SC, tx + tbw, ty + r * SC, 4]));
       const rows = [['PROJECT', String(tb.project || '-').toUpperCase(), 'JOB: ' + (tb.jobNo || '-')], ['DRAWING', String(o.dwgNo || tb.drawingNo || '-').toUpperCase(), 'REV: ' + (tb.rev || '0')], ['BASED ON', o.basedOn || '-', 'DATE: ' + TPL.today()], ['SHEET', o.no + ' OF @@', o.tbExtra || '']];
       rows.forEach((r, i) => { const yy = ty + tbh - (i + 1) * 8 * SC + 2.6 * SC; P.push(['text', tx + 2 * SC, yy, 2.5 * SC, r[0], 3, 0, 'L'], ['text', tx + 42 * SC, yy, 2.5 * SC, String(r[1]).slice(0, 52), 7, 0, 'L'], ['text', tx + 122 * SC, yy, 2.5 * SC, String(r[2]).slice(0, 34), 7, 0, 'L']); });
     }
-    if ((!T || (o.tpl && o.tpl.notes !== false)) && o.notes) o.notes.forEach((t, i) => P.push(['text', x0 + 4 * SC, y0 + (27 - i * 5.5) * SC, 2.5 * SC, t, i ? 7 : 2, 0, 'L']));
+    if (!KM && (!T || (o.tpl && o.tpl.notes !== false)) && o.notes) o.notes.forEach((t, i) => P.push(['text', x0 + 4 * SC, y0 + (27 - i * 5.5) * SC, 2.5 * SC, t, i ? 7 : 2, 0, 'L']));
     return [x0, y0, x1, y1];
   };
   TPL.finish = function (sheets) { const N = sheets.length; sheets.forEach(P => P.forEach(p => { if (p[0] === 'text' && String(p[4]).includes('@@')) p[4] = String(p[4]).replace('@@', N); })); };
@@ -2327,7 +2345,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
       row(0, hdr, 2); data.forEach((v, i) => row(i + 1, v, 7)); if (foot) row(n - 1, foot, 2);
     };
     // 1) tờ tổng hợp
-    { const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: 1, t1: 'SUMMARY OF STEEL SECTION REQUIREMENT', t2: 'STOCK ' + stocks.join(' / ') + ' MM' }));
+    { const Ps = []; const [, , , y1] = TPL.frame(Ps, Object.assign({}, base, { no: 1, t1: 'SUMMARY OF STEEL SECTION REQUIREMENT', t2: 'STOCK ' + stocks.join(' / ') + ' MM' + (tb.unitNote ? '  -  ' + tb.unitNote : '') }));
       const hdr = ['NO.', 'SECTION', 'TYPE', 'MATERIAL', 'PCS', 'TOTAL CUT (MM)', 'STOCK (MM)', 'BARS', 'OFFCUT (MM)', 'UTIL.', 'KG/M', 'STOCK WT (KG)'], cw = [12, 34, 30, 40, 14, 28, 22, 14, 26, 18, 18, 28];
       let T = [0, 0, 0, 0, 0];
       const data = plans.map((g, i) => { const off = g.stockLen - g.netLen; T = [T[0] + g.parts, T[1] + g.netLen, T[2] + g.nBars, T[3] + off, T[4] + (g.stockWt || 0)]; return [i + 1, g.desc, g.type, g.material, g.parts, Math.round(g.netLen).toLocaleString('en'), g.stockL, g.nBars, Math.round(off).toLocaleString('en'), g.util + '%', g.kgm == null ? '-' : g.kgm, g.stockWt == null ? 'KG/M?' : g.stockWt.toLocaleString('en')]; });
@@ -2410,7 +2428,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   const xesc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   TPL.svg = function (P, W, H) {
     W = W || FW; H = H || FH; const y = v => H - v;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="background:#fff"><defs><pattern id="hpx" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="60" height="60" fill="#f6c9c9"/><line x1="0" y1="0" x2="0" y2="60" stroke="#cc0000" stroke-width="8"/></pattern></defs>`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="background:rgb(255,255,255)"><defs><pattern id="hpx" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="60" height="60" fill="#f6c9c9"/><line x1="0" y1="0" x2="0" y2="60" stroke="#cc0000" stroke-width="8"/></pattern></defs>`;
     P.forEach(p => {
       if (p[0] === 'line') s += `<line x1="${p[1]}" y1="${y(p[2])}" x2="${p[3]}" y2="${y(p[4])}" stroke="${ACI[p[5]] || '#000'}" stroke-width="7"/>`;
       else if (p[0] === 'rect') s += `<rect x="${p[1]}" y="${y(p[2] + p[4])}" width="${p[3]}" height="${p[4]}" fill="none" stroke="${ACI[p[5]] || '#000'}" stroke-width="10"/>`;
@@ -2424,17 +2442,17 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     LAY = LAY || { 7: 'TEXT-ITEM', 4: 'BAR', 2: 'TITLE', 1: 'CUT', 3: 'DIM' };
     g(0, 'SECTION'); g(2, 'HEADER'); g(9, '$ACADVER'); g(1, 'AC1009'); g(9, '$INSUNITS'); g(70, 4); g(9, '$EXTMIN'); g(10, 0); g(20, -(sheets.length * (FH + GAP))); g(9, '$EXTMAX'); g(10, FWi); g(20, FH); g(0, 'ENDSEC');
     g(0, 'SECTION'); g(2, 'TABLES'); g(0, 'TABLE'); g(2, 'LTYPE'); g(70, 1); g(0, 'LTYPE'); g(2, 'CONTINUOUS'); g(70, 0); g(3, 'Solid line'); g(72, 65); g(73, 0); g(40, 0); g(0, 'ENDTAB');
-    const lays = Object.entries(LAY).concat([['1', 'OFFCUT']]); g(0, 'TABLE'); g(2, 'LAYER'); g(70, lays.length); lays.forEach(([c, n]) => { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); }); g(0, 'ENDTAB');
+    const lays = Object.entries(LAY).concat([['1', 'OFFCUT']], sheets.some(P => P.some(p => p.ly)) ? [['7', 'KHUNG']] : []); g(0, 'TABLE'); g(2, 'LAYER'); g(70, lays.length); lays.forEach(([c, n]) => { g(0, 'LAYER'); g(2, n); g(70, 0); g(62, c); g(6, 'CONTINUOUS'); }); g(0, 'ENDTAB');
     g(0, 'TABLE'); g(2, 'STYLE'); g(70, 1); g(0, 'STYLE'); g(2, 'STANDARD'); g(70, 0); g(40, 0); g(41, .8); g(50, 0); g(71, 0); g(42, 2.5); g(3, 'txt'); g(4, ''); g(0, 'ENDTAB'); g(0, 'ENDSEC');
     g(0, 'SECTION'); g(2, 'ENTITIES');
-    const f = v => (+v).toFixed(2), line = (x1, y1, x2, y2, c) => { g(0, 'LINE'); g(8, LAY[c] || '0'); g(62, c); g(10, f(x1)); g(20, f(y1)); g(11, f(x2)); g(21, f(y2)); };
+    const f = v => (+v).toFixed(2), line = (x1, y1, x2, y2, c, ly) => { g(0, 'LINE'); g(8, ly || LAY[c] || '0'); g(62, c); g(10, f(x1)); g(20, f(y1)); g(11, f(x2)); g(21, f(y2)); };
     sheets.forEach((P, i) => {
       const dy = -i * (FH + GAP);
       P.forEach(p => {
-        if (p[0] === 'line') line(p[1], p[2] + dy, p[3], p[4] + dy, p[5]);
+        if (p[0] === 'line') line(p[1], p[2] + dy, p[3], p[4] + dy, p[5], p.ly);
         else if (p[0] === 'rect') { const [, x, y0, w, h, c] = p, y = y0 + dy; line(x, y, x + w, y, c); line(x + w, y, x + w, y + h, c); line(x + w, y + h, x, y + h, c); line(x, y + h, x, y, c); }
         else if (p[0] === 'hatch') { const [, x, y0, w, h, c] = p, y = y0 + dy; g(0, 'SOLID'); g(8, 'OFFCUT'); g(62, c); [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].forEach(([px, py], k) => { g(10 + k, f(px)); g(20 + k, f(py)); }); }
-        else if (p[0] === 'text') { const [, x, y0, h, t, c, rot, al] = p, y = y0 + dy; g(0, 'TEXT'); g(8, LAY[c] || '0'); g(62, c); g(10, f(x)); g(20, f(y)); g(40, f(h)); g(1, String(t).replace(/Ø/g, '%%c').replace(/°/g, '%%d').replace(/[^\x20-\x7E]/g, '?')); g(41, .8); if (rot) g(50, rot); if (al !== 'L') { g(72, al === 'C' ? 1 : 2); g(11, f(x)); g(21, f(y)); } }
+        else if (p[0] === 'text') { const [, x, y0, h, t, c, rot, al] = p, y = y0 + dy; g(0, 'TEXT'); g(8, p.ly || LAY[c] || '0'); g(62, c); g(10, f(x)); g(20, f(y)); g(40, f(h)); g(1, String(t).replace(/Ø/g, '%%c').replace(/°/g, '%%d').replace(/[^\x20-\x7E]/g, '?')); g(41, p.ly ? .65 : .8); if (rot) g(50, rot); if (al !== 'L') { g(72, al === 'C' ? 1 : 2); g(11, f(x)); g(21, f(y)); } }
       });
     });
     g(0, 'ENDSEC'); g(0, 'EOF'); return o.join('\n') + '\n';
@@ -2633,7 +2651,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     else if (afc.a != null || afc.dia != null) ok = false;
     const hk = h => h.type === 'SLOT' ? 'SLOT' : 'D' + r1(h.d);
     lines.push([p.item + '  ' + (p.desc || ''), 'TEXT']);
-    lines.push(['PL ' + (p.thk ?? '?') + ' THK  ' + (p.material || '') + '  QTY ' + (p.qty ?? '?') + '  DWG ' + (p.drawingNo || '') + ' SH ' + (p.sheet || '') + ' REV ' + (p.rev ?? ''), 'TEXT']);
+    lines.push(['PL ' + (p.thk ?? '?') + ' THK  ' + (p.material || '') + '  QTY ' + (p.qty ?? '?') + (p.unitTxt ? ' (' + p.unitTxt + ': ' + p.qtyU + '/UNIT)' : '') + '  DWG ' + (p.drawingNo || '') + ' SH ' + (p.sheet || '') + ' REV ' + (p.rev ?? ''), 'TEXT']);
     lines.push(['AFC MTO: ' + (mtoSize || '-') + '   HINH HOC: ' + geomSize + '   ' + (ok == null ? 'CHUA DOI CHIEU' : ok ? 'KHOP' : 'LECH - KIEM TRA'), ok === false ? 'CHECK_ERR' : ok ? 'CHECK_OK' : 'TEXT']);
     lines.push(['LO: ' + (F.holes.length ? Object.entries(F.holes.reduce((a, h) => (a[hk(h)] = (a[hk(h)] || 0) + 1, a), {})).map(([k, n]) => n + 'x' + k).join(', ') : 'khong') + (F.cut.length ? '   LO KHOET: ' + F.cut.length : '') + '   KL ' + (c.unitWt ?? '?') + ' kg/tam   ' + (p.status === 'APPROVED' ? 'DA DUYET' : 'CHUA DUYET - NOT FOR CUTTING'), 'TEXT']);
     return { lines, ok };
@@ -2665,7 +2683,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
   CAD.matShort = m => String(m || '').trim().replace(/^GR(ADE)?\.?\s*/i, '').toUpperCase();
   CAD.plateKind = p => { const t = p.thk != null ? +p.thk : null, perf = /PERF/i.test(p.desc || ''); return { key: (t == null ? '?' : t) + '|' + (perf ? 'P' : '') + '|' + CAD.matShort(p.material), t, perf, head: (t == null ? '?' : r1(t)) + ' THK' + (perf ? ' PERFORATED SHEET' : ''), mat: CAD.matShort(p.material) || '-' }; };
   CAD.thkNum = p => { let t = p.thk != null && p.thk !== '' ? +p.thk : NaN; if (isNaN(t)) { const m = String(p.desc || '').match(/(\d+(?:\.\d+)?)\s*(?:MM)?\s*\.?\s*THK/i) || String(p.desc || '').match(/\bPL\s*(\d+(?:\.\d+)?)\b/i); t = m ? +m[1] : NaN; } return isNaN(t) ? (p.desc || '') : String(Math.round(t * 100) / 100); };   // dòng PL: chỉ ghi số độ dày (vd 5, 4.5, 12.7)
-  CAD.tagLines = (p, heat) => [['TEN: ', p.item], ['PL: ', CAD.thkNum(p)], ['SL: ', p.qty != null ? p.qty : ''], ['VL: ', CAD.matShort(p.material)], ['HN: ', heat || '']].map(([k, v]) => k + String(v == null ? '' : v).trim());
+  CAD.tagLines = (p, heat) => [['TEN: ', p.item], ['PL: ', CAD.thkNum(p)], ['SL: ', p.qty != null ? p.qty : '']].concat(p.unitTxt ? [['UNIT: ', p.unitTxt]] : [], [['VL: ', CAD.matShort(p.material)], ['HN: ', heat || '']]).map(([k, v]) => k + String(v == null ? '' : v).trim());
   const CHW = 1.0, LSP = 1.6;   // AutoCAD txt.shx: mỗi ký tự rộng ~1 lần chiều cao chữ (tính dư cho chắc nằm trong tấm)                                            // bề rộng 1 ký tự / chiều cao chữ, giãn dòng
   const pip = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c; } return c; };
   // chọn cỡ + vị trí khối chữ sao cho nằm trọn trong biên dạng (tránh lỗ / lỗ khoét)
@@ -2756,12 +2774,12 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     }
     const tens = T.filter(t => /^TEN\s*:/i.test(t.s)).map(t => Object.assign(t, { item: t.s.replace(/^TEN\s*:\s*/i, '').trim(), f: {} }));
     const keyed = [];
-    T.forEach(t => { const m = t.s.match(/^(PL|SL|VL|HN)\s*:\s*(.*)$/i); if (!m) return; keyed.push(Object.assign(t, { k: m[1].toUpperCase() }));
-      let best = null, bd = 1e18; tens.forEach(n => { const dx = Math.abs(t.x - n.x), dy = n.y - t.y; if (dx < n.h * 1.5 && dy > -n.h * 0.2 && dy < n.h * LSP * 6 && dy + dx < bd) { bd = dy + dx; best = n; } });
+    T.forEach(t => { const m = t.s.match(/^(PL|SL|UNIT|VL|HN)\s*:\s*(.*)$/i); if (!m) return; keyed.push(Object.assign(t, { k: m[1].toUpperCase() }));
+      let best = null, bd = 1e18; tens.forEach(n => { const dx = Math.abs(t.x - n.x), dy = n.y - t.y; if (dx < n.h * 1.5 && dy > -n.h * 0.2 && dy < n.h * LSP * 8 && dy + dx < bd) { bd = dy + dx; best = n; } });
       if (best && best.f[m[1].toUpperCase()] == null) { best.f[m[1].toUpperCase()] = m[2].trim(); t.owner = best; } });
     // dòng xuống dòng (thụt đầu dòng) nối vào dòng có nhãn ngay phía trên
-    T.filter(t => t.cont && t.s && !/^(TEN|PL|SL|VL|HN)\s*:/i.test(t.s)).sort((a, b) => b.y - a.y).forEach(t => { const up = keyed.concat(T.filter(q => q.cont && q.k)).filter(q => q.owner && Math.abs(q.x - t.x) < q.h * 0.5 && q.y > t.y && q.y - t.y < q.h * LSP * 1.3).sort((a, b) => a.y - b.y)[0]; if (up) { up.owner.f[up.k] = (up.owner.f[up.k] || '') + ' ' + t.s; t.owner = up.owner; t.k = up.k; } });
-    return tens.filter(n => n.item).map(n => ({ item: n.item, pl: n.f.PL, sl: n.f.SL, vl: n.f.VL, hn: n.f.HN }));
+    T.filter(t => t.cont && t.s && !/^(TEN|PL|SL|UNIT|VL|HN)\s*:/i.test(t.s)).sort((a, b) => b.y - a.y).forEach(t => { const up = keyed.concat(T.filter(q => q.cont && q.k)).filter(q => q.owner && Math.abs(q.x - t.x) < q.h * 0.5 && q.y > t.y && q.y - t.y < q.h * LSP * 1.3).sort((a, b) => a.y - b.y)[0]; if (up) { up.owner.f[up.k] = (up.owner.f[up.k] || '') + ' ' + t.s; t.owner = up.owner; t.k = up.k; } });
+    return tens.filter(n => n.item).map(n => ({ item: n.item, pl: n.f.PL, sl: n.f.SL, unit: n.f.UNIT, vl: n.f.VL, hn: n.f.HN }));
   };
 
   G.CAD = CAD;
@@ -3057,6 +3075,27 @@ function dlg(msg, input, def) {
   });
 }
 const allPlates = () => ST.plates.concat(ST.dxfPlates);
+/* ---------- Unit của Job (U1, U2…): số lượng xuất ra = số lượng 1 Unit trong AFC × số Unit đang chọn ----------
+   Chưa chọn Unit: mọi con số giữ như AFC, không ghi Unit lên đâu cả (dự án cũ mở ra không đổi gì). */
+const UNI = {
+  get: () => { const u = ST.S.unit; return u && u.n > 0 && Array.isArray(u.sel) && u.sel.length ? u : null; },
+  k: () => { const u = UNI.get(); return u ? u.sel.length : 1; },
+  txt: () => { const u = UNI.get(); if (!u) return ''; const a = u.sel.slice().sort((x, y) => x - y), run = a.length > 3 && a[a.length - 1] - a[0] === a.length - 1; return run ? 'U' + a[0] + '~U' + a[a.length - 1] : a.map(i => 'U' + i).join(', '); },
+  suffix: () => { const u = UNI.get(); return !u ? '' : u.n > 1 && u.sel.length === u.n ? '_' + u.n + 'UNIT' : '_' + UNI.txt().replace(/, /g, '-').replace('~', '-'); },
+  typed: s => { const m = String(s || '').match(/\bx\s*(\d{1,2})\s*units?\b/i); return m ? +m[1] : 0; },
+  title: s => { const u = UNI.get(); s = String(s || ''); if (!u) return s; const b = s.replace(/[\s,(-]*\bx\s*\d{1,2}\s*units?\b\)?/i, '').trim(); return b + (u.sel.length === u.n && u.n > 1 ? ' x ' + u.n + ' Units' : ' - UNIT ' + UNI.txt()); },
+  plate: p => { const u = UNI.get(); if (!u || !p || p.unitTxt) return p; const k = UNI.k(), c = p.calc || {}; return Object.assign({}, p, { qtyU: p.qty, qty: p.qty != null ? p.qty * k : p.qty, unitTxt: UNI.txt(), calc: Object.assign({}, c, { totalWt: c.totalWt != null ? Math.round(c.totalWt * k * 100) / 100 : c.totalWt }) }); },
+  plates: a => (a || []).map(UNI.plate),
+  rows: R => { const u = UNI.get(); if (!u) return R; const k = UNI.k(); return R.map(r => Object.assign({}, r, { qtyU: r.qty, qty: r.qty != null ? r.qty * k : r.qty, unitTxt: UNI.txt(), totalLen: r.totalLen != null ? r.totalLen * k : r.totalLen, totalWt: r.totalWt != null ? Math.round(r.totalWt * k * 100) / 100 : r.totalWt })); }
+};
+const unitPlates = () => UNI.plates(allPlates());
+function unitBar() {
+  const u = UNI.get(), tb = ST.S.tb || {}, t = UNI.typed(tb.project || (ST.A && ST.A.sheets[0] && ST.A.sheets[0].project)), b = (on, f, s) => `<button class="sm ${on ? 'pri' : ''}" onclick="${f}">${s}</button>`;
+  return `<div class="card notr" id="unitBar" style="padding:8px 12px"><div class="row"><b>Unit</b><label class="small">Job có <input type="number" min="0" max="30" value="${u ? u.n : ''}" placeholder="–" style="width:56px" onchange="UI.unitN(this.value)"> Unit</label>
+   ${u ? (u.n > 1 ? b(u.sel.length === u.n, 'UI.unitTog(0)', 'Tất cả') : '') + Array.from({ length: u.n }, (_, i) => b(u.sel.includes(i + 1), `UI.unitTog(${i + 1})`, 'U' + (i + 1))).join('') + `<span class="small">Số lượng xuất ra = số lượng 1 Unit × <b>${UNI.k()}</b></span>` : '<span class="small mute">Chưa chọn: số lượng tính cho 1 Unit như trong AFC, bản vẽ không ghi Unit.</span>'}</div>
+   ${t && (!u || u.n !== t) ? `<div class="note" style="margin:8px 0 0">Tên dự án ghi <b>x ${t} Unit</b> nhưng ${u ? 'đang chọn ' + u.n + ' Unit' : 'số lượng và số cây đang tính cho 1 Unit'}. <button class="sm pri" onclick="UI.unitN(${t})">Tính cho ${t} Unit</button></div>` : ''}</div>`;
+}
+const UNIT_VIEWS = ['template', 'cutlist', 'drawing', 'mto', 'nest', 'profile', 'excel'];
 const plateStatus = p => p.status === 'APPROVED' ? 'PASS' : SPC.releaseBlocked(p) ? 'ERROR' : p.checks.some(c => c.st === 'WARNING') ? 'WARNING' : 'NV';
 const safeName = s => String(s).replace(/[^A-Za-z0-9 ._-]+/g, '_');
 
@@ -3195,13 +3234,13 @@ function recalcAll() { allPlates().forEach(p => SPC.recalc(p, ST.S)); ST.V = ST.
 /* ======================= views ======================= */
 const VIEWS = {};
 VIEWS.dashboard = function () {
-  const ps = allPlates();
+  const ps = unitPlates();
   const qty = ps.reduce((a, p) => a + (p.qty || 0), 0), area = ps.reduce((a, p) => a + (p.calc.netArea || 0) * (p.qty || 0), 0), wt = ps.reduce((a, p) => a + (p.calc.totalWt || 0), 0);
   const mats = new Set(ps.map(p => p.material).filter(Boolean)), thks = new Set(ps.map(p => p.thk).filter(Boolean));
   const dw = new Set((ST.A ? ST.A.sheets : []).map(s => s.drawingNo).filter(Boolean));
   const e = ST.V.filter(v => v.status === 'ERROR').length, w = ST.V.filter(v => v.status === 'WARNING').length;
   const k = (l, v, c) => `<div class="kpi ${c || ''}"><div class="l">${l}</div><div class="v">${v}</div></div>`;
-  let h = `<div class="kpis">${k('AFC drawings', dw.size + (ST.dxfPlates.length ? ' + ' + ST.files.filter(f => f.type === 'DXF').length + ' DXF' : ''))}${k('Sheets read', ST.pages.length)}${k('Plate items', ps.length)}${k('Plate quantity', f0(qty))}${k('Net plate area', f1(area / 1e6) + ' m²')}${k('Theoretical weight', f1(wt) + ' kg')}${k('Material grades', mats.size)}${k('Thickness types', thks.size)}${k('Errors', e, 'err')}${k('Warnings', w, 'warn')}${ST.A ? k('Profile (thép hình) weight', f1(PRF.rows(ST.A, ST.S, ST.S.prf).reduce((a, r) => a + (r.totalWt || 0), 0)) + ' kg') : ''}${k('Approved for cutting', ps.filter(p => p.status === 'APPROVED').length + ' / ' + ps.length)}</div>`;
+  let h = `<div class="kpis">${k('AFC drawings', dw.size + (ST.dxfPlates.length ? ' + ' + ST.files.filter(f => f.type === 'DXF').length + ' DXF' : ''))}${k('Sheets read', ST.pages.length)}${k('Plate items', ps.length)}${k('Plate quantity', f0(qty))}${k('Net plate area', f1(area / 1e6) + ' m²')}${k('Theoretical weight', f1(wt) + ' kg')}${k('Material grades', mats.size)}${k('Thickness types', thks.size)}${k('Errors', e, 'err')}${k('Warnings', w, 'warn')}${ST.A ? k('Profile (thép hình) weight', f1(UNI.rows(PRF.rows(ST.A, ST.S, ST.S.prf)).reduce((a, r) => a + (r.totalWt || 0), 0)) + ' kg') : ''}${k('Approved for cutting', ps.filter(p => p.status === 'APPROVED').length + ' / ' + ps.length)}</div>`;
   if (!ps.length) h += `<div class="card"><h2>Start</h2><p>Import the AFC drawing set (PDF) and/or plate DXF files. The tool reads the title blocks and MTO tables, finds every plate detail, traces its outline from the CAD vectors in the PDF, and reconciles it against the AFC MTO.</p><button class="pri" onclick="UI.go('import')">Import AFC</button></div>`;
   else {
     const byT = {}; ps.forEach(p => { const k = (p.thk || '?') + ' mm · ' + (p.material || '?'); byT[k] = (byT[k] || 0) + (p.calc.totalWt || 0); });
@@ -3230,7 +3269,10 @@ VIEWS.import = function () {
   const l = $('#implog'); if (l) l.scrollTop = 1e9;
 };
 UI.ocr = async n => { const pg = ST.pages.find(p => p.page === n); try { await ocrPage(pg); runAnalysis(); VIEWS.import(); } catch (e) { log('OCR failed: ' + e.message); } };
-UI.clearAll = async () => { if (!await dlg('Clear all imported files and results?')) return; Object.assign(ST, { files: [], pages: [], A: null, plates: [], dxfPlates: [], V: [], nest: null, sel: null, log: [] }); if (ST.S.prf) { delete ST.S.prf.mrAuto; delete ST.S.prf.mrJob; } renderNav(); VIEWS.import(); };
+UI.unitN = v => { const n = Math.max(0, Math.min(30, Math.round(+v || 0))); if (!n) delete ST.S.unit; else ST.S.unit = { n, sel: Array.from({ length: n }, (_, i) => i + 1) }; UI.unitDone(); };
+UI.unitTog = i => { const u = ST.S.unit; if (!u) return; if (i === 0) u.sel = Array.from({ length: u.n }, (_, k) => k + 1); else { const j = u.sel.indexOf(i); if (j < 0) u.sel.push(i); else if (u.sel.length > 1) u.sel.splice(j, 1); else { toast('Cần giữ ít nhất một Unit. Muốn bỏ hẳn thì để trống ô số Unit.'); return; } } UI.unitDone(); };
+UI.unitDone = () => { const had = !!ST.nest; ST.nest = null; const u = UNI.get(); log(u ? 'Unit: ' + UNI.txt() + ' / ' + u.n + ' Unit, số lượng xuất ra = số lượng 1 Unit × ' + UNI.k() : 'Bỏ chọn Unit: số lượng như AFC'); if (had) toast('Đổi Unit: bấm Chạy sắp tấm lại ở bước F'); renderNav(); if (VIEWS[ST.view]) VIEWS[ST.view](); };
+UI.clearAll = async () => { if (!await dlg('Clear all imported files and results?')) return; Object.assign(ST, { files: [], pages: [], A: null, plates: [], dxfPlates: [], V: [], nest: null, sel: null, log: [] }); if (ST.S.prf) { delete ST.S.prf.mrAuto; delete ST.S.prf.mrJob; } delete ST.S.unit; renderNav(); VIEWS.import(); };
 
 VIEWS.preview = function () {
   if (!ST.pages.length) { $('#view').innerHTML = '<div class="card">No PDF imported.</div>'; return; }
@@ -3486,7 +3528,7 @@ UI.cset = (i, k, v) => { const p = curP(); p.geom.cutouts[i][k] = v === '' ? nul
 /* ---------- cutting list ---------- */
 function cutRows() {
   const F = ST.filters, ps = allPlates().filter(p => (!F.mat || p.material === F.mat) && (!F.thk || String(p.thk) === F.thk) && (!F.dwg || p.drawingNo === F.dwg) && (!F.shape || p.shape === F.shape) && (!F.st || plateStatus(p) === F.st) && (!F.q || (p.item + ' ' + p.desc).toUpperCase().includes(F.q.toUpperCase())));
-  return ps;
+  return UNI.plates(ps);
 }
 VIEWS.cutlist = function () {
   const ps = allPlates(), opts = (k, arr) => `<option value="">${k}: all</option>` + [...new Set(arr)].filter(v => v != null && v !== '').sort((a, b) => (+a - +b) || String(a).localeCompare(String(b))).map(v => `<option ${String(ST.filters[k === 'Material' ? 'mat' : k === 'Thickness' ? 'thk' : k === 'Drawing' ? 'dwg' : 'shape'] || '') === String(v) ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -3502,9 +3544,11 @@ VIEWS.cutlist = function () {
 const holeDias = p => [...new Set(p.geom.holes.map(h => h.type === 'TAPPED' ? (h.thread || 'Ø' + h.d) : h.slot ? h.slot.w + 'x' + h.slot.l : 'Ø' + h.d))].join(', ');
 
 /* ---------- cutting drawing ---------- */
-const projInfo = () => ({ project: (ST.S.tb && ST.S.tb.project) || (ST.A && ST.A.sheets[0] ? ST.A.sheets[0].project : ST.name), client: ST.S.tb && ST.S.tb.client, drawn: ST.S.tb && ST.S.tb.drawn, checked: ST.S.tb && ST.S.tb.checked, cuttingProcess: ST.S.cuttingProcess, afcNotes: ST.afcNotes || [] });
+const projName = () => UNI.title((ST.S.tb && ST.S.tb.project) || (ST.A && ST.A.sheets[0] ? ST.A.sheets[0].project : ST.name));
+const tbU = () => { TPLS(); const u = UNI.get(); return !u ? ST.S.tb : Object.assign({}, ST.S.tb, { project: projName(), unit: UNI.txt(), unitNote: 'QUANTITY FOR ' + UNI.k() + (UNI.k() > 1 ? ' UNITS' : ' UNIT') + ' (' + UNI.txt() + ')' }); };
+const projInfo = () => ({ kv: o => { const t = Object.assign({}, tbU(), { project: projName() }), v = TPL.khungV(t, o); return v; }, project: projName(), client: ST.S.tb && ST.S.tb.client, drawn: ST.S.tb && ST.S.tb.drawn, checked: ST.S.tb && ST.S.tb.checked, cuttingProcess: ST.S.cuttingProcess, afcNotes: ST.afcNotes || [] });
 VIEWS.drawing = function () {
-  const ps = allPlates(); const p = ST.sel && ps.find(x => x.item === ST.sel) || ps[0];
+  const ps = unitPlates(); const p = ST.sel && ps.find(x => x.item === ST.sel) || ps[0];
   if (!p) { $('#view').innerHTML = '<div class="card">No plates.</div>'; return; }
   ST.sel = p.item; ST.sheetSize = ST.sheetSize || 'A3';
   const sh = SHEET.build(p, projInfo(), { size: ST.sheetSize });
@@ -3518,11 +3562,11 @@ VIEWS.drawing = function () {
 };
 const EXP = {};
 EXP.pdf = function (plates, tag) {
-  plates = plates.filter(Boolean); if (!plates.length) { toast('No plates to export' + (tag === 'release' ? ' (none approved)' : '')); return; }
-  const A4 = ST.sheetSize === 'A4'; const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: A4 ? 'a4' : 'a3' });
-  plates.forEach((p, i) => { if (i) doc.addPage(A4 ? 'a4' : 'a3', 'landscape'); SHEET.toPDF(doc, SHEET.build(p, projInfo(), { size: A4 ? 'A4' : 'A3' })); });
+  plates = UNI.plates(plates.filter(Boolean)); if (!plates.length) { toast('No plates to export' + (tag === 'release' ? ' (none approved)' : '')); return; }
+  const A4 = ST.sheetSize === 'A4'; const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: A4 ? 'a4' : 'a3', compress: true });
+  plates.forEach((p, i) => { if (i) doc.addPage(A4 ? 'a4' : 'a3', 'landscape'); SHEET.toPDF(doc, SHEET.build(p, projInfo(), { size: A4 ? 'A4' : 'A3', no: i + 1, total: plates.length })); });
   const base = plates.length === 1 ? 'CUT_' + plates[0].item : 'CUTTING_' + (tag || 'set') + '_' + plates.length + 'pl';
-  download(doc.output('blob'), safeName(base) + '.pdf');
+  download(doc.output('blob'), safeName(base + UNI.suffix()) + '.pdf');
 };
 EXP.afcCad = function (pages) {
   pages = (pages || []).filter(Boolean); if (!pages.length) { toast('Chưa có tờ AFC'); return; }
@@ -3540,19 +3584,19 @@ EXP.afcDetail = function (p) {
   log(`Xuất chi tiết AFC ${p.item} sang CAD 1:1 (tỷ lệ đo được ≈1:${Math.round(r.scale)})`);
 };
 EXP.cad = function (plates) {
-  plates = (plates || []).filter(Boolean); if (!plates.length) { toast('Không có tấm nào để xuất'); return; }
+  plates = UNI.plates((plates || []).filter(Boolean)); if (!plates.length) { toast('Không có tấm nào để xuất'); return; }
   const { dxf, res } = CAD.platesDXF(plates, projInfo(), { heat: ST.S.heat || {} });
   if (!res.n) { toast('Các tấm này chưa có hình học để xuất'); return; }
-  const name = safeName((plates.length === 1 ? 'CAD_DIM_' + plates[0].item : 'CAD_DIM_' + res.n + 'tam') + (plates.every(p => p.status === 'APPROVED') ? '' : '_UNVERIFIED')) + '.dxf';
+  const name = safeName((plates.length === 1 ? 'CAD_DIM_' + plates[0].item : 'CAD_DIM_' + res.n + 'tam') + UNI.suffix() + (plates.every(p => p.status === 'APPROVED') ? '' : '_UNVERIFIED')) + '.dxf';
   download(dxf, name, 'application/dxf');
   log(`Xuất AutoCAD (DIM): ${res.n} tấm — khớp AFC ${res.ok}, lệch ${res.bad}, chưa đối chiếu ${res.none}` + (res.skipped.length ? ` · bỏ qua (chưa có hình): ${res.skipped.join(', ')}` : ''));
   if (res.bad) toast(`${res.bad} tấm có kích thước hình học lệch MTO AFC — xem dòng đỏ (layer CHECK_ERR) trong file CAD`);
 };
-EXP.dxf = p => download(SPC.plateDXF(p, projInfo()), safeName('CUT_' + p.item + (p.status === 'APPROVED' ? '' : '_UNVERIFIED')) + '.dxf', 'application/dxf');
+EXP.dxf = p => download(SPC.plateDXF(UNI.plate(p), projInfo()), safeName('CUT_' + p.item + UNI.suffix() + (p.status === 'APPROVED' ? '' : '_UNVERIFIED')) + '.dxf', 'application/dxf');
 EXP.dxfZip = async function (plates, tag) {
   if (!plates.length) { toast('No plates' + (tag === 'release' ? ' approved' : '')); return; }
-  const z = new JSZip(); plates.forEach(p => { if (SHEET.plateLoops(p)) z.file(safeName('CUT_' + p.item + (p.status === 'APPROVED' ? '' : '_UNVERIFIED')) + '.dxf', SPC.plateDXF(p, projInfo())); });
-  download(await z.generateAsync({ type: 'blob' }), 'DXF_' + (tag || 'set') + '.zip');
+  const z = new JSZip(); plates.forEach(p => { if (SHEET.plateLoops(p)) z.file(safeName('CUT_' + p.item + UNI.suffix() + (p.status === 'APPROVED' ? '' : '_UNVERIFIED')) + '.dxf', SPC.plateDXF(UNI.plate(p), projInfo())); });
+  download(await z.generateAsync({ type: 'blob' }), 'DXF_' + (tag || 'set') + UNI.suffix() + '.zip');
 };
 
 /* ---------- C. Xuất CAD (AFC tờ đang xem / cả bộ AFC / các tấm cắt) + đồng bộ AutoCAD + mở lại file CAD đã lưu ---------- */
@@ -3583,7 +3627,7 @@ function cadTargets() {
 function cadAllPlates() { return allPlates().filter(p => CAD.plateFacts(p)); }
 const cadName = () => safeName(((ST.A && ST.A.sheets && ST.A.sheets[0] && ST.A.sheets[0].drawingNo) || (ST.S.tb && ST.S.tb.drawingNo) || 'PLATES') + '_CAD_DIM') + '.dxf';
 function cadBuildFor(t) {
-  if (t.kind === 'plates') { const ps = cadAllPlates(); if (!ps.length) return { err: 'Chưa có tấm nào có hình học để xuất' }; const r = CAD.platesDXF(ps, projInfo(), { heat: ST.S.heat || {} }); return { dxf: r.dxf, msg: `Xuất CAD các tấm: ${r.res.n} tấm · ${r.res.cols} cột` + (r.res.small.length ? ` · chữ thu nhỏ hết cỡ: ${r.res.small.join(', ')}` : '') }; }
+  if (t.kind === 'plates') { const ps = UNI.plates(cadAllPlates()); if (!ps.length) return { err: 'Chưa có tấm nào có hình học để xuất' }; const r = CAD.platesDXF(ps, projInfo(), { heat: ST.S.heat || {} }); return { dxf: r.dxf, msg: `Xuất CAD các tấm: ${r.res.n} tấm · ${r.res.cols} cột` + (r.res.small.length ? ` · chữ thu nhỏ hết cỡ: ${r.res.small.join(', ')}` : '') }; }
   const f = (ST.pv && ST.pv.cadF) || 1, r = AFCX.pagesDXF(t.pages, f);
   if (r.miss.length === t.pages.length) return { err: 'Tờ AFC này chưa có nét vector — nạp lại đúng file PDF AFC (dự án mở từ .json không lưu nét)' };
   return { dxf: r.dxf, msg: `Xuất CAD ${t.label}, ${f === 1 ? 'mm khổ giấy' : 'mm khổ giấy ×' + f}` + (r.miss.length ? ` · tờ không có nét vector: ${r.miss.join(', ')}` : '') };
@@ -3774,7 +3818,7 @@ UI.bapply = async item => {
 
 /* ---------- MTO ---------- */
 VIEWS.mto = function () {
-  const ps = allPlates(); const grp = (keyf) => { const g = {}; ps.forEach(p => { const k = keyf(p); g[k] = g[k] || { n: 0, q: 0, a: 0, w: 0 }; g[k].n++; g[k].q += p.qty || 0; g[k].a += (p.calc.netArea || 0) * (p.qty || 0); g[k].w += p.calc.totalWt || 0; }); return Object.entries(g).sort((a, b) => b[1].w - a[1].w); };
+  const ps = unitPlates(); const grp = (keyf) => { const g = {}; ps.forEach(p => { const k = keyf(p); g[k] = g[k] || { n: 0, q: 0, a: 0, w: 0 }; g[k].n++; g[k].q += p.qty || 0; g[k].a += (p.calc.netArea || 0) * (p.qty || 0); g[k].w += p.calc.totalWt || 0; }); return Object.entries(g).sort((a, b) => b[1].w - a[1].w); };
   const tb = (t, rows) => `<div class="card"><h2>${t}</h2><table class="t"><tr><th>Group</th><th class="num">Items</th><th class="num">Qty</th><th class="num">Net area m²</th><th class="num">Weight kg</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="num">${v.n}</td><td class="num">${v.q}</td><td class="num">${f1(v.a / 1e6)}</td><td class="num">${f1(v.w)}</td></tr>`).join('')}<tr><th>Total</th><th class="num">${ps.length}</th><th class="num">${ps.reduce((a, p) => a + (p.qty || 0), 0)}</th><th class="num">${f1(ps.reduce((a, p) => a + (p.calc.netArea || 0) * (p.qty || 0), 0) / 1e6)}</th><th class="num">${f1(ps.reduce((a, p) => a + (p.calc.totalWt || 0), 0))}</th></tr></table></div>`;
   $('#view').innerHTML = `<div class="row" style="margin-bottom:8px"><span class="mute">Plate MTO from extracted geometry (net area × thickness × density). AFC MTO values shown for traceability.</span><span style="flex:1"></span><button class="pri" onclick="XL.mto()">Excel</button></div>
   <div class="grid2">${tb('By material + thickness', grp(p => (p.material || '?') + ' · ' + p.thk + ' mm'))}${tb('By plate shape', grp(p => p.shape + (p.geom.type === 'POLY' ? ' (profiled)' : '')))}</div>
@@ -3797,7 +3841,7 @@ UI.noRot = (item, v) => { const p = allPlates().find(x => x.item === item); p.no
 UI.runNest = function () {
   const S = ST.S; S.stock = $('#stk').value.split(/\n+/).map(l => l.split(/[x×*, ]+/).map(Number)).filter(a => a.length === 2 && a[0] > 0 && a[1] > 0);
   S.kerf = +$('#kerf').value; S.spacing = +$('#spc').value; S.edge = +$('#edg').value; S.allowRotate = $('#rot').checked;
-  const ps = allPlates().filter(p => !$('#napp').checked || p.status === 'APPROVED');
+  const ps = unitPlates().filter(p => !$('#napp').checked || p.status === 'APPROVED');
   ST.nest = SPC.nest(ps, S); VIEWS.nest();
 };
 function nestHTML(N) {
@@ -3810,12 +3854,14 @@ function nestHTML(N) {
   }).join('');
   return `<div class="card"><b>Total stock plates: ${tot}</b></div>` + h;
 }
-EXP.nestDXF = async function () { const z = new JSZip(); ST.nest.filter(g => !g.error).forEach(g => z.file(safeName('NEST_' + g.key) + '.dxf', SPC.nestDXF(g, ST.S))); download(await z.generateAsync({ type: 'blob' }), 'NESTING_DXF.zip'); };
+EXP.nestDXF = async function () { const z = new JSZip(); ST.nest.filter(g => !g.error).forEach(g => z.file(safeName('NEST_' + g.key) + '.dxf', SPC.nestDXF(g, ST.S))); download(await z.generateAsync({ type: 'blob' }), 'NESTING_DXF' + UNI.suffix() + '.zip'); };
 EXP.nestPDF = function () {
-  const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' }); let first = true;
+  const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true }); let first = true;
+  const KM = window.KHUNG, total = ST.nest.filter(g => !g.error).reduce((a, g) => a + g.sheets.length, 0); let no = 0;
   ST.nest.filter(g => !g.error).forEach(g => g.sheets.forEach((sh, si) => {
     if (!first) doc.addPage('a3', 'landscape'); first = false;
-    const s = Math.min(390 / g.stockW, 240 / g.stockH), ox = 15, oy = 35 + g.stockH * s;
+    no++; if (KM) { SHEET.toPDF(doc, { prims: KM.sheet(Object.assign(projInfo().kv({}), { title: 'PLATE NESTING LAYOUT - ' + g.key, drawingNo: (ST.S.tb && ST.S.tb.drawingNo) || 'NESTING PLATE', scale: 'NTS', size: 'A3', sheet: no + ' OF ' + total, notes: ['NOTES:', '1. STOCK PLATE ' + g.stockW + ' x ' + g.stockH + ' MM, SHEET ' + (si + 1) + ' OF ' + g.count + ' OF THIS GRADE / THICKNESS.', '2. KERF ' + ST.S.kerf + ' MM, SPACING ' + ST.S.spacing + ' MM, EDGE MARGIN ' + ST.S.edge + ' MM.', '3. BOUNDING-BOX NESTING, UTILISATION ' + g.util + '%.', '4. MARK = AFC ITEM NO. ALL DIMENSIONS IN MM.'] }), 420, 297) }); doc.setFont('helvetica', 'normal'); doc.setDrawColor(0); }
+    const s = Math.min(390 / g.stockW, (KM ? 222 : 240) / g.stockH), ox = 15, oy = 35 + g.stockH * s;
     doc.setFontSize(12); doc.text(`NESTING — ${g.key} — stock ${g.stockW}x${g.stockH} — sheet ${si + 1}/${g.count} — utilisation ${g.util}% (bounding-box method)`, 15, 20);
     doc.setLineWidth(0.4); doc.rect(ox, oy - g.stockH * s, g.stockW * s, g.stockH * s);
     sh.forEach(pl => {
@@ -3829,7 +3875,7 @@ EXP.nestPDF = function () {
       doc.setFontSize(6); const c = T(5, 5); doc.text(pl.p.item, ox + c.x * s, oy - c.y * s);
     });
   }));
-  download(doc.output('blob'), 'NESTING_LAYOUT.pdf');
+  download(doc.output('blob'), 'NESTING_LAYOUT' + UNI.suffix() + '.pdf');
 };
 
 /* ---------- validation ---------- */
@@ -3845,7 +3891,7 @@ VIEWS.valid = function () {
 const XL = {};
 function xlHead(ws, cols, title) {
   ws.addRow([window.TX ? TX(title) : title]); ws.getRow(1).font = { bold: true, size: 13 };
-  const pi = projInfo(); ws.addRow(['Dự án: ' + (pi.project || '') + '   Ngày tạo: ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '   Đơn vị: mm, kg   Nguồn: ' + ST.files.map(f => f.name).join(', ')]); ws.getRow(2).font = { italic: true, size: 9, color: { argb: 'FF555555' } };
+  const pi = projInfo(); ws.addRow(['Dự án: ' + (pi.project || '') + (UNI.get() ? '   Unit: ' + UNI.txt() + ' (số lượng = 1 Unit × ' + UNI.k() + ')' : '') + '   Ngày tạo: ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '   Đơn vị: mm, kg   Nguồn: ' + ST.files.map(f => f.name).join(', ')]); ws.getRow(2).font = { italic: true, size: 9, color: { argb: 'FF555555' } };
   ws.addRow([]);
   const hr = ws.addRow(cols.map(c => window.TX ? TX(c[0]) : c[0])); hr.font = { bold: true, color: { argb: 'FFFFFFFF' } }; hr.alignment = { vertical: 'middle', wrapText: true };
   hr.eachCell(c => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2A36' } }; c.border = { bottom: { style: 'thin' } }; });
@@ -3855,15 +3901,18 @@ function xlHead(ws, cols, title) {
 }
 function xlFinish(ws, hdr, ncol, nrow) { ws.autoFilter = { from: { row: hdr, column: 1 }, to: { row: hdr + Math.max(nrow, 1), column: ncol } }; }
 const colL = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+/* chọn Unit: Quantity là tổng các Unit, thêm 2 cột cuối SL 1 Unit và Unit (không dời cột cũ) */
+const unitCols = () => UNI.get() ? [['Qty / 1 Unit', 9], ['Unit', 12]] : [], unitCells = p => UNI.get() ? [p.qtyU, p.unitTxt] : [];
 XL.sheetCutting = function (wb, ps) {
+  ps = UNI.plates(ps);
   const ws = wb.addWorksheet('Plate Cutting List');
-  const cols = [['No.', 5], ['Item No.', 9], ['Plate Mark', 9], ['Drawing No.', 18], ['Sheet No.', 7], ['Revision', 6], ['Description', 26], ['Material', 18], ['Thickness (mm)', 9, '0.0#'], ['Length (mm)', 9, '0.0#'], ['Width (mm)', 9, '0.0#'], ['Shape', 13], ['Hole Qty', 7], ['Hole Diameter', 16], ['Cut-out', 8], ['Quantity', 8], ['Unit Net Area (mm²)', 12, '#,##0'], ['Total Area (m²)', 10, '0.000'], ['Density (kg/m³)', 9], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['Status', 11], ['Remark', 40], ['Geometry source (traceability)', 50]];
+  const cols = [['No.', 5], ['Item No.', 9], ['Plate Mark', 9], ['Drawing No.', 18], ['Sheet No.', 7], ['Revision', 6], ['Description', 26], ['Material', 18], ['Thickness (mm)', 9, '0.0#'], ['Length (mm)', 9, '0.0#'], ['Width (mm)', 9, '0.0#'], ['Shape', 13], ['Hole Qty', 7], ['Hole Diameter', 16], ['Cut-out', 8], ['Quantity', 8], ['Unit Net Area (mm²)', 12, '#,##0'], ['Total Area (m²)', 10, '0.000'], ['Density (kg/m³)', 9], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['Status', 11], ['Remark', 40], ['Geometry source (traceability)', 50]].concat(unitCols());
   const H = xlHead(ws, cols, 'PLATE CUTTING LIST');
   ps.forEach((p, i) => {
     const r = H + 1 + i;
     ws.addRow([i + 1, p.item, p.mark || p.item, p.drawingNo, p.sheet, p.rev, p.desc, p.material, p.thk, p.calc.L, p.calc.W, p.shape + (p.geom.type === 'POLY' ? ' (profiled)' : ''), p.calc.holeQty, holeDias(p), p.geom.cutouts.length || '', p.qty, p.calc.netArea,
       { formula: `IF(P${r}="","",Q${r}*P${r}/1000000)` }, p.calc.rho, { formula: `IF(I${r}="","",Q${r}*I${r}*S${r}/1000000000)` }, { formula: `IF(P${r}="","",T${r}*P${r})` },
-      p.status === 'APPROVED' ? 'APPROVED' : SPC.releaseBlocked(p) ? 'BLOCKED' : 'REVIEW', p.remarks.join('; ') + (p.status === 'APPROVED' ? ' | Approved by ' + p.approvedBy + ' ' + p.approvedAt.slice(0, 10) : ''), p.geomSource]);
+      p.status === 'APPROVED' ? 'APPROVED' : SPC.releaseBlocked(p) ? 'BLOCKED' : 'REVIEW', p.remarks.join('; ') + (p.status === 'APPROVED' ? ' | Approved by ' + p.approvedBy + ' ' + p.approvedAt.slice(0, 10) : ''), p.geomSource].concat(unitCells(p)));
   });
   const n = ps.length, tr = ws.addRow(['', 'TOTAL']); tr.font = { bold: true };
   const last = H + n; tr.getCell(16).value = { formula: `SUM(P${H + 1}:P${last})` }; tr.getCell(18).value = { formula: `SUM(R${H + 1}:R${last})` }; tr.getCell(21).value = { formula: `SUM(U${H + 1}:U${last})` };
@@ -3872,10 +3921,11 @@ XL.sheetCutting = function (wb, ps) {
   return ws;
 };
 XL.sheetMTO = function (wb, ps) {
+  ps = UNI.plates(ps);
   const ws = wb.addWorksheet('Plate MTO');
-  const cols = [['No.', 5], ['Item No.', 9], ['Description', 26], ['Material', 18], ['Thickness (mm)', 9], ['Length (mm)', 9, '0.0#'], ['Width (mm)', 9, '0.0#'], ['Diameter (mm)', 9], ['Quantity', 8], ['Unit', 6], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['AFC MTO size', 14], ['AFC MTO qty', 8]];
+  const cols = [['No.', 5], ['Item No.', 9], ['Description', 26], ['Material', 18], ['Thickness (mm)', 9], ['Length (mm)', 9, '0.0#'], ['Width (mm)', 9, '0.0#'], ['Diameter (mm)', 9], ['Quantity', 8], ['Unit', 6], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['AFC MTO size', 14], ['AFC MTO qty', 8]].concat(unitCols());
   const H = xlHead(ws, cols, 'PLATE MTO');
-  ps.forEach((p, i) => { const r = H + 1 + i; ws.addRow([i + 1, p.item, p.desc, p.material, p.thk, p.calc.L, p.calc.W, p.geom.OD || '', p.qty, 'No.', p.calc.unitWt, { formula: `IF(I${r}="","",K${r}*I${r})` }, p.mto && p.mto.a ? p.mto.a + 'x' + p.mto.b : p.mto && p.mto.dia ? 'Ø' + p.mto.dia : '', p.mto ? p.mto.qty : '']); });
+  ps.forEach((p, i) => { const r = H + 1 + i; ws.addRow([i + 1, p.item, p.desc, p.material, p.thk, p.calc.L, p.calc.W, p.geom.OD || '', p.qty, 'No.', p.calc.unitWt, { formula: `IF(I${r}="","",K${r}*I${r})` }, p.mto && p.mto.a ? p.mto.a + 'x' + p.mto.b : p.mto && p.mto.dia ? 'Ø' + p.mto.dia : '', p.mto ? p.mto.qty : ''].concat(unitCells(p))); });
   const last = H + ps.length; const tr = ws.addRow(['', 'TOTAL']); tr.font = { bold: true }; tr.getCell(9).value = { formula: `SUM(I${H + 1}:I${last})` }; tr.getCell(12).value = { formula: `SUM(L${H + 1}:L${last})` };
   xlFinish(ws, H, cols.length, ps.length);
   // summaries with SUMIFS formulas referencing the MTO sheet
@@ -3902,11 +3952,12 @@ XL.sheetHoles = function (wb, ps) {
   xlFinish(ws, H, cols.length, n); return ws;
 };
 XL.sheetBent = function (wb, ps) {
+  ps = UNI.plates(ps);
   const ws = wb.addWorksheet('Bent Plate List');
-  const cols = [['Item No.', 9], ['Material', 18], ['Thickness (mm)', 9], ['Flat Length (mm)', 11, '0.0'], ['Flat Width (mm)', 11, '0.0'], ['Bend Angle (°)', 9], ['Bend Radius Ri (mm)', 10], ['K-factor', 8], ['Number of Bends', 9], ['Quantity', 8], ['Status', 12], ['AFC MTO size', 14]];
+  const cols = [['Item No.', 9], ['Material', 18], ['Thickness (mm)', 9], ['Flat Length (mm)', 11, '0.0'], ['Flat Width (mm)', 11, '0.0'], ['Bend Angle (°)', 9], ['Bend Radius Ri (mm)', 10], ['K-factor', 8], ['Number of Bends', 9], ['Quantity', 8], ['Status', 12], ['AFC MTO size', 14]].concat(unitCols());
   const H = xlHead(ws, cols, 'BENT PLATE LIST');
   const b = ps.filter(p => p.shape === 'BENT');
-  b.forEach(p => { const f = p.flat || {}; ws.addRow([p.item, p.material, p.thk, f.flatLength ?? '', f.flatLength != null ? Math.min(p.mto.a, p.mto.b) : '', p.bend.angle, p.bend.rIn, p.bend.k, f.bends ?? '', p.qty, f.status === 'CALCULATED' ? 'CALCULATED' : 'REVIEW – bend data missing', p.mto && p.mto.a ? p.mto.a + 'x' + p.mto.b : '']); });
+  b.forEach(p => { const f = p.flat || {}; ws.addRow([p.item, p.material, p.thk, f.flatLength ?? '', f.flatLength != null ? Math.min(p.mto.a, p.mto.b) : '', p.bend.angle, p.bend.rIn, p.bend.k, f.bends ?? '', p.qty, f.status === 'CALCULATED' ? 'CALCULATED' : 'REVIEW – bend data missing', p.mto && p.mto.a ? p.mto.a + 'x' + p.mto.b : ''].concat(unitCells(p))); });
   xlFinish(ws, H, cols.length, b.length); return ws;
 };
 XL.sheetValid = function (wb) {
@@ -3917,20 +3968,21 @@ XL.sheetValid = function (wb) {
   xlFinish(ws, H, cols.length, ST.V.length); return ws;
 };
 XL.summary = function (wb, ps) {
+  ps = UNI.plates(ps);
   const ws = wb.addWorksheet('Summary', { properties: { tabColor: { argb: 'FF0B63C5' } } });
   ws.addRow(['STEEL PLATE CUTTING & MTO — SUMMARY']).font = { bold: true, size: 14 }; ws.addRow([]);
   const pi = projInfo(), s0 = ST.A && ST.A.sheets[0] || {};
-  [['Project', pi.project], ['AFC drawing', s0.drawingNo], ['Revision', s0.rev], ['Drawing status', s0.status], ['Source files', ST.files.map(f => f.name).join(', ')], ['Generated', new Date().toISOString()], ['Plate items', ps.length], ['Plate quantity', ps.reduce((a, p) => a + (p.qty || 0), 0)], ['Total net area (m²)', Math.round(ps.reduce((a, p) => a + (p.calc.netArea || 0) * (p.qty || 0), 0) / 1e4) / 100], ['Total theoretical weight (kg)', Math.round(ps.reduce((a, p) => a + (p.calc.totalWt || 0), 0) * 100) / 100], ['Approved for cutting', ps.filter(p => p.status === 'APPROVED').length], ['Validation errors', ST.V.filter(v => v.status === 'ERROR').length], ['Validation warnings', ST.V.filter(v => v.status === 'WARNING').length], ['Note', 'Theoretical weight = net area × thickness × density. Procurement weight (stock plates, scrap) differs – see nesting.']].forEach(r => { const x = ws.addRow(r); x.getCell(1).font = { bold: true }; });
+  [['Project', pi.project]].concat(UNI.get() ? [['Unit', UNI.txt() + ' (x' + UNI.k() + ')']] : [], [['AFC drawing', s0.drawingNo], ['Revision', s0.rev], ['Drawing status', s0.status], ['Source files', ST.files.map(f => f.name).join(', ')], ['Generated', new Date().toISOString()], ['Plate items', ps.length], ['Plate quantity', ps.reduce((a, p) => a + (p.qty || 0), 0)], ['Total net area (m²)', Math.round(ps.reduce((a, p) => a + (p.calc.netArea || 0) * (p.qty || 0), 0) / 1e4) / 100], ['Total theoretical weight (kg)', Math.round(ps.reduce((a, p) => a + (p.calc.totalWt || 0), 0) * 100) / 100], ['Approved for cutting', ps.filter(p => p.status === 'APPROVED').length], ['Validation errors', ST.V.filter(v => v.status === 'ERROR').length], ['Validation warnings', ST.V.filter(v => v.status === 'WARNING').length], ['Note', 'Theoretical weight = net area × thickness × density. Procurement weight (stock plates, scrap) differs – see nesting.']]).forEach(r => { const x = ws.addRow(r); x.getCell(1).font = { bold: true }; });
   ws.getColumn(1).width = 30; ws.getColumn(2).width = 80;
 };
 async function saveWB(wb, name) { const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), name); }
 const wbNew = () => { const wb = new ExcelJS.Workbook(); wb.creator = 'Steel Plate Cutting & MTO Tool'; wb.created = new Date(); return wb; };
-XL.cutting = () => { const wb = wbNew(); XL.sheetCutting(wb, cutRows()); saveWB(wb, 'FILE1_PLATE_CUTTING_LIST.xlsx'); };
-XL.mto = () => { const wb = wbNew(); XL.sheetMTO(wb, allPlates()); saveWB(wb, 'FILE2_PLATE_MTO.xlsx'); };
+XL.cutting = () => { const wb = wbNew(); XL.sheetCutting(wb, cutRows()); saveWB(wb, 'FILE1_PLATE_CUTTING_LIST' + UNI.suffix() + '.xlsx'); };
+XL.mto = () => { const wb = wbNew(); XL.sheetMTO(wb, allPlates()); saveWB(wb, 'FILE2_PLATE_MTO' + UNI.suffix() + '.xlsx'); };
 XL.holes = () => { const wb = wbNew(); XL.sheetHoles(wb, allPlates()); saveWB(wb, 'FILE3_HOLE_LIST.xlsx'); };
-XL.bent = () => { const wb = wbNew(); XL.sheetBent(wb, allPlates()); saveWB(wb, 'FILE4_BENT_PLATE_LIST.xlsx'); };
+XL.bent = () => { const wb = wbNew(); XL.sheetBent(wb, allPlates()); saveWB(wb, 'FILE4_BENT_PLATE_LIST' + UNI.suffix() + '.xlsx'); };
 XL.valid = () => { const wb = wbNew(); XL.sheetValid(wb); saveWB(wb, 'FILE5_VALIDATION_REPORT.xlsx'); };
-XL.all = () => { const wb = wbNew(), ps = allPlates(); XL.summary(wb, ps); XL.sheetCutting(wb, ps); XL.sheetMTO(wb, ps); XL.sheetHoles(wb, ps); XL.sheetBent(wb, ps); XL.sheetValid(wb); if (ST.A) XL.sheetProfiles(wb); saveWB(wb, 'PLATE_FABRICATION_REPORT.xlsx'); };
+XL.all = () => { const wb = wbNew(), ps = allPlates(); XL.summary(wb, ps); XL.sheetCutting(wb, ps); XL.sheetMTO(wb, ps); XL.sheetHoles(wb, ps); XL.sheetBent(wb, ps); XL.sheetValid(wb); if (ST.A) XL.sheetProfiles(wb); saveWB(wb, 'PLATE_FABRICATION_REPORT' + UNI.suffix() + '.xlsx'); };
 VIEWS.excel = function () {
   const ps = allPlates();
   $('#view').innerHTML = `<div class="card"><h2>Excel fabrication report</h2><p class="mute">Professional workbook with live formulas (area, weight, totals, SUMIF summaries), filters, frozen panes and per-row source traceability.</p>
@@ -3955,7 +4007,7 @@ VIEWS.settings = function () {
 
 /* ======================= PROFILE CUTTING (thép hình) — UI module ======================= */
 const PRFS = () => { ST.S.prf = Object.assign(PRF.defaultSettings(), ST.S.prf || {}); return ST.S.prf; };
-const prfRows = () => { const R = PRF.rows(ST.A, ST.S, PRFS()); mrSync(R); return R; };
+const prfRows = () => { const R = PRF.rows(ST.A, ST.S, PRFS()); mrSync(R); return UNI.rows(R); }; // số lượng đã nhân số Unit đang chọn; r.qtyU = số lượng 1 Unit
 VIEWS.profile = function () {
   const P = PRFS();
   if (!ST.A) { $('#view').innerHTML = '<div class="card">Import the AFC first — steel sections are read from the AFC Material Take-Off.</div>'; return; }
@@ -3967,8 +4019,8 @@ VIEWS.profile = function () {
   let h = `<div class="kpis">${k('Profile items', R.length)}${k('Pieces', f0(R.reduce((a, r) => a + (r.qty || 0), 0)))}${k('Total cut length', f1(totL / 1000) + ' m')}${k('Theoretical weight', f1(tot) + ' kg' + (rev ? '*' : ''))}${k('Sections', secs.length)}${k('Stock bars', PL.reduce((a, g) => a + (g.nBars || 0), 0))}${k('Need review', rev, rev ? 'warn' : '')}</div>
   <div class="note info">Tiết diện đọc từ mô tả trong MTO AFC (vd. <b>L40*4</b>, <b>H200*100*5.5*8</b>, <b>PIP323.9*12.7</b>, <b>ROD10</b>, <b>C40A</b>). kg/m chỉ tự tính khi tên tiết diện đủ kích thước: thép tròn và ống tính chính xác; thép góc, H, hộp tính chưa gồm bán kính lượn (có đánh dấu). Thép U như C40A / C12 không có kích thước trong tên — nhập kg/m theo catalogue một lần cho mỗi tiết diện; công cụ không tự giả định. <b>*</b> tổng chưa gồm các mục còn thiếu kg/m.</div>
   <div class="card"><div class="row"><b>Profile cutting list</b><span style="flex:1"></span><button class="pri" onclick="XL.profiles()">Excel</button><button onclick="PRFX.dwgPdf()">Bản vẽ cắt (PDF)</button><button onclick="PRFX.dwgDxf()">Bản vẽ cắt (DXF)</button></div>
-  <div class="tw" style="max-height:420px;margin-top:8px"><table class="t"><tr><th>No.</th><th>Item</th><th>Dwg / Sh / Rev</th><th>Section (AFC)</th><th>Type</th><th>Material</th><th class="num">Length mm</th><th class="num">Qty</th><th class="num">Total m</th><th class="num">kg/m</th><th>kg/m source</th><th class="num">Unit kg</th><th class="num">Total kg</th><th>End A</th><th>End B</th><th>Status</th></tr>
-  ${R.map((r, i) => `<tr><td>${i + 1}</td><td><b style="cursor:pointer;color:var(--acc)" onclick="ST.viewer.page=${r.page};ST.viewer.focus=null;ST.sel=null;UI.go('recog')">${esc(r.item)}</b></td><td>${esc(r.drawingNo)} / ${esc(r.sheet)} / ${esc(r.rev)}</td><td>${esc(r.desc)}</td><td>${esc(r.type)} <span class="mute">${esc(r.size)}</span></td><td>${esc(r.material)}</td><td class="num"><input type="number" min="1" step="1" style="width:72px;text-align:right;${r.len != null && r.len !== r.afcLen ? 'background:#fff4d6;border-color:#d48a00' : r.len == null ? 'border-color:var(--err)' : ''}" value="${r.len ?? ''}" title="${r.afcLen != null ? 'AFC: ' + r.afcLen + ' mm' : 'AFC: không đọc được'} — sửa để thay đổi chiều dài cắt; xóa trống để trả về giá trị AFC" onchange="UI.prfEdit('${esc(r.item)}','len',this.value)"></td><td class="num"><input type="number" min="1" step="1" style="width:52px;text-align:right;${r.qty != null && r.qty !== r.afcQty ? 'background:#fff4d6;border-color:#d48a00' : r.qty == null ? 'border-color:var(--err)' : ''}" value="${r.qty ?? ''}" title="${r.afcQty != null ? 'AFC: ' + r.afcQty : 'AFC: không đọc được'} — sửa để thay đổi số lượng; xóa trống để trả về giá trị AFC" onchange="UI.prfEdit('${esc(r.item)}','qty',this.value)">${r.edited ? `<button class="sm" title="Trả về giá trị AFC" style="padding:0 4px;margin-left:2px" onclick="UI.prfEdit('${esc(r.item)}','reset')">↺</button>` : ''}</td><td class="num">${r.totalLen != null ? f1(r.totalLen / 1000) : '—'}</td>
+  <div class="tw" style="max-height:420px;margin-top:8px"><table class="t"><tr><th>No.</th><th>Item</th><th>Dwg / Sh / Rev</th><th>Section (AFC)</th><th>Type</th><th>Material</th><th class="num">Length mm</th>${UNI.get() ? `<th class="num notr">SL 1 Unit</th><th class="num notr">SL × ${UNI.k()}</th>` : '<th class="num">Qty</th>'}<th class="num">Total m</th><th class="num">kg/m</th><th>kg/m source</th><th class="num">Unit kg</th><th class="num">Total kg</th><th>End A</th><th>End B</th><th>Status</th></tr>
+  ${R.map((r, i) => `<tr><td>${i + 1}</td><td><b style="cursor:pointer;color:var(--acc)" onclick="ST.viewer.page=${r.page};ST.viewer.focus=null;ST.sel=null;UI.go('recog')">${esc(r.item)}</b></td><td>${esc(r.drawingNo)} / ${esc(r.sheet)} / ${esc(r.rev)}</td><td>${esc(r.desc)}</td><td>${esc(r.type)} <span class="mute">${esc(r.size)}</span></td><td>${esc(r.material)}</td><td class="num"><input type="number" min="1" step="1" style="width:72px;text-align:right;${r.len != null && r.len !== r.afcLen ? 'background:#fff4d6;border-color:#d48a00' : r.len == null ? 'border-color:var(--err)' : ''}" value="${r.len ?? ''}" title="${r.afcLen != null ? 'AFC: ' + r.afcLen + ' mm' : 'AFC: không đọc được'} — sửa để thay đổi chiều dài cắt; xóa trống để trả về giá trị AFC" onchange="UI.prfEdit('${esc(r.item)}','len',this.value)"></td><td class="num"><input type="number" min="1" step="1" style="width:52px;text-align:right;${r.qty != null && (r.unitTxt ? r.qtyU : r.qty) !== r.afcQty ? 'background:#fff4d6;border-color:#d48a00' : r.qty == null ? 'border-color:var(--err)' : ''}" value="${(r.unitTxt ? r.qtyU : r.qty) ?? ''}" title="${r.afcQty != null ? 'AFC: ' + r.afcQty : 'AFC: không đọc được'} — sửa để thay đổi số lượng; xóa trống để trả về giá trị AFC" onchange="UI.prfEdit('${esc(r.item)}','qty',this.value)">${r.edited ? `<button class="sm" title="Trả về giá trị AFC" style="padding:0 4px;margin-left:2px" onclick="UI.prfEdit('${esc(r.item)}','reset')">↺</button>` : ''}</td>${r.unitTxt ? `<td class="num"><b>${r.qty ?? '—'}</b></td>` : ''}<td class="num">${r.totalLen != null ? f1(r.totalLen / 1000) : '—'}</td>
    <td class="num"><input type="number" step="0.001" style="width:78px;${r.kgm == null ? 'border-color:var(--err)' : ''}" value="${P.catalogue[r.key] ?? ''}" placeholder="${r.kgm != null ? r.kgm : 'enter'}" title="Catalogue kg/m for ${esc(r.key)} (applies to all ${esc(r.key)} rows)" onchange="UI.prfKgm('${esc(r.key)}',this.value)"></td>
    <td class="small mute" style="white-space:normal;min-width:150px">${esc(r.kgmSrc || '—')}</td><td class="num">${f1(r.unitWt)}</td><td class="num">${f1(r.totalWt)}</td>
    <td><select onchange="UI.prfEnd('${r.item}','a',this.value)">${['SQUARE', 'MITRE 45°', 'COPE', 'NOTCH', 'BEVEL', 'PER AFC DETAIL'].map(o => `<option ${r.endA === o ? 'selected' : ''}>${o}</option>`).join('')}</select></td>
@@ -4145,9 +4197,9 @@ UI.prfSet = () => { const P = PRFS(); P.stock = $('#pstk').value.split(/[,;\s]+/
 XL.sheetProfiles = function (wb) {
   const R = prfRows(), PL = PRF.plan(R, PRFS());
   const ws = wb.addWorksheet('Profile Cutting List');
-  const cols = [['No.', 5], ['Item No.', 9], ['Drawing No.', 18], ['Sheet No.', 7], ['Revision', 6], ['Section (AFC)', 18], ['Type', 16], ['Size', 16], ['Material', 20], ['Length (mm)', 10, '#,##0.0'], ['Quantity', 8], ['Total Length (m)', 11, '0.000'], ['kg/m', 9, '0.000'], ['kg/m Source', 38], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['End A', 14], ['End B', 14], ['Status', 9], ['Remark', 50]];
+  const cols = [['No.', 5], ['Item No.', 9], ['Drawing No.', 18], ['Sheet No.', 7], ['Revision', 6], ['Section (AFC)', 18], ['Type', 16], ['Size', 16], ['Material', 20], ['Length (mm)', 10, '#,##0.0'], ['Quantity', 8], ['Total Length (m)', 11, '0.000'], ['kg/m', 9, '0.000'], ['kg/m Source', 38], ['Unit Weight (kg)', 10, '0.00'], ['Total Weight (kg)', 11, '0.00'], ['End A', 14], ['End B', 14], ['Status', 9], ['Remark', 50]].concat(unitCols());
   const H = xlHead(ws, cols, 'PROFILE (STRUCTURAL SECTION) CUTTING LIST');
-  R.forEach((r, i) => { const n = H + 1 + i; ws.addRow([i + 1, r.item, r.drawingNo, r.sheet, r.rev, r.desc, r.type, r.size, r.material, r.len, r.qty, { formula: `IF(OR(J${n}="",K${n}=""),"",J${n}*K${n}/1000)` }, r.kgm, r.kgmSrc || 'ENTER CATALOGUE kg/m', { formula: `IF(OR(M${n}="",J${n}=""),"",M${n}*J${n}/1000)` }, { formula: `IF(O${n}="","",O${n}*K${n})` }, r.endA, r.endB, r.status, r.issues.join('; ')]); });
+  R.forEach((r, i) => { const n = H + 1 + i; ws.addRow([i + 1, r.item, r.drawingNo, r.sheet, r.rev, r.desc, r.type, r.size, r.material, r.len, r.qty, { formula: `IF(OR(J${n}="",K${n}=""),"",J${n}*K${n}/1000)` }, r.kgm, r.kgmSrc || 'ENTER CATALOGUE kg/m', { formula: `IF(OR(M${n}="",J${n}=""),"",M${n}*J${n}/1000)` }, { formula: `IF(O${n}="","",O${n}*K${n})` }, r.endA, r.endB, r.status, r.issues.join('; ')].concat(unitCells(r))); });
   const last = H + R.length, t = ws.addRow(['', 'TOTAL']); t.font = { bold: true }; t.getCell(11).value = { formula: `SUM(K${H + 1}:K${last})` }; t.getCell(12).value = { formula: `SUM(L${H + 1}:L${last})` }; t.getCell(16).value = { formula: `SUM(P${H + 1}:P${last})` };
   xlFinish(ws, H, cols.length, R.length);
   const sm = wb.addWorksheet('Profile Summary'); const cs = [['Section', 20], ['Material', 20], ['Pieces', 8], ['Cut length (m)', 12, '0.000'], ['kg/m', 9, '0.000'], ['Weight (kg)', 12, '0.00'], ['Stock length (mm)', 12], ['Stock bars', 9], ['Utilisation %', 11, '0.0'], ['Stock weight (kg)', 12, '0.00'], ['Remnants (mm)', 26]];
@@ -4163,7 +4215,7 @@ XL.profiles = () => { const wb = wbNew(); XL.sheetProfiles(wb); saveWB(wb, 'FILE
 const PRFX = {};
 PRFX.pdf = function () {
   const R = prfRows(), P = PRFS(), PL = PRF.plan(R, P); if (!R.length) { toast('No steel sections in the AFC MTO'); return; }
-  const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' }); const W = 420, H = 297;
+  const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true }); const W = 420, H = 297;
   const head = (t) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(0); doc.text(t, 15, 16); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(90); doc.text((projInfo().project || '') + '  ·  AFC ' + ((ST.A.sheets[0] || {}).drawingNo || '') + ' rev ' + ((ST.A.sheets[0] || {}).rev || '') + '  ·  stock ' + P.stock.join('/') + ' mm, kerf ' + P.kerf + ' mm, trim ' + P.trim + ' mm/end  ·  ' + new Date().toISOString().slice(0, 10), 15, 22); doc.setTextColor(0); };
   head('PROFILE CUTTING LIST');
   let y = 32; const ws = [16, 32, 44, 40, 18, 12, 18, 18, 18, 22, 28, 28, 18], hd = ['Item', 'Section', 'Type', 'Material', 'Length', 'Qty', 'Total m', 'kg/m', 'Unit kg', 'Total kg', 'End A', 'End B', 'Status'];
@@ -4187,18 +4239,19 @@ PRFX.pdf = function () {
 };
 
 /* ======================= B. TEMPLATE / KHUNG + BẢN VẼ CẮT THÉP HÌNH + KHUNG CHO BẢN VẼ TẤM ======================= */
-const TPLS = () => { ST.S.tpl = Object.assign({ dxf: null, notes: true, onPlate: true, xlsx: null, xlsxName: '', sheet: '', headerRow: 0, startRow: 0 }, ST.S.tpl || {}); ST.S.tb = Object.assign({ project: '', client: '', jobNo: '', drawingNo: '', title: '', rev: '0', drawn: '', checked: '', approved: '' }, ST.S.tb || {}); if (!ST.S.tb.project && ST.A && ST.A.sheets[0]) ST.S.tb.project = ST.A.sheets[0].project || ''; return ST.S.tpl; };
+const TPLS = () => { ST.S.tpl = Object.assign({ dxf: null, notes: true, onPlate: true, xlsx: null, xlsxName: '', sheet: '', headerRow: 0, startRow: 0 }, ST.S.tpl || {}); ST.S.tb = Object.assign({ project: '', client: '', jobNo: '', drawingNo: '', title: '', rev: '0', revDate: '', revDesc: '', drawn: '', checked: '', approved: '' }, ST.S.tb || {}); if (!ST.S.tb.project && ST.A && ST.A.sheets[0]) ST.S.tb.project = ST.A.sheets[0].project || ''; return ST.S.tpl; };
 const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
 const bytesToB64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 const normH = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toUpperCase().replace(/\s+/g, '');
 const chip = s => `<span class="st ${s === 'PASS' ? 'PASS' : s === 'ERROR' ? 'ERROR' : 'WARNING'}">${s === 'PASS' ? 'ĐẠT' : s === 'ERROR' ? 'LỖI' : s}</span>`;
+const tbHint = k => { const D = window.KHUNG && !(ST.S.tpl && ST.S.tpl.dxf) ? KHUNG.def() : null; return !D ? '' : { client: D.client, drawingNo: 'vd AL0000-JEN0000-CT-DES-0001', title: 'STEEL SECTION CUTTING PLAN', revDate: KHUNG.today(), revDesc: D.desc, drawn: D.by, checked: D.chk, approved: D.appr }[k] || ''; };
 const basedOn = () => ST.A && ST.A.sheets[0] ? 'AFC ' + (ST.A.sheets[0].drawingNo || '') + ' REV ' + (ST.A.sheets[0].rev || '') : 'AFC';
 
 /* ---------- section headers + hướng dẫn từng bước (giống PIPE CUTTING TOOL) ---------- */
 const SECT = {
   dashboard: ['TỔNG QUAN DỰ ÁN', 'Số liệu tổng hợp của dự án. Làm lần lượt <b>A → H</b> theo menu bên trái.', 'import'],
   import: ['A. NHẬP BẢN VẼ AFC', '<b>Bước 1:</b> bấm <b>Chọn file…</b> hoặc kéo thả file PDF / DXF bản vẽ AFC. Công cụ tự đọc khung tên, bảng MTO, chi tiết tấm và nét vẽ CAD. File được đọc ngay trên máy này, không tải lên đâu cả.', 'template'],
-  template: ['B. TEMPLATE / KHUNG BẢN VẼ', '<b>Bước 2 (không bắt buộc):</b> điền <b>thông tin khung tên</b>, chọn <b>khung bản vẽ DXF</b> của công ty (các ô <span class="mono">{{PROJECT}}</span>, <span class="mono">{{DWG_NO}}</span>… được điền tự động) và <b>form Excel</b> cắt thép hình nếu có. Không chọn thì dùng khung A3 và form có sẵn. File template gốc không bị sửa.', 'recog'],
+  template: ['B. TEMPLATE / KHUNG BẢN VẼ', '<b>Bước 2 (không bắt buộc):</b> điền <b>thông tin khung tên</b>, chọn <b>khung bản vẽ DXF</b> của công ty (các ô <span class="mono">{{PROJECT}}</span>, <span class="mono">{{DWG_NO}}</span>… được điền tự động) và <b>form Excel</b> cắt thép hình nếu có. Không chọn thì dùng khung mẫu chung của các tool và form có sẵn. Job nhiều Unit thì chọn ở thanh ngay bên dưới. File template gốc không bị sửa.', 'recog'],
   preview: ['XEM BẢN VẼ AFC', 'Gõ một <b>số bóng</b> (vd 14) hoặc <b>chữ</b> vào ô tìm để tô màu ở tất cả các tờ. Bấm vào tờ hoặc <b>Xem lớn</b> để xem rõ, phóng to (+/−), chuyển tờ bằng ◀ ▶ hoặc phím mũi tên, Esc để đóng.', 'recog'],
   recog: ['C. NHẬN DIỆN THÉP TẤM', '<b>①</b> Chọn hạng mục ở cây bên trái &nbsp; <b>②</b> Bản vẽ AFC tự nhảy tới chi tiết (khung vàng = tên chi tiết, nét đứt xanh = biên dạng đã lấy) &nbsp; <b>③</b> Xem dữ liệu, kiểm tra và bấm <b>Duyệt cắt</b>.', 'cutlist'],
   geometry: ['HÌNH HỌC TẤM', 'Sửa kích thước, góc vát/bo, lỗ, lỗ khoét. Sửa xong hạng mục được khóa khỏi phân tích lại và phải duyệt lại.', null],
@@ -4215,7 +4268,7 @@ const SECT = {
 function addSectionHead(k) {
   const v = $('#view'); if (!v || !SECT[k] || v.querySelector(':scope > .sech')) return;
   const [t, h, nx] = SECT[k], nxt = nx && NAV.find(n => n[0] === nx);
-  v.insertAdjacentHTML('afterbegin', `<div class="sech"><h2>${t}</h2><span style="flex:1"></span>${nxt ? `<button class="acc" onclick="UI.go('${nx}')">Sang bước ${nxt[1].split('.')[0].length === 1 ? nxt[1].split('.')[0] : 'tiếp'} →</button>` : ''}</div><div class="hint">${h}</div>`);
+  v.insertAdjacentHTML('afterbegin', `<div class="sech"><h2>${t}</h2><span style="flex:1"></span>${nxt ? `<button class="acc" onclick="UI.go('${nx}')">Sang bước ${nxt[1].split('.')[0].length === 1 ? nxt[1].split('.')[0] : 'tiếp'} →</button>` : ''}</div><div class="hint">${h}</div>${UNIT_VIEWS.includes(k) || (UNI.get() && k === 'dashboard') ? unitBar() : ''}`);
 }
 UI.help = () => dlg('Hướng dẫn sử dụng\n\nA. Nhập AFC: chọn PDF (vector, xuất từ CAD) hoặc DXF.\nB. Template: thông tin khung tên, khung bản vẽ DXF của công ty, form Excel thép hình (không bắt buộc).\nC. Nhận diện thép tấm: chọn hạng mục, kiểm tra, duyệt cắt.\nD. Danh sách cắt thép tấm · E. Bản vẽ cắt thép tấm (PDF/DXF) · F. Sắp tấm.\nG. Cutting thép hình: kiểm tra danh sách, nhập kg/m còn thiếu, tính phương án cắt từ cây nguyên, tải bản vẽ cắt DXF/PDF.\nH. Xuất Excel.\n\nLưu dự án thường xuyên. Khi mở lại file .json, nạp lại đúng file PDF AFC để xem bản vẽ (không bị nhân đôi).\nGiới hạn: DWG cần lưu sang DXF; PDF scan cần OCR.');
 
@@ -4239,24 +4292,24 @@ VIEWS.template = function () {
   const T = TPLS(), tb = ST.S.tb;
   let h = `<div class="grid2" style="grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)"><div>
   <div class="card"><h2>Thông tin khung tên <span class="small mute">(điền vào bản vẽ cắt và Excel)</span></h2><div class="fgrid">
-   ${TPL.FIELDS.map(([k, l, ph]) => `<label>${l} <span class="mono">{{${ph}}}</span><input value="${esc(tb[k] ?? '')}" onchange="ST.S.tb['${k}']=this.value;UI.tplPrev()"></label>`).join('')}
+   ${TPL.FIELDS.map(([k, l, ph]) => `<label>${l} <span class="mono">{{${ph}}}</span><input value="${esc(tb[k] ?? '')}" placeholder="${esc(tbHint(k))}" onchange="ST.S.tb['${k}']=this.value;UI.tplPrev()"></label>`).join('')}
    <label>Vẽ ghi chú NOTES khi dùng khung DXF<select onchange="ST.S.tpl.notes=this.value==='1';UI.tplPrev()"><option value="1" ${T.notes !== false ? 'selected' : ''}>Có</option><option value="0" ${T.notes === false ? 'selected' : ''}>Không</option></select></label>
 </div></div>
   <div class="card"><h2>Form Excel cắt thép hình <span class="badge0 ${T.xlsx ? 'ok' : ''}">${T.xlsx ? esc(T.xlsxName) : 'form có sẵn của công cụ'}</span></h2>
    <div class="row"><button class="pri" onclick="$('#inTplX').click()">Chọn template Excel (.xlsx)</button><button onclick="UI.tplXReset()">Dùng form có sẵn</button><input type="file" id="inTplX" accept=".xlsx" hidden onchange="UI.tplX(this.files[0]);this.value=''">
    ${T.xlsx ? `<label class="small">Sheet <select id="tSheet" onchange="ST.S.tpl.sheet=this.value;ST.S.tpl.headerRow=0;ST.S.tpl.startRow=0;VIEWS.template()"></select></label><label class="small">Dòng tiêu đề <input type="number" style="width:60px" value="${T.headerRow || ''}" onchange="ST.S.tpl.headerRow=+this.value||0;ST.S.tpl.startRow=0;VIEWS.template()"></label><label class="small">Ghi từ dòng <input type="number" style="width:60px" value="${T.startRow || ''}" onchange="ST.S.tpl.startRow=+this.value||0;VIEWS.template()"></label>` : ''}</div>
    <div id="tXlsxInfo" class="small" style="margin-top:6px">${T.xlsx ? 'Đang đọc template…' : 'Chưa chọn form riêng: Excel thép hình xuất theo form có sẵn (sheet danh sách cắt, tổng hợp, sơ đồ cắt). Muốn ghi vào form của công ty thì chọn file .xlsx — công cụ tự nhận cột theo tiêu đề (Item/Mark, Tiết diện, Vật liệu, SL, Chiều dài, kg/m, Khối lượng, Đầu A/B, Ghi chú…), giữ nguyên định dạng của form.'}</div></div></div>
-  <div class="card"><h2>Khung bản vẽ cắt <span class="badge0 ${T.dxf ? 'ok' : ''}">${T.dxf ? esc(T.dxf.name) : 'khung A3 có sẵn'}</span><span style="float:right"><button class="sm pri" onclick="$('#inTplD').click()">Chọn khung DXF</button> <button class="sm" onclick="UI.tplDReset()">Dùng khung có sẵn</button></span></h2>
+  <div class="card"><h2>Khung bản vẽ cắt <span class="badge0 ${T.dxf ? 'ok' : ''}">${T.dxf ? esc(T.dxf.name) : 'khung mẫu chung (giống Weld Map, Grating)'}</span><span style="float:right"><button class="sm pri" onclick="$('#inTplD').click()">Chọn khung DXF</button> <button class="sm" onclick="UI.tplDReset()">Dùng khung có sẵn</button></span></h2>
    <input type="file" id="inTplD" accept=".dxf,.dwg" hidden onchange="UI.tplD(this.files[0]);this.value=''">
-   <div class="small" style="margin-bottom:6px">${T.dxf ? `${chip('PASS')} ${T.dxf.lines} đường, ${T.dxf.texts} chữ · ${T.dxf.placeholders.length ? 'ô điền tự động: <span class="mono">' + esc(T.dxf.placeholders.join(' ')) + '</span>' : '<span class="mute">không có ô {{…}} – khung tên giữ nguyên chữ của template</span>'}` : '<span class="mute">Đang dùng khung A3 và khung tên có sẵn của công cụ.</span>'}</div>
+   <div class="small" style="margin-bottom:6px">${T.dxf ? `${chip('PASS')} ${T.dxf.lines} đường, ${T.dxf.texts} chữ · ${T.dxf.placeholders.length ? 'ô điền tự động: <span class="mono">' + esc(T.dxf.placeholders.join(' ')) + '</span>' : '<span class="mute">không có ô {{…}} – khung tên giữ nguyên chữ của template</span>'}` : '<span class="mute">Đang dùng khung mẫu chung của các tool. Ô để trống lấy theo chữ mờ (mặc định lưu trong Weld Map), gõ - để bỏ trống hẳn.</span>'}</div>
    <div class="tsvg" id="tSvg" style="background:#9aa5b1;padding:8px"></div>
-   <p class="small mute">Ô điền tự động trong TEXT/MTEXT/ATTRIB của DXF: <span class="mono">{{PROJECT}} {{CLIENT}} {{DWG_NO}} {{TITLE}} {{REV}} {{DATE}} {{SHEET}} {{SHEETS}} {{SCALE}} {{JOB_NO}} {{DRAWN}} {{CHECKED}} {{APPROVED}}</span>. DXF phải là ASCII; DWG cần lưu thành DXF trước. Khung được co giãn vừa khổ A3 và dùng cho bản vẽ cắt thép hình. Bản vẽ cắt thép tấm giữ khung chuẩn của công cụ nhưng lấy Dự án / Khách hàng / Người vẽ / Người kiểm từ đây.</p></div></div>`;
+   <p class="small mute">Ô điền tự động trong TEXT/MTEXT/ATTRIB của DXF: <span class="mono">{{PROJECT}} {{CLIENT}} {{DWG_NO}} {{TITLE}} {{REV}} {{DATE}} {{SHEET}} {{SHEETS}} {{SCALE}} {{JOB_NO}} {{UNIT}} {{REV_DATE}} {{REV_DESC}} {{DRAWN}} {{CHECKED}} {{APPROVED}}</span>. DXF phải là ASCII; DWG cần lưu thành DXF trước. Khung được co giãn vừa khổ A3 và dùng cho bản vẽ cắt thép hình. Bản vẽ cắt thép tấm và sắp tấm luôn dùng khung mẫu chung, thông tin khung tên lấy từ đây; tấm chưa duyệt để trống ô APPR.</p></div></div>`;
   $('#view').innerHTML = h; UI.tplPrev();
   if (T.xlsx) (async () => { const box = $('#tXlsxInfo'); try { const I = await inspectXlsxTpl(); $('#tSheet').innerHTML = I.sheetNames.map(n => `<option ${n === I.ws.name ? 'selected' : ''}>${esc(n)}</option>`).join(''); const miss = PF_REQ.filter(k => !I.map[k]);
     box.innerHTML = `<div class="row">${miss.length ? chip('ERROR') + ' thiếu cột bắt buộc: ' + miss.map(k => PF.find(f => f[0] === k)[1]).join(', ') : chip('PASS') + ' template dùng được'} <span class="mute">· sheet <b>${esc(I.ws.name)}</b> · dòng tiêu đề ${I.headerRow} · ghi từ dòng ${I.startRow}</span></div><table class="t"><tr><th>Trường</th><th>Cột</th><th>Tiêu đề trong form</th><th></th></tr>${PF.map(([k, l]) => { const c = I.map[k]; return `<tr><td>${l}</td><td class="mono">${c ? colL(c - 1) : '—'}</td><td>${esc(c ? (I.heads.find(x => x.col === c) || {}).text || '' : '')}</td><td>${c ? chip('PASS') : PF_REQ.includes(k) ? chip('ERROR') : '<span class="mute">bỏ qua</span>'}</td></tr>`; }).join('')}</table>`; }
   catch (e) { box.innerHTML = chip('ERROR') + ' ' + esc(e.message); } })();
 };
-UI.tplPrev = () => { const box = $('#tSvg'); if (!box) return; try { const R = prfRows(), P = PRFS(), sh = PRP.sheets(PRF.plan(R, P), R, P, { tb: ST.S.tb, tpl: ST.S.tpl, basedOn: basedOn() }); box.innerHTML = TPL.svg(sh.sheets[0]); } catch (e) { box.innerHTML = '<div class="note err">' + esc(e.message) + '</div>'; } };
+UI.tplPrev = () => { const box = $('#tSvg'); if (!box) return; try { const R = prfRows(), P = PRFS(), sh = PRP.sheets(PRF.plan(R, P), R, P, { tb: tbU(), tpl: ST.S.tpl, basedOn: basedOn() }); box.innerHTML = TPL.svg(sh.sheets[0]); } catch (e) { box.innerHTML = '<div class="note err">' + esc(e.message) + '</div>'; } };
 UI.tplD = async f => { if (!f) return; try { if (/\.dwg$/i.test(f.name)) throw new Error('DWG không đọc được trong trình duyệt – lưu thành DXF (ASCII) rồi chọn lại'); const r = TPL.parseDxf(await f.text()); ST.S.tpl.dxf = Object.assign({ name: f.name }, r); log(`Đã nạp khung DXF ${f.name}: ${r.lines} đường, ${r.texts} chữ`); renderNav(); VIEWS.template(); } catch (e) { log('ERROR khung DXF: ' + e.message); dlg('Khung DXF: không dùng được file này — ' + e.message); } };
 UI.tplDReset = () => { ST.S.tpl.dxf = null; log('Dùng lại khung bản vẽ có sẵn'); renderNav(); VIEWS.template(); };
 UI.tplX = async f => { if (!f) return; try { const u = new Uint8Array(await f.arrayBuffer()); if (!(u[0] === 0x50 && u[1] === 0x4B)) throw new Error('không phải file .xlsx'); const old = Object.assign({}, ST.S.tpl); Object.assign(ST.S.tpl, { xlsx: bytesToB64(u), xlsxName: f.name, sheet: '', headerRow: 0, startRow: 0 }); try { await inspectXlsxTpl(); } catch (x) { Object.assign(ST.S.tpl, old); throw x; } log('Đã nạp template Excel ' + f.name); VIEWS.template(); } catch (e) { log('ERROR template Excel: ' + e.message); dlg('Template Excel: không dùng được file này — ' + e.message); } };
@@ -4264,7 +4317,7 @@ UI.tplXReset = () => { Object.assign(ST.S.tpl, { xlsx: null, xlsxName: '', sheet
 
 /* ---------- G. bản vẽ cắt thép hình: xem trước + tải ---------- */
 ST.prfPage = 0;
-function prfSheets() { const R = prfRows(), P = PRFS(); return PRP.sheets(PRF.plan(R, P), R, P, { tb: TPLS() && ST.S.tb, tpl: ST.S.tpl, basedOn: basedOn() }); }
+function prfSheets() { const R = prfRows(), P = PRFS(); return PRP.sheets(PRF.plan(R, P), R, P, { tb: tbU(), tpl: ST.S.tpl, basedOn: basedOn() }); }
 function prfDrawingPanel() {
   const P = PRFS(); let sh; try { sh = prfSheets(); } catch (e) { return '<div class="note err">' + esc(e.message) + '</div>'; }
   ST.prfPage = Math.min(ST.prfPage, sh.sheets.length - 1);
@@ -4278,16 +4331,16 @@ function prfDrawingPanel() {
    <div class="tsvg" style="background:#9aa5b1;padding:10px;margin-top:8px">${TPL.svg(sh.sheets[ST.prfPage])}</div>
    <p class="small mute">Khung và khung tên lấy ở bước <b>B. Template</b>. DXF: mỗi tờ đặt chồng xuống dưới, đơn vị 1:20 theo khổ A3 (giống PIPE CUTTING TOOL), layer BAR / CUT / OFFCUT / TITLE / DIM / TEXT-ITEM.</p></div>`;
 }
-const prfBase = () => safeName(((ST.S.tb && ST.S.tb.drawingNo) || (ST.A && ST.A.sheets[0] && ST.A.sheets[0].drawingNo) || 'STEEL') + '_Cutting_Thep_Hinh');
+const prfBase = () => safeName(((ST.S.tb && ST.S.tb.drawingNo) || (ST.A && ST.A.sheets[0] && ST.A.sheets[0].drawingNo) || 'STEEL') + '_Cutting_Thep_Hinh' + UNI.suffix());
 PRFX.dwgDxf = () => { const sh = prfSheets(); download(TPL.dxf(sh), prfBase() + '.dxf', 'application/dxf'); log('Đã tạo bản vẽ cắt thép hình DXF (' + sh.sheets.length + ' tờ)'); };
-PRFX.dwgPdf = () => { const sh = prfSheets(); const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' }); sh.sheets.forEach((P, i) => { if (i) doc.addPage('a3', 'landscape'); TPL.pdfPage(doc, P, sh.FW, sh.FH); }); download(doc.output('blob'), prfBase() + '.pdf'); log('Đã tạo bản vẽ cắt thép hình PDF (' + sh.sheets.length + ' tờ)'); };
+PRFX.dwgPdf = () => { const sh = prfSheets(); const doc = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3', compress: true }); sh.sheets.forEach((P, i) => { if (i) doc.addPage('a3', 'landscape'); TPL.pdfPage(doc, P, sh.FW, sh.FH); }); download(doc.output('blob'), prfBase() + '.pdf'); log('Đã tạo bản vẽ cắt thép hình PDF (' + sh.sheets.length + ' tờ)'); };
 PRFX.pdf = PRFX.dwgPdf; // nút "PDF cutting plan" cũ dùng bản vẽ mới
 { const orig = VIEWS.profile; VIEWS.profile = function () { orig(); if (ST.A && $('#view')) $('#view').insertAdjacentHTML('beforeend', prfDrawingPanel()); }; }
 
 /* ---------- Excel thép hình: ghi vào form của người dùng (nếu có) ---------- */
 XL.profiles = async function () {
   const T = TPLS();
-  if (!T.xlsx) { const wb = wbNew(); XL.sheetProfiles(wb); return saveWB(wb, 'FILE6_CUTTING_THEP_HINH.xlsx'); }
+  if (!T.xlsx) { const wb = wbNew(); XL.sheetProfiles(wb); return saveWB(wb, 'FILE6_CUTTING_THEP_HINH' + UNI.suffix() + '.xlsx'); }
   try {
     const I = await inspectXlsxTpl(), miss = PF_REQ.filter(k => !I.map[k]); if (miss.length) throw new Error('form thiếu cột bắt buộc: ' + miss.join(', '));
     const { wb, ws, map, startRow } = I, R = prfRows();
@@ -4299,12 +4352,12 @@ XL.profiles = async function () {
       put('NO', i + 1); put('DRW', (r.drawingNo || '') + (r.sheet ? ' SH' + r.sheet : '')); put('ITEM', r.item); put('DESC', r.desc); put('MAT', r.material); put('QTY', r.qty); put('LEN', r.len);
       put('TOT', map.LEN && map.QTY ? { formula: `${L(map.LEN)}${n}*${L(map.QTY)}${n}/1000`, result: r.totalLen != null ? r.totalLen / 1000 : undefined } : r.totalLen != null ? r.totalLen / 1000 : null);
       put('KGM', r.kgm); put('WT', map.KGM && map.LEN && map.QTY ? { formula: `IF(${L(map.KGM)}${n}="","",${L(map.KGM)}${n}*${L(map.LEN)}${n}/1000*${L(map.QTY)}${n})`, result: r.totalWt != null ? r.totalWt : undefined } : r.totalWt);
-      put('ENDA', T_(r.endA)); put('ENDB', T_(r.endB)); put('NOTE', [r.issues.join('; '), r.kgmSrc].filter(Boolean).join(' | '));
+      put('ENDA', T_(r.endA)); put('ENDB', T_(r.endB)); put('NOTE', [r.unitTxt ? 'Unit ' + r.unitTxt + ' (' + r.qtyU + ' / Unit)' : '', r.issues.join('; '), r.kgmSrc].filter(Boolean).join(' | '));
       row.commit();
     });
     const tmp = wbNew(); XL.sheetProfiles(tmp);
     ['Profile Summary', 'Profile Cutting Plan'].forEach(nm => { const src = tmp.getWorksheet(T_(nm)); if (!src) return; const dst = wb.addWorksheet(T_(nm).slice(0, 31)); src.eachRow({ includeEmpty: true }, (row, rn) => { const d = dst.getRow(rn); row.eachCell({ includeEmpty: true }, (c, cn) => { d.getCell(cn).value = c.value; d.getCell(cn).style = c.style; }); d.commit(); }); src.columns.forEach((c, i) => { dst.getColumn(i + 1).width = c.width; }); });
-    await saveWB(wb, safeName(T.xlsxName.replace(/\.xlsx$/i, '')) + '_CUTTING_THEP_HINH.xlsx'); log('Đã ghi ' + R.length + ' dòng thép hình vào form ' + T.xlsxName);
+    await saveWB(wb, safeName(T.xlsxName.replace(/\.xlsx$/i, '')) + '_CUTTING_THEP_HINH' + UNI.suffix() + '.xlsx'); log('Đã ghi ' + R.length + ' dòng thép hình vào form ' + T.xlsxName);
   } catch (e) { log('ERROR Excel thép hình: ' + e.message); dlg('Không ghi được vào form Excel: ' + e.message); }
 };
 const T_ = s => (window.T ? window.T(s) : s);
@@ -4406,6 +4459,7 @@ table.t tr:hover td{background:#20252e}
 </style>
 
 <script>window.__JOB_TOOL={id:'steel-cutting',name:'Steel Plate Cutting',openPdf:function(b,n){return handleFiles([new File([b],n,{type:'application/pdf'})])},save:function(){return UI.exportProjectFile()},open:function(f){return UI.importProjectFile(f)},ready:function(){return typeof UI!=='undefined'&&!!UI.importProjectFile}};</script>
+<script src="../chung/khung-mau.js?v=c64fe575"></script>
 <script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
 <script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
 <script src="../chung/nhan-stp.js?v=ccc4dfb6"></script>

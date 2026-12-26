@@ -1129,7 +1129,7 @@ function planSheets(plan){
   const st=S.settings, SC=20, FW=420*SC, FH=297*SC, BPS=Math.max(1,+st.barsPerSheet||4), stock=plan.stock;
   const sheets=[]; const gname=k=>`PIPE ${k[0]}" (${IN2NB[k[0]]||''}NB) SCH${String(k[1]).replace(/^SCH/,'')} - ${k[2]}`;
   const frame=(P,t1,t2,no)=>{
-    const m=10*SC, T=(S.tpl&&S.tpl.dxf&&S.tpl.dxf.prims)||(S.settings.frameStyle!=='simple'&&typeof BUILTIN_FRAME!=='undefined'?BUILTIN_FRAME.prims:null);
+    const m=10*SC, T=(S.tpl&&S.tpl.dxf&&S.tpl.dxf.prims)||(S.settings.frameStyle!=='simple'?khungChung(no,FW,FH)||(typeof BUILTIN_FRAME!=='undefined'?BUILTIN_FRAME.prims:null):null);
     let x0=m,y0=m*.5,x1=FW-m*.5,y1=FH-m*.5;
     if(T){ for(const p of T){ const q=p.slice(); if(q[0]==='text') q[4]=fillPlaceholders(q[4],no); P.push(q); } }
     else P.push(['rect',0,0,FW,FH,7],['rect',m,m*.5,FW-m*1.5,FH-m,4]);
@@ -1501,6 +1501,16 @@ async function exportXlsx(){
   download(fileBase()+'_Cutting_List.xlsx',blob); return blob;
 }
 
+/* ---------- khung mẫu chung của các tool (chung/khung-mau.js); giữ nguyên phần NOTES bên trái của khung cắt ống. Không nạp được thì dùng FRAME.dxf có sẵn ---------- */
+function khungChung(no,FW,FH){
+  const K=window.KHUNG; if(!K) return null; const st=S.settings, D=K.def(), na=(v,d)=>v==null||v===''?d:String(v).trim()==='-'?'':String(v).toUpperCase();
+  const P=K.prims({title:na(st.title,'PIPE CUTTING PLAN'),project:na(st.project,'')+(units()>1&&!/\bx\s*\d+\s*units?\b/i.test(st.project||'')?' X '+units()+' UNITS':''),drawingNo:na(st.drawingNo,''),jobNo:na(st.jobNo,''),client:na(st.client,D.client).length>12?D.client:na(st.client,D.client),rev:st.rev??'0',scale:na(st.scale,'NTS'),size:'A3',sheet:no+' OF @@',
+    revs:[{rev:st.rev??'0',date:na(st.revDate,K.today()),desc:na(st.revDesc,D.desc),by:na(st.drawn,D.by),chk:na(st.checked,D.chk),appr:na(st.approved,D.appr),cchk:na(st.clientChk,'')}]},FW,FH);
+  const trong=(x,y)=>x>200&&x<2700&&y>105&&y<640, B=typeof BUILTIN_FRAME!=='undefined'?BUILTIN_FRAME.prims.filter(p=>p[0]==='line'?trong(p[1],p[2])&&trong(p[3],p[4]):trong(p[1],p[2])):[];
+  if(st.refDwg) B.push(['text',3130,560,30,'REF. DWG: '+String(st.refDwg).toUpperCase(),7,0,'R']);
+  return P.concat(B);
+}
+
 /* ---------- DXF template (drawing frame / title block) ---------- */
 function fillPlaceholders(s,no){
   const st=S.settings, today=new Date().toISOString().slice(0,10);
@@ -1559,7 +1569,7 @@ let tplInfo=null;
 async function renderT(){
   const st=S.settings;
   $('#tXlsxState').textContent=S.tpl.xlsx?S.tpl.xlsxName:BUILTIN_FORM_NAME; $('#tXlsxState').className='badge '+(S.tpl.xlsx?'ok':'');
-  $('#tDxfState').textContent=S.tpl.dxf?S.tpl.dxf.name:(S.settings.frameStyle==='simple'?'khung đơn giản (A3)':'FRAME (mặc định)'); $('#tDxfState').className='badge '+(S.tpl.dxf?'ok':'');
+  $('#tDxfState').textContent=S.tpl.dxf?S.tpl.dxf.name:(S.settings.frameStyle==='simple'?'khung đơn giản (A3)':window.KHUNG?'khung mẫu chung (mặc định)':'FRAME (mặc định)'); $('#tDxfState').className='badge '+(S.tpl.dxf?'ok':'');
   // title block fields
   const TB=[['project','Dự án {{PROJECT}}'],['client','Khách hàng {{CLIENT}}'],['jobNo','Job No. {{JOB_NO}}'],['drawingNo','Số bản vẽ {{DWG_NO}}'],['title','Tiêu đề {{TITLE}}'],['rev','Rev {{REV}}'],['drawn','Người vẽ {{DRAWN}}'],['checked','Người kiểm {{CHECKED}}'],['approved','Người duyệt {{APPROVED}}'],['scale','Scale {{SCALE}} (trống = N/A)'],['revDate','Ngày rev {{REV_DATE}} (trống = hôm nay)'],['revDesc','Mô tả rev {{REV_DESC}}'],['clientChk','Khách hàng kiểm {{CLIENT_CHK}}'],['refDwg','Bản vẽ tham chiếu {{REF_DWG}}']];
   $('#tFields').innerHTML=TB.map(([k,l])=>`<label>${l}<input data-tset="${k}" value="${esc(st[k]??'')}"></label>`).join('');
@@ -1580,7 +1590,7 @@ async function renderT(){
 }
 function renderTPreview(){ try{ const sh=planSheets({plans:[],stock:S.settings.stock,skipped:[]}); $('#tSvg').innerHTML=sheetSVG(sh.sheets[0],sh.FW,sh.FH); }catch(e){ $('#tSvg').innerHTML='<div class="empty">'+esc(e.message)+'</div>'; }
   const d=S.tpl.dxf; $('#tDxfInfo').innerHTML=d?`${chip('PASS')} ${d.lines} đường, ${d.texts} chữ · ${d.placeholders.length?'ô điền tự động: <span class="mono">'+esc(d.placeholders.join(' '))+'</span>':'<span class="muted">không có ô {{...}} – khung tên giữ nguyên chữ của template</span>'}`:
-    (S.settings.frameStyle==='simple'?'<span class="muted">Đang dùng khung A3 đơn giản (không khung tên công ty).</span>':'<span class="muted">Đang dùng khung tên mặc định <b>FRAME.dxf</b> (A3, có ghi chú NOTES). Ô điền theo dự án: nhập ở các ô bên trái (Dự án, Job No., Số bản vẽ, Tiêu đề, Rev, Scale, ngày / mô tả rev, người vẽ / kiểm / duyệt, khách hàng kiểm, bản vẽ tham chiếu). Ô <b>SHEET</b> tự đánh "n OF tổng số tờ" theo cutting plan thực tế.</span>'); }
+    (S.settings.frameStyle==='simple'?'<span class="muted">Đang dùng khung A3 đơn giản (không khung tên công ty).</span>':'<span class="muted">Đang dùng <b>khung mẫu chung</b> của các tool (A3, có ghi chú NOTES). Ô người vẽ, kiểm, duyệt để trống thì lấy mặc định đã lưu trong Weld Map, gõ - để bỏ trống hẳn. Ô điền theo dự án: nhập ở các ô bên trái (Dự án, Job No., Số bản vẽ, Tiêu đề, Rev, Scale, ngày / mô tả rev, người vẽ / kiểm / duyệt, khách hàng kiểm, bản vẽ tham chiếu). Ô <b>SHEET</b> tự đánh "n OF tổng số tờ" theo cutting plan thực tế.</span>'); }
 $('#tXlsxBtn').onclick=()=>$('#inTplX').click(); $('#tDxfBtn').onclick=()=>$('#inTplD').click();
 $('#inTplX').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{ const u=new Uint8Array(await f.arrayBuffer()); if(!(u[0]===0x50&&u[1]===0x4B)) throw new Error('không phải file .xlsx');
@@ -3078,6 +3088,7 @@ footer{background:#20252e}
 [style*="background:white"],[style*="background: white"]{background:#20252e!important}
 </style>
 
+<script src="../chung/khung-mau.js?v=c64fe575"></script>
 <script>window.__JOB_TOOL={id:'pipe-cutting',name:'Pipe Cutting',openPdf:function(b,n){var i=document.getElementById('inAfc'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){document.getElementById('hSave').click()},open:function(){document.getElementById('hOpen').click()},ready:function(){return !!document.getElementById('hOpen')}};</script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
