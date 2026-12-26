@@ -6,5 +6,5 @@ function itemsX(txt){const t=String(txt==null?'':txt);const RG=/(\d+)(@\d+)?\s*(
   return parts.map(p=>{if(!p.match(RG))return p;const e=exp(p);return /[()]/.test(p)?e:'('+e.trim()+')'}).join('-')}
 /* tránh tính lại đệ quy (2^n) khi nhiều item: nhớ kết quả từng slot */
 const bomSlotMemo=new WeakMap();
-function bomSlotItemRaw(w,s){const sig=String(w.items||'')+'|'+Object.keys(w).filter(k=>/^bomItem\d*$/.test(k)).map(k=>k+'='+w[k]).join(',')+'|'+(S.bom||[]).map(b=>b.item).join(',');
-  let c=bomSlotMemo.get(w);if(!c||c.sig!==sig){c={sig,v:{}};bomSlotMemo.set(w,c)}if(s in c.v)return c.v[s];return c.v[s]=bomSlotItemRaw0(w,s)}
+function bomSlotItemRaw(w,s){let sig=String(w.items||'')+'|';for(const k in w)if(k.charCodeAt(0)===98&&/^bomItem\d*$/.test(k))sig+=k+'='+w[k]+',';const bs=bomSigT();
+  let c=bomSlotMemo.get(w);if(!c||c.sig!==sig||c.bs!==bs){c={sig,bs,v:{}};bomSlotMemo.set(w,c)}if(s in c.v)return c.v[s];return c.v[s]=bomSlotItemRaw0(w,s)}

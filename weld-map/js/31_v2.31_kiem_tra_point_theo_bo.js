@@ -11,7 +11,17 @@
 const SIDE_L='ABCDEFGHIJ';
 /* bộ nhớ tạm trong 1 lượt vẽ đồng bộ (xóa ở microtask kế tiếp) – tránh tính lại hàng nghìn lần */
 let _tk=null;function tick(){if(!_tk){_tk={sides:new Map(),recv:new WeakMap(),bom:null};Promise.resolve().then(()=>{_tk=null})}return _tk}
-function bomSigT(){const t=tick();if(t.bom==null)t.bom=(S.bom||[]).length+'|'+(S.bom||[]).map(b=>b.item+':'+b.qty+(b.nonWelded?'n':'')).join(',');return t.bom}
+function bomSigT(){const t=tick();if(t.bom==null||t.bomA!==S.bom||t.bomN!==(S.bom||[]).length){t.bomA=S.bom;t.bomN=(S.bom||[]).length;t.bomIx=null;t.bom=(S.bom||[]).length+'|'+(S.bom||[]).map(b=>b.item+':'+b.qty+(b.nonWelded?'n':'')).join(',')}return t.bom}
+/* v2.55: dự án lớn (vài trăm mối hàn, như bản vẽ dựng từ STEP): tra dòng BOM theo số item, không quét cả bảng mỗi lần */
+function bomIx(){bomSigT();const t=tick();if(!t.bomIx){t.bomIx=new Map();(S.bom||[]).forEach(b=>{const k=String(b.item).trim(),a=t.bomIx.get(k);a?a.push(b):t.bomIx.set(k,[b])})}return t.bomIx}
+bomRow=(o=>function(item,sheet){const k=String(item==null?'':item).trim();if(!/^[\w]+$/.test(k))return o(item,sheet);const c=bomIx().get(k)||[];if(sheet==null)return c[0];return c.find(b=>b.sheets&&bomInScope(b,sheet))||c.find(b=>!b.sheets)})(bomRow);
+/* mối hàn nào nhắc tới item nào: lập một lần mỗi lượt vẽ, để bomRefs / bomOwnRefs chỉ duyệt đúng các mối đó */
+const refKey=x=>String(x==null?'':x).trim().split(/[@.]/)[0];
+function refIx(){const t=tick();if(!t.ref||t.refA!==S.welds||t.refN!==S.welds.length){t.refA=S.welds;t.refN=S.welds.length;const m=new Map();S.welds.forEach((o,i)=>{const seen=new Set();bomSlots(o).forEach(s=>{const x=bomSlotItem(o,s);if(!x||x==='-')return;const k=refKey(x);if(seen.has(k))return;seen.add(k);const a=m.get(k);a?a.push(o):m.set(k,[o])})});t.ref=m}return t.ref}
+function withRefs(o,args,item,row){const all=S.welds,L=refIx().get(refKey(row?row.item:item))||[];if(L.length===all.length)return o.apply(null,args);S.welds=L;try{return o.apply(null,args)}finally{S.welds=all}}
+bomRefs=(o=>function(item,per,row){return withRefs(o,arguments,item,row)})(bomRefs);
+bomOwnRefs=(o=>function(item,row){return withRefs(o,arguments,item,row)})(bomOwnRefs);
+window.addEventListener('load',()=>{refreshAll=(o=>function(){_tk=null;return o.apply(this,arguments)})(refreshAll)});
 itemSides=(o=>function(w){const k=String(w&&w.items||''),t=tick();let v=t.sides.get(k);if(!v){v=o(w);t.sides.set(k,v)}return v})(itemSides);
 function itemStrip(t){return String(t==null?'':t).replace(/\s*[*×]\s*\d+/g,'')}
 itemsX=(o=>function(t){return o(itemStrip(t))})(itemsX);

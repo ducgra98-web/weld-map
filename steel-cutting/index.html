@@ -522,7 +522,7 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
     });
     // tables side by side: a table ends where the next one to its right begins
     tables.forEach(T => tables.forEach(U => { if (U !== T && U.b.x0 > T.b.x0 + 20 && Math.abs(U.hdrY - T.hdrY) < 400) { T.b.x1 = Math.min(T.b.x1, U.b.x0 - 4); const lc = T.cols[T.cols.length - 1]; lc.x1 = Math.min(lc.x1, T.b.x1); } }));
-    const ANCH = allowLetters ? /^(\d{1,3}(\.\d{1,2})?[A-Z]?|[A-Z]{1,3}\d{1,3}(\.\d)?)$/ : /^\d{1,3}(\.\d{1,2})?[A-Z]?$/;
+    const ANCH = toks.some(t => /3D MODEL \(STEP\)|GENERATED FROM 3D MODEL/.test(t.src.s)) ? /^\d{1,4}[A-Z]?$/ /* bản vẽ dựng từ STEP: mục 4 số = tờ + mục */ : allowLetters ? /^(\d{1,3}(\.\d{1,2})?[A-Z]?|[A-Z]{1,3}\d{1,3}(\.\d)?)$/ : /^\d{1,3}(\.\d{1,2})?[A-Z]?$/;
     tables.forEach(T => {
       const { b } = T, inT = t => t.x >= b.x0 && t.x < b.x1 && t.y > T.y0;
       const body = toks.filter(inT);
@@ -4408,6 +4408,7 @@ table.t tr:hover td{background:#20252e}
 <script>window.__JOB_TOOL={id:'steel-cutting',name:'Steel Plate Cutting',openPdf:function(b,n){return handleFiles([new File([b],n,{type:'application/pdf'})])},save:function(){return UI.exportProjectFile()},open:function(f){return UI.importProjectFile(f)},ready:function(){return typeof UI!=='undefined'&&!!UI.importProjectFile}};</script>
 <script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
 <script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
+<script src="../chung/nhan-stp.js?v=ccc4dfb6"></script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.
