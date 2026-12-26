@@ -189,11 +189,17 @@
     });
     solids.forEach(s => { s.color = col.get(s.brep) || null; });
     const solOfRep = (rep, m, out, seen) => { if (seen.has(rep)) return; seen.add(rep); group(rep).forEach(j => { seen.add(j); (repSol.get(j) || []).forEach(s => out.push({ s, m })); (repKids.get(j) || []).forEach(k => solOfRep(k.rep, M.mul(m, k.m), out, new Set(seen))); }); };
+    /* mối hàn ghi sẵn trong STEP: sản phẩm tên "WELD W1…", hình là đường nét, kèm PROPERTY_DEFINITION 'weld data'. Không phải chi tiết nên tách khỏi cây trước khi bóc */
+    const WN = /^WELD[\s_-]+W?(\d+\w*)\b/i, wInfo = new Map(), welds = [];
+    of('PROPERTY_DEFINITION_REPRESENTATION').forEach(e => { const pr = get(e.a[0]), rp = get(e.a[1]); if (!pr || pr.t !== 'PROPERTY_DEFINITION' || !/^weld data$/i.test(pr.a[0] || '') || !rp || !rp.a || !pr.a[2]) return; const pd = pdOf(pr.a[2]), o = {}; (rp.a[1] || []).forEach(r => { const x = get(r); if (x && x.t === 'DESCRIPTIVE_REPRESENTATION_ITEM') o[String(x.a[0]).toUpperCase()] = String(x.a[1] == null ? '' : x.a[1]); }); if (pd) wInfo.set(pd, o); });
+    const wLines = pd => { const rep = pdRep.get(pd), O = []; if (rep == null) return O; group(rep).forEach(i => { const e = get(i); if (!e || !e.a) return; K = ctxOf(e.a[2]); const dig = r => { const x = get(r); if (!x || !x.a) return; if (x.t === 'POLYLINE') O.push(x.a[1].map(pt)); else if (/^GEOMETRIC_(CURVE_)?SET$/.test(x.t)) x.a[1].forEach(dig); }; (e.a[1] || []).forEach(dig); }); return O; };
+    const weldCut = (n, m, top) => { const w = M.mul(m, n.m); n.kids = n.kids.filter(k => { const h = WN.exec(k.name); if (!h || k.kids.length) return true; const d = wInfo.get(k.pd) || {}, t = M.mul(w, k.m); k.solids.forEach(x => { x.s.weld = true; }); welds.push({ w: h[1], id: 'W' + h[1], items: d.ITEM || '', type: d.TYPE || '', size: d.SIZE || '', qty: +d.QTY || 0, sheet: +d.SHEET || 0, src: d.SOURCE || '', solid: k.solids.length > 0, top: top || n.name, lines: wLines(k.pd).map(L => L.map(p => M.pt(t, p))) }); return false; }); n.kids.forEach(k => weldCut(k, w, top || k.name)); };
     const used = new Set();
     const node = (pd, m, depth, trail) => { const rep = pdRep.get(pd), sl = []; if (rep != null) solOfRep(rep, M.id(), sl, new Set()); sl.forEach(x => { used.add(x.s); if (!x.s.name) { x.s.name = pdName.get(pd) || x.s.label; x.s.material = mat.get(pd) || ''; x.s.density = rho.get(pd) || 0; x.s.pd = pd; } }); return { name: pdName.get(pd) || '', pd, m, solids: sl, kids: depth > 30 || trail.indexOf(pd) >= 0 ? [] : (kids.get(pd) || []).map(k => node(k.pd, k.m, depth + 1, trail.concat(pd))) }; };
     let roots = [...pdName.keys()].filter(i => !isKid.has(i)).map(i => node(i, M.id(), 0, [])).filter(function f(n) { return n.solids.length || n.kids.some(f); });
+    roots.forEach(n => weldCut(n, M.id(), ''));
     const rest = solids.filter(s => !used.has(s)); if (rest.length) { rest.forEach((s, i) => { s.name = s.label || 'Khối ' + (i + 1); s.material = ''; s.density = 0; }); roots.push({ name: roots.length ? 'Khối rời' : (fn ? STEP.dec(fn[1]) : 'STEP'), m: M.id(), solids: rest.map(s => ({ s, m: M.id() })), kids: [] }); }
-    return { name: fn ? STEP.dec(fn[1]) : '', schema: sc ? sc[1] : '', origin: (/FILE_NAME\([^;]*?'([^']*ShapeKit[^']*)'/.exec(head) || [])[1] || '', solids, roots, nOcc: nauos.length };
+    return { name: fn ? STEP.dec(fn[1]) : '', schema: sc ? sc[1] : '', origin: (/FILE_NAME\([^;]*?'([^']*ShapeKit[^']*)'/.exec(head) || [])[1] || '', solids: solids.filter(s => !s.weld), welds, roots, nOcc: nauos.length };
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = STEP; else G.STEPR = STEP;
 })(typeof self !== 'undefined' ? self : globalThis);
