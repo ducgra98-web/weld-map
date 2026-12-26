@@ -7,7 +7,7 @@
    bottom-left of the page box). One primitive generator is used for the
    screen overlay (SVG) and the exported PDF (pdf-lib), so both align.
    ========================================================================== */
-const APP_VERSION='2.59.0';
+const APP_VERSION='2.60.0';
 const EMBED_PDF_B64='';
 const PROPOSED=[];
 const EMBED_NAME='JEN-AEC-TP-DFS-0001_0_RADIATOR COOLER BASE DRAWING AM60-7HA.03.pdf';
@@ -313,7 +313,7 @@ function bomCheck(w,slot){slot=slot||1;
 /* ---------------- per-weld QC ---------------- */
 function weldIssues(w){
   const iss=[];
-  if(S.welds.filter(x=>x.id===w.id).length>1)iss.push({lvl:'WARNING',k:1,msg:'Trùng số mối hàn'});
+  if(S.welds.some(x=>x!==w&&x.id===w.id&&!(w.nh&&x.nh===w.nh)))iss.push({lvl:'WARNING',k:1,msg:'Trùng số mối hàn'});
   if(!w.bubble||!w.targets||!w.targets.length)iss.push({lvl:'WARNING',k:2,msg:'Chưa đặt vị trí trên bản vẽ'});
   if(!w.jointType||w.jointType==='TBC')iss.push({lvl:'WARNING',k:3,msg:'Loại mối hàn chưa xác nhận'});
   const wc=wpsCheck(w);

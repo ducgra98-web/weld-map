@@ -14,7 +14,7 @@ function renderNav(){
   const set=(id,t,c)=>{const e=$(id);e.textContent=t;e.className='badge'+(c?' '+c:'')};
   set('nbA',pageCount?pageCount+' tờ':'-',pageCount?'ok':'');
   set('nbB',S.materials.filter(m=>!m.confirmed).length?S.materials.filter(m=>!m.confirmed).length+' VL chưa XN':'OK',S.materials.some(m=>!m.confirmed)?'wr':'ok');
-  set('nbC',S.welds.length+' W',S.welds.length?'ok':'');
+  set('nbC',wCount(S.welds)+' W',S.welds.length?'ok':'');
   set('nbD',per.ENG?per.ENG+' ENG':per.WARNING?per.WARNING+' WARN':S.welds.length?'OK':'-',per.ENG?'bad':per.WARNING?'wr':'ok');
   set('nbE',S.welds.length+' dòng','');
   set('nbF',stLabel(v.overall),v.overall==='ENG'?'bad':v.overall==='WARNING'?'wr':'ok');
@@ -25,7 +25,7 @@ function renderA(){
   renderClrRestore();
   const n=nPages();$('aEmpty').style.display=pageCount?'none':'block';
   $('aFile').textContent=pageCount?`${S.drawing.fileName||'bản vẽ'} · ${pageCount} tờ`:'Chưa mở bản vẽ';
-  $('aStats').textContent=pageCount?`${S.welds.length} mối hàn · ${totPts(S.welds)} điểm`:'';
+  $('aStats').textContent=pageCount?`${wCount(S.welds)} mối hàn · ${totPts(S.welds)} ${posOn()?'POS':'điểm'}`:'';
   $('aTbl').querySelector('tbody').innerHTML=!pageCount?'':Array.from({length:nPages()},(_,i)=>{const s=i+1,ws=S.welds.filter(w=>w.sheet===s),ps=pageSizes[s]||pageSizes[extraTplPage(s)]||{},t=S.tables[s]||{show:false,scope:'sheet'};
     const fmt=ps.w?(Math.abs(ps.w-1191)<3&&Math.abs(ps.h-842)<3?'A3 ngang':'')+` (${Math.round(ps.w)}×${Math.round(ps.h)} pt)`:'';
     return `<tr data-s="${s}" class="${s===curSheet?'sel':''}"${aShDeleted(s)?' style="opacity:.45"':''}><td><b>${s} / ${n}</b></td><td>${esc(sheetName(s)||'-')}</td><td>${fmt}</td><td class="r">${ws.length}</td><td class="r">${totPts(ws)}</td>
@@ -267,13 +267,13 @@ let eSheet='';
 function renderE(){
   $('eSheet').innerHTML=opt(Array.from({length:nPages()},(_,i)=>[i+1,'Tờ '+(i+1)+' / '+nPages()]),eSheet,'Tất cả');
   const rows=wmRows(eSheet?'sheet':'all',eSheet);const ws=rows.map(r=>r.w);
-  $('eStats').textContent=`${rows.length} mối hàn · ${totPts(ws)} điểm`;
+  $('eStats').textContent=`${wCount(ws)} mối hàn · ${totPts(ws)} ${posOn()?'POS':'điểm'}`;
   $('eHost').innerHTML=`<table class="wm" id="eTbl"><thead><tr><th rowspan="2">Item</th><th rowspan="2">Weld<br>No.</th><th rowspan="2">Weld<br>Type</th><th rowspan="2">WPS</th><th colspan="5">NDT</th><th rowspan="2">Sheet No</th><th rowspan="2">Remark</th></tr><tr><th>VT</th><th>MT</th><th>PT</th><th>RT</th><th>UT</th></tr></thead>
   <tbody>${rows.map(r=>`<tr data-uid="${r.w.uid}" class="${r.w.uid===selUid?'sel':''}">${r.cells.map((c,i)=>`<td class="${i===0||i===3?'l':''} ${(i===3&&/TBC/.test(c))||(i===2&&c==='TBC')?'tbc':''}">${i===1?'<b>'+esc(c)+'</b>':esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
   ${rows.length?'':'<div class="empty">Chưa có mối hàn. Đánh dấu ở bước C.</div>'}`;
   const card=(t,m)=>`<div class="card"><h4>${t}</h4><table class="mini">${m.map(r=>`<tr><td>${esc(r[0])}</td><td class="r">${r[1].n} W</td><td class="r">${r[1].p} pt</td></tr>`).join('')}</table></div>`;
   const cb=fn=>{const m=new Map();ws.forEach(w=>{const k=fn(w),o=m.get(k)||{n:0,p:0};o.n++;o.p+=(+w.qty||0);m.set(k,o)});return [...m.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),undefined,{numeric:true}))};
-  $('eCards').innerHTML=`<div class="card"><h4>Tổng</h4><div class="big">${rows.length}</div><div class="small muted">weld No.</div><div class="big" style="font-size:18px">${totPts(ws)}</div><div class="small muted">points</div></div>`+card('Theo Weld Type',cb(w=>weldTypeCode(w.jointType)))+card('Theo WPS',cb(w=>wpsLabel(w)?wpsShort(wpsLabel(w)):'WPS TBC'))+card('Theo tờ',cb(w=>'Sheet '+w.sheet+' OF '+nPages()));
+  $('eCards').innerHTML=`<div class="card"><h4>Tổng</h4><div class="big">${wCount(ws)}</div><div class="small muted">weld No.</div><div class="big" style="font-size:18px">${totPts(ws)}</div><div class="small muted">${posOn()?'POS':'points'}</div></div>`+card('Theo Weld Type',cb(w=>weldTypeCode(w.jointType)))+card('Theo WPS',cb(w=>wpsLabel(w)?wpsShort(wpsLabel(w)):'WPS TBC'))+card('Theo tờ',cb(w=>'Sheet '+w.sheet+' OF '+nPages()));
 }
 
 /* ---------------- F. export page ---------------- */
@@ -286,5 +286,5 @@ function renderF(){
   $('fState').innerHTML=`<span class="chip s-${v.overall}">${v.overall==='ENG'?'ENGINEERING CONFIRMATION REQUIRED':v.overall}</span>`;
   $('fVal').innerHTML=`<div>${per.COMPLETE} COMPLETE · ${per.WARNING} WARNING</div>
    <table class="mini" style="margin-top:6px">${v.res.filter(r=>r.lvl!=='COMPLETE').map(r=>`<tr><td>${esc(r.t)}</td><td><span class="chip s-${r.lvl}">${stLabel(r.lvl)}</span></td><td class="msg mono">${esc(r.hits.join(', '))}</td></tr>`).join('')||'<tr><td>Không có lỗi.</td></tr>'}</table><p class="muted">Kiểm tra chỉ báo lỗi, không sửa dữ liệu. Vẫn xuất được khi còn lỗi.</p>`;
-  $('fStat').innerHTML=`<div>${S.welds.length} weld No. · ${totPts(S.welds)} points</div>`+Array.from({length:nPages()},(_,i)=>{const ws=S.welds.filter(w=>w.sheet===i+1);return `<div>Tờ ${i+1}: ${ws.length} W / ${totPts(ws)} điểm</div>`}).join('')+`<div class="muted" style="margin-top:6px">Bản vẽ: ${esc(S.drawing.no)} Rev.${esc(S.drawing.rev)} · WM: ${esc(S.weldMap.no)} Rev.${esc(S.weldMap.rev)}</div>`;
+  $('fStat').innerHTML=`<div>${wCount(S.welds)} weld No. · ${totPts(S.welds)} ${posOn()?'POS':'points'}</div>`+Array.from({length:nPages()},(_,i)=>{const ws=S.welds.filter(w=>w.sheet===i+1);return `<div>Tờ ${i+1}: ${ws.length} W / ${totPts(ws)} điểm</div>`}).join('')+`<div class="muted" style="margin-top:6px">Bản vẽ: ${esc(S.drawing.no)} Rev.${esc(S.drawing.rev)} · WM: ${esc(S.weldMap.no)} Rev.${esc(S.weldMap.rev)}</div>`;
 }

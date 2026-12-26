@@ -105,7 +105,7 @@ async function importDxfFile(file,opt){opt=opt||{};
       per[m2.s].push({t:'T',ly:it.ly,c:st.c,w:0,s:true,f:null,s2:it.s,x:r2(q.x),y:r2(q.y),h:r2(h/k),rot,wf:+wf.toFixed(3)})}}
   /* ---- weld marks ---- */
   const byId=new Map(S.welds.map(w=>[String(w.id),w])),found=new Map(),unknown=[],dup=[];
-  welds.forEach(t=>{const w=byId.get(t.id);if(!w){if(/^[A-Za-z]{1,4}-?\d+[A-Za-z]?$/.test(t.id))unknown.push(t.id);return}if(found.has(w.uid)){dup.push(t.id);return}found.set(w.uid,{w,t})});
+  welds.forEach(t=>{const cung=S.welds.filter(x=>x.nh&&String(x.id)===t.id&&!found.has(x.uid)),ms=cung.length?sheetAt(t.X):null,w=ms&&(cung.find(x=>x.sheet===ms.s)||cung[0])||byId.get(t.id);if(!w){if(/^[A-Za-z]{1,4}-?\d+[A-Za-z]?$/.test(t.id))unknown.push(t.id);return}if(found.has(w.uid)){dup.push(t.id);return}found.set(w.uid,{w,t})});
   const newPos=new Map();found.forEach(({w,t})=>{const m=sheetAt(t.X),q=toLoc(t.X,t.Y,m),fs=boxSize(w).fs;newPos.set(w.uid,{w,s:m.s,b:{x:r2(q.x),y:r2(q.y+fs*0.36)},T:[]})});
   const orphan=[];
   arrows.forEach(a=>{let best=null,bd=1e18;const tol=12*k;

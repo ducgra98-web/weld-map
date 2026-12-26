@@ -275,7 +275,7 @@ table.mini{border-collapse:collapse;width:100%;font-size:12px}table.mini th,tabl
 .kj-job{border:1px solid var(--bd);border-radius:6px;padding:8px;margin-bottom:8px}.kj-job.cur{border-color:var(--pri);background:#f6f9fe}.kj-f{display:block;width:100%;text-align:left;margin-top:4px}.tag{background:var(--pri);color:#fff;border-radius:3px;padding:0 5px;font-size:11px}
 #toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:60}.toast{background:#1d2733;color:#fff;padding:8px 12px;border-radius:6px;max-width:420px;box-shadow:0 2px 8px #0003}.toast.ok{background:var(--ok)}.toast.warn{background:var(--warn)}.toast.err{background:var(--err)}
 </style></head><body>
-<header><a id="htHome" href="../" style="display:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><b>▦ HEAT TRACE</b><small>Request FU/VS &amp; Material Trace từ Weld Map + Cutting Plate · v1.3.0</small><div id="progWrap"><div id="prog"></div></div><span id="progMsg"></span></header><script>if(/^https?:/.test(location.protocol))document.getElementById("htHome").style.display="inline-block";</script>
+<header><a id="htHome" href="../" style="display:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><b>▦ HEAT TRACE</b><small>Request FU/VS &amp; Material Trace từ Weld Map + Cutting Plate · v1.3.1</small><div id="progWrap"><div id="prog"></div></div><span id="progMsg"></span></header><script>if(/^https?:/.test(location.protocol))document.getElementById("htHome").style.display="inline-block";</script>
 <main>
 <div class="grid2">
  <div class="card"><h3><span class="step" id="s1">1</span>Weld Map (.json)</h3>
@@ -771,7 +771,10 @@ function reqNdt(w){const v=x=>{x=String(x==null?'':x).trim();return /^[-–]?$/.
 function reqTk(sd,w){const L=sd.slice(0,2).map(x=>x.t||'');const T=String(w.thk||'').replace(/\(.*$/,'').split('/').map(x=>x.trim().replace(/\s+/g,'')).map(x=>/\d/.test(x)&&!/\?/.test(x)?x:'');
   if(!L.some(Boolean)&&!T.some(Boolean))return ['',''];if(L.length<2)return T.length>=2?T.slice(0,2):[L[0]||T[0]||'',''];
   return L.map((t,i)=>{if(t)return t;const o=L[1-i];const j=T.length<2?i:o&&T[1-i]!==o&&T[i]===o?1-i:i;return T[j]||''})}
-function reqX(w){const T=S.trace;return (T.wx||{})[reqNoOf()+'|'+w.id]||{}}
+/* một W có ở nhiều tờ (Bóc 3D gom cùng profile): chữ sửa tay ghi riêng từng dòng */
+function reqWK(w){return S.welds.some(x=>x!==w&&x.id===w.id)?w.id+'#'+w.uid:w.id}
+function reqX(w){const T=S.trace,W=T.wx||{};return W[reqNoOf()+'|'+reqWK(w)]||W[reqNoOf()+'|'+w.id]||{}}
+function reqNJ(L){return new Set(L.map(w=>w.nh?w.id+'#'+w.nh:w.uid)).size}
 function trWeldRows(sheet,A){A=A||trAlloc();const T=S.trace;const list=sortWelds(S.welds.filter(w=>!sheet||w.sheet===+sheet));
   const heatOf=(item,sh)=>{const b=bomRowX(item,sh);if(!b)return {h:'',b:null};const a=A.res.get(trBKey(b));return {h:trHeatTxt(a),b,a}};
   return list.map(w=>{const sides=trSideItems(w);const sd=sides.map(items=>{const r=items.map(i=>heatOf(i,w.sheet));
@@ -798,10 +801,10 @@ async function exportReqFuVs(){try{trEnsure();const T=S.trace;if(!S.welds.length
   const wd=(i,a,b)=>Math.min(b,Math.max(a,...rows.map(r=>String(r.cells[i]==null?'':r.cells[i]).length*1.05+2))),cols=[18,18,6,9,8,6,9,11,8,12,9,18,16,15,15,12,10,10,12,8,8,8,14];[[0,18,34],[1,18,40],[10,9,16],[11,18,34],[12,16,34],[20,8,20],[21,8,20],[22,14,34]].forEach(([i,a,b])=>cols[i]=wd(i,a,b));const hs={0:22,4:42};
   rows.forEach(r=>{const n=Math.max(...[0,1,11,12,22].map(i=>Math.ceil((String(r.cells[i]||'').length*1.05+1)/cols[i])));if(n>1)hs[R.length]=14*n;R.push(r.cells.map((c,i)=>({v:c,s:(i>=13&&i<=15&&!c&&i<15)?XS.red:i===0||i===12||i===22?(n>1?XS.wrap:XS.txt):XS.ctr})))});
   const totLen=rows.reduce((a,r)=>a+(typeof r.cells[9]==='number'?r.cells[9]:0),0);
-  R.push([]);R.push([{v:`TOTAL: ${rows.length} JOINT / ${rows.reduce((a,r)=>a+(+r.cells[5]||0),0)} POS / ${trR(totLen,0)} mm`,s:XS.bold}]);
+  R.push([]);R.push([{v:`TOTAL: ${reqNJ(rows.map(r=>r.w))} JOINT / ${rows.reduce((a,r)=>a+(+r.cells[5]||0),0)} POS / ${trR(totLen,0)} mm`,s:XS.bold}]);
   const miss=rows.filter(r=>r.missing).length;if(miss)R.push([{v:`${miss} mối hàn chưa đủ heat no (ô HN trống): kiểm tra MR / chọn tay ở bảng Heat theo item.`,s:XS.sub}]);
   if(rows.some(r=>/\d/.test(r.cells[20])))R.push([{v:'Visual, MT/PT, UT: % NDT ghi trong Weld Map; "-" = không yêu cầu; cột MT/PT không ghi chữ là MT.',s:XS.sub}]);
-  const lk=rows.filter(r=>reqLack(r));if(lk.length)R.push([{v:'Chưa đủ độ dày / chiều dài / % NDT: '+lk.map(r=>r.w.id).join(', '),s:XS.sub}]);
+  const lk=rows.filter(r=>reqLack(r));if(lk.length)R.push([{v:'Chưa đủ độ dày / chiều dài / % NDT: '+[...new Set(lk.map(r=>r.w.id+(r.w.nh?' (tờ '+r.w.sheet+')':'')))].join(', '),s:XS.sub}]);
   R.push([]);R.push([{v:'Requested by (Production)',s:XS.bold},'','','','',{v:'QC',s:XS.bold},'','','','','',{v:'Client / Third party',s:XS.bold}]);
   R.push([{v:'Name / Sign / Date:'},'','','','',{v:'Name / Sign / Date:'},'','','','','',{v:'Name / Sign / Date:'}]);
   R.push([{v:`Generated: ${new Date().toISOString().slice(0,10)} (Heat Trace ${HT_VERSION}) – HN1/HN2/HN3 = heat no của item phía 1/2/3 theo ô Item, chia từ MR.`,s:XS.sub}]);
@@ -1446,7 +1449,7 @@ async function mrKhoChoose(G,src,sheet){
   refreshAll();toast(`Đã lấy ${lots.length} lô, ${heats} heat no của Job ${v.keys.join(', ')} từ ${src.name}${unk?` · ${unk} lô chưa nhận ra quy cách (phụ kiện, bu lông…)`:''}`,'ok',8000)}
 </script>
 <script>/* ================= HEAT TRACE – giao diện ================= */
-const HT_VERSION='1.3.0';
+const HT_VERSION='1.3.1';
 let S={drawing:{no:'',rev:'',title:'',pages:1},weldMap:{},bom:[],welds:[],profiles:[],pipes:[],delSheets:[],extraSheets:[],mr:[],trace:null};
 const HT={wm:null,wmSrc:'',plate:null,plateSrc:'',nestErr:[]};
 const $=id=>document.getElementById(id);
@@ -1565,8 +1568,8 @@ function render(){const T=trEnsure();const A=trAlloc();const NI=A.nest;
   // 6. xuất
   const rr=S.welds.length?trWeldRows(T.reqSheet?+T.reqSheet:null,A):[];
   const LK=rr.filter(r=>Object.values(r.lack).some(Boolean));$('lkCard').style.display=LK.length?'':'none';$('lkInfo').textContent=LK.length?`${LK.filter(reqLack).length} mối còn thiếu`:'';
-  const li=(r,k,ph)=>r.lack[k]?`<input data-lk="${k}" data-w="${esc(r.w.id)}" value="${esc(r.X[k]||'')}" placeholder="${ph}" style="width:70px">`:'';
-  $('lkTbl').innerHTML=LK.length?`<table class="mini"><thead><tr><th>Mối</th><th>Tờ</th><th>Item</th><th>Tk. (mm)</th><th>Độ dày phía 1</th><th>Độ dày phía 2</th><th>Size / Length (mm)</th><th>Visual</th><th>MT/PT</th><th>UT</th></tr></thead><tbody>${LK.map(r=>`<tr><td><b>${esc(r.w.id)}</b></td><td>${esc(r.cells[3])}</td><td>${esc(r.cells[22])}</td><td>${esc(r.cells[10])}</td><td>${li(r,'t0','mm')}</td><td>${li(r,'t1','mm')}</td><td>${li(r,'len','mm')}</td>${['n0','n1','n2'].map(k=>'<td>'+(r.lack.n0?`<input data-lk="${k}" data-w="${esc(r.w.id)}" value="${esc(r.X[k]||'')}" placeholder="%" style="width:60px">`:esc(r.cells[19+(+k[1])]))+'</td>').join('')}</tr>`).join('')}</tbody></table>`:'';const miss=rr.filter(r=>r.missing).length;
+  const li=(r,k,ph)=>r.lack[k]?`<input data-lk="${k}" data-w="${esc(reqWK(r.w))}" value="${esc(r.X[k]||'')}" placeholder="${ph}" style="width:70px">`:'';
+  $('lkTbl').innerHTML=LK.length?`<table class="mini"><thead><tr><th>Mối</th><th>Tờ</th><th>Item</th><th>Tk. (mm)</th><th>Độ dày phía 1</th><th>Độ dày phía 2</th><th>Size / Length (mm)</th><th>Visual</th><th>MT/PT</th><th>UT</th></tr></thead><tbody>${LK.map(r=>`<tr><td><b>${esc(r.w.id)}</b></td><td>${esc(r.cells[3])}</td><td>${esc(r.cells[22])}</td><td>${esc(r.cells[10])}</td><td>${li(r,'t0','mm')}</td><td>${li(r,'t1','mm')}</td><td>${li(r,'len','mm')}</td>${['n0','n1','n2'].map(k=>'<td>'+(r.lack.n0?`<input data-lk="${k}" data-w="${esc(reqWK(r.w))}" value="${esc(r.X[k]||'')}" placeholder="%" style="width:60px">`:esc(r.cells[19+(+k[1])]))+'</td>').join('')}</tr>`).join('')}</tbody></table>`:'';const miss=rr.filter(r=>r.missing).length;
   $('outInfo').textContent=`${rr.length} mối hàn${miss?' · '+miss+' thiếu heat no':''} · ${nOk}/${A.items.length} item có heat`;
   $('bReq').disabled=!S.welds.length;$('bTrace').disabled=!S.bom.length;
   ['s1','s2','s3'].forEach((id,i)=>$(id).classList.toggle('ok',[!!HT.wm,!!N,!!S.mr.length][i]))}

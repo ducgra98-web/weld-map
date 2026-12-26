@@ -22,7 +22,7 @@ function annoPrims(w,opt){
   });
   P.push({t:'rect',x:b.x-hw,y:b.y-hh,w:bw,h:bh,c:col,w2:lw*1.15,fill:'#ffffff',role:'box'});
   P.push({t:'text',x:b.x,y:b.y-fs*0.36,s:String(w.id||'?'),size:fs,bold:true,anchor:'middle',c:col});
-  const under=[];if(st.showPts)under.push('('+(+w.qty||1)+'Point)');if(w.groupType==='Typical group'||(w.symbol&&w.symbol.typ))under.push('TYP');
+  const under=[];if(st.showPts)under.push('('+(+w.qty||1)+(posOn()?' POS)':'Point)'));if(w.groupType==='Typical group'||(w.symbol&&w.symbol.typ))under.push('TYP');
   if(under.length)P.push({t:'text',x:b.x,y:b.y-hh-6.2*k,s:under.join(' '),size:5.8*k,anchor:'middle',c:col});
   const sy=w.symbol||{};
   if(st.showSymbols&&sy.kind&&sy.kind!=='none'){

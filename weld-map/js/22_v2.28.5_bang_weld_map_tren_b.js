@@ -17,7 +17,8 @@ function wrapTxt(s,size,maxW,bold){s=String(s==null?'':s);const out=[];
 function tblCellTxt(t,r,i){const o=t&&t.ov&&t.ov[r.w.uid];return o&&o[i]!=null&&o[i]!==''?String(o[i]):String(r.cells[i]==null?'':r.cells[i])}
 function tblLayout(sheet){const t=S.tables[sheet],G=tblG(t),rows=wmRows(t.scope,sheet),lh=G.fs*1.18,pad=1.2*G.k;
   const R=rows.map(r=>{const lines=r.cells.map((_,i)=>wrapTxt(tblCellTxt(t,r,i),G.fs,G.cols[i]-2*pad,i===1));const n=Math.max(...lines.map(l=>l.length));return {r,lines,h:Math.max(G.rh,G.rh+(n-1)*lh)}});
-  const al=t.rng?wmRows('all'):rows,tot=`TOTAL: ${al.length} WELD No. / ${al.reduce((a,r)=>a+(+r.w.qty||0),0)} POINTS. NDT AS PER APPROVED ITP (BLANK = NOT ENTERED). TBC = TO BE CONFIRMED.`;
+  R.forEach((x,i)=>{const p=R[i-1];x.noi=!!(p&&x.r.w.nh&&p.r.w.nh===x.r.w.nh);if(!x.noi)return;let a=i-1;while(R[a].noi)a--;const o=c=>tblCellTxt(t,R[a].r,c)===tblCellTxt(t,x.r,c);x.gop=[1,2,3,4,5,6,7,8].filter(o)}); // các tờ của cùng một W: ô W, kiểu, WPS, NDT viết một lần
+  const al=t.rng?wmRows('all'):rows,tot=`TOTAL: ${wCount(al.map(r=>r.w))} WELD No. / ${al.reduce((a,r)=>a+(+r.w.qty||0),0)} ${posOn()?'POS':'POINTS'}. NDT AS PER APPROVED ITP (BLANK = NOT ENTERED). TBC = TO BE CONFIRMED.`;
   const totL=wrapTxt(tot,G.fs*0.95,G.W-6*G.k,false),totH=Math.max(G.rh,G.rh+(totL.length-1)*G.fs*0.95*1.18);
   const body=R.length?R.reduce((a,x)=>a+x.h,0):G.rh;return {t,G,R,lh,totL,totH,H:G.th+G.hh+body+totH}}
 function tableSize(sheet){const t=S.tables[sheet];if(!t)return {w:0,h:0};const L=tblLayout(sheet);return {w:L.G.W,h:L.H}}
@@ -29,10 +30,10 @@ function tablePrims(sheet,force){
   let y=y0-G.th;P.push({t:'line',x1:x0,y1:y,x2:x0+W,y2:y,w:0.6,c});
   let x=x0;WM_COLS.forEach((col,ci)=>{const Ls=col[0].split('\n'),cw=G.cols[ci];Ls.forEach((s,i)=>P.push({t:'text',x:x+cw/2,y:y-(Ls.length===1?mid(G.hh):G.hh/2-fs*0.575+fs*0.35+i*fs*1.15),s,size:fs,bold:true,anchor:'middle',c,maxW:cw-1}));x+=cw});
   y-=G.hh;P.push({t:'line',x1:x0,y1:y,x2:x0+W,y2:y,w:0.6,c});
-  L.R.forEach(row=>{x=x0;row.lines.forEach((ls,i)=>{const cw=G.cols[i],n=ls.length,s0=tblCellTxt(t,row.r,i);
+  L.R.forEach((row,ri)=>{x=x0;const sau=L.R[ri+1],hg=i=>{let h=row.h;for(let j=ri+1;j<L.R.length&&L.R[j].noi&&L.R[j].gop.includes(i);j++)h+=L.R[j].h;return h};row.lines.forEach((ls,i)=>{const cw=G.cols[i],n=ls.length,s0=tblCellTxt(t,row.r,i);if(row.noi&&row.gop.includes(i)){x+=cw;return}const hh=hg(i);const nh=row.r.w.nh,q=i===1&&nh&&posOn()&&hh>fs*2.5&&n===1?S.welds.reduce((a,w)=>a+(w.nh===nh?+w.qty||1:0),0):0;if(q){P.push({t:'text',x:x+cw/2,y:y-hh/2-fs*0.95,s:q+' POS',size:fs*0.82,anchor:'middle',c,maxW:cw-1});P.push({t:'text',x:x+cw/2,y:y-hh/2+fs*0.15,s:s0,size:fs,bold:true,anchor:'middle',c,maxW:cw-1});x+=cw;return}
       const red=(i===3&&/TBC/.test(s0))||(i===2&&s0==='TBC');
-      ls.forEach((s,j)=>P.push({t:'text',x:x+cw/2,y:y-(row.h-n*L.lh)/2-j*L.lh-(L.lh/2+fs*0.35),s,size:fs,bold:i===1,anchor:'middle',c:red?'#b0122b':c,maxW:cw-1}));x+=cw});
-    y-=row.h;P.push({t:'line',x1:x0,y1:y,x2:x0+W,y2:y,w:0.3,c})});
+      ls.forEach((s,j)=>P.push({t:'text',x:x+cw/2,y:y-(hh-n*L.lh)/2-j*L.lh-(L.lh/2+fs*0.35),s,size:fs,bold:i===1,anchor:'middle',c:red?'#b0122b':c,maxW:cw-1}));x+=cw});
+    y-=row.h;if(sau&&sau.noi&&sau.gop.length){let xs=null,cx=x0;G.cols.forEach((cw,i)=>{const g=sau.gop.includes(i);if(!g&&xs==null)xs=cx;if(g&&xs!=null){P.push({t:'line',x1:xs,y1:y,x2:cx,y2:y,w:0.3,c});xs=null}cx+=cw});if(xs!=null)P.push({t:'line',x1:xs,y1:y,x2:cx,y2:y,w:0.3,c})}else P.push({t:'line',x1:x0,y1:y,x2:x0+W,y2:y,w:0.3,c})});
   if(!L.R.length){P.push({t:'text',x:x0+W/2,y:y-mid(G.rh),s:'(no welds)',size:fs,anchor:'middle',c});y-=G.rh;P.push({t:'line',x1:x0,y1:y,x2:x0+W,y2:y,w:0.3,c})}
   const yb=y;const f2=fs*0.95,l2=f2*1.18;L.totL.forEach((s,j)=>P.push({t:'text',x:x0+3*k,y:yb-(L.totH-L.totL.length*l2)/2-j*l2-(l2/2+f2*0.35),s,size:f2,anchor:'start',c,maxW:W-4*k}));
   x=x0;G.cols.forEach((cw,i)=>{if(i)P.push({t:'line',x1:x,y1:y0-G.th,x2:x,y2:yb,w:0.4,c});x+=cw});

@@ -69,11 +69,11 @@ function summaryPages(doc,F,FB){
   if(!rows.length){T('(no welds)',x0+4,y-RH+4);y-=RH}
   const tp=totPts(rows.map(r=>r.w));y-=14;
   if(y<M+80){header()}
-  T(`TOTAL: ${rows.length} WELD No. / ${tp} WELD POINTS`,x0,y,{b:1,s:8.5});y-=12;
-  const cnt=fn=>{const m=new Map();rows.forEach(r=>{const k=fn(r.w);m.set(k,(m.get(k)||0)+(+r.w.qty||0))});return [...m.entries()].map(e=>e[0]+': '+e[1]+' pts').join('   ')};
+  T(`TOTAL: ${wCount(rows.map(r=>r.w))} WELD No. / ${tp} ${posOn()?'POS':'WELD POINTS'}`,x0,y,{b:1,s:8.5});y-=12;
+  const cnt=fn=>{const m=new Map();rows.forEach(r=>{const k=fn(r.w);m.set(k,(m.get(k)||0)+(+r.w.qty||0))});return [...m.entries()].map(e=>e[0]+': '+e[1]+(posOn()?' POS':' pts')).join('   ')};
   T('BY WELD TYPE - '+cnt(w=>weldTypeCode(w.jointType)),x0,y,{s:7.5,mw:TW});y-=10;
   T('BY SHEET - '+cnt(w=>'SHEET '+w.sheet),x0,y,{s:7.5,mw:TW});y-=12;
-  const notes=['NDT extents are as entered by the user per the approved project ITP; blank = not entered. Nothing is pre-filled by the tool.','WPS "TBC" = WPS not yet assigned.','Remark = number of weld points identified by the Weld No. (shown as "(nPoint)" under the box on the drawing).'].concat(S.weldMap.notes?['NOTE: '+S.weldMap.notes]:[]);
+  const notes=['NDT extents are as entered by the user per the approved project ITP; blank = not entered. Nothing is pre-filled by the tool.','WPS "TBC" = WPS not yet assigned.',posOn()?'Remark = number of POS (weld positions) of the Weld No. on that sheet, shown as "(n POS)" under the box on the drawing. One Weld No. = same profile pair and same weld type.':'Remark = number of weld points identified by the Weld No. (shown as "(nPoint)" under the box on the drawing).'].concat(S.weldMap.notes?['NOTE: '+S.weldMap.notes]:[]);
   notes.forEach(n=>{const words=winAnsi(F,n).split(/\s+/);let line='';words.forEach(wd=>{const t=line?line+' '+wd:wd;if(F.widthOfTextAtSize(t,7.5)>TW){if(y<M+10)header();T(line,x0,y,{s:7.5,c:'#333333'});y-=9.5;line=wd}else line=t});if(line){if(y<M+10)header();T(line,x0,y,{s:7.5,c:'#333333'});y-=9.5}});
   pagesOut.forEach((p,i)=>{const t=`WELD MAP TABLE  ${i+1} OF ${pagesOut.length}`;p.drawText(t,{x:W-M-F.widthOfTextAtSize(t,7.5),y:M-4,size:7.5,font:F,color:hexRgb('#333333')})});
 }
@@ -137,19 +137,19 @@ async function exportXlsx(sheetFilter){
   R.push([{v:'',s:H},{v:'',s:H},{v:'',s:H},{v:'',s:H},{v:'VT',s:H},{v:'MT',s:H},{v:'PT',s:H},{v:'RT',s:H},{v:'UT',s:H},{v:'',s:H},{v:'',s:H}]);
   rows.forEach(r=>R.push(r.cells.map((c,i)=>({v:c,s:(i===3&&/TBC/.test(c))||(i===2&&c==='TBC')?XS.red:i===1?XS.ctrb:i===0||i===3?XS.txt:XS.ctr}))));
   const tp=totPts(rows.map(r=>r.w));
-  R.push([]);R.push([{v:`TOTAL: ${rows.length} WELD No. / ${tp} WELD POINTS`,s:XS.bold}]);
-  ['NDT extents as entered per the approved project ITP; blank = not entered (not pre-filled by the tool).','WPS "TBC" = WPS not yet assigned or its applicability to the base material not yet confirmed.','Remark = number of weld points identified by the Weld No.'].concat(S.weldMap.notes?['NOTE: '+S.weldMap.notes]:[]).forEach(n=>R.push([{v:n,s:XS.sub}]));
+  R.push([]);R.push([{v:`TOTAL: ${wCount(rows.map(r=>r.w))} WELD No. / ${tp} ${posOn()?'POS':'WELD POINTS'}`,s:XS.bold}]);
+  ['NDT extents as entered per the approved project ITP; blank = not entered (not pre-filled by the tool).','WPS "TBC" = WPS not yet assigned or its applicability to the base material not yet confirmed.',posOn()?'Remark = number of POS (weld positions) of the Weld No. on that sheet. One Weld No. = same profile pair and same weld type. Each POS is listed in sheet POS.':'Remark = number of weld points identified by the Weld No.'].concat(S.weldMap.notes?['NOTE: '+S.weldMap.notes]:[]).forEach(n=>R.push([{v:n,s:XS.sub}]));
   R.push([{v:`Generated: ${new Date().toISOString().slice(0,10)} (JEN-AEC-TP Weld Map Generator ${APP_VERSION})`,s:XS.sub}]);
   const merges=['A1:K1','A2:K2','A3:A4','B3:B4','C3:C4','D3:D4','E3:I3','J3:J4','K3:K4'];
   const reg=registerRows();
   const regSheet={name:'REGISTER',cols:[5,9,9,14,40,22,14,9,12,9,24,10,20,8,8,12,14,14,12,10,26,18,9,20,7,7,7,7,7,22,60,9,50,10,60,7,9,9],freeze:2,
     rows:[reg.head.map(h=>({v:h,s:H}))].concat(reg.rows.map(r=>r.map((c,i)=>({v:c,s:[4,30,32,34].includes(i)?XS.wrap:XS.txt}))))};
-  const cnt=fn=>{const m=new Map();S.welds.forEach(w=>{const k=fn(w),o=m.get(k)||{n:0,p:0};o.n++;o.p+=(+w.qty||0);m.set(k,o)});return [...m.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),undefined,{numeric:true}))};
+  const cnt=fn=>{const m=new Map();S.welds.forEach(w=>{const k=fn(w),o=m.get(k)||{n:0,p:0,s:new Set()};o.s.add(nhKey(w));o.n=o.s.size;o.p+=(+w.qty||0);m.set(k,o)});return [...m.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),undefined,{numeric:true}))};
   const SR=[[{v:'WELD MAP SUMMARY',s:XS.title}],[{v:`Base drawing: ${S.drawing.no}   Rev. ${S.drawing.rev}`}],[]];
-  [['By sheet',cnt(w=>'Sheet '+shOf(w.sheet))],['By weld type',cnt(w=>weldTypeCode(w.jointType))],['By WPS',cnt(w=>wpsLabel(w)||'WPS TO BE CONFIRMED')],['By QC status',cnt(w=>{const s=weldStatus(w);return s==='ENG'?'ENGINEERING CONFIRMATION REQUIRED':s})]].forEach(([t,m])=>{
-    SR.push([{v:t,s:H},{v:'Weld No.',s:H},{v:'Points',s:H}]);m.forEach(e=>SR.push([{v:e[0],s:XS.txt},{v:e[1].n,s:XS.ctr},{v:e[1].p,s:XS.ctr}]));SR.push([])});
-  SR.push([{v:'TOTAL',s:XS.ctrb},{v:S.welds.length,s:XS.ctrb},{v:totPts(S.welds),s:XS.ctrb}]);
-  const blob=await makeXlsx([{name:'WELD MAP',sel:true,cols:[16,9,10,30,7,7,7,7,7,11,12],freeze:5,merges,rows:R,heights:{0:22},printTitles:'3:$4'},regSheet,{name:'SUMMARY',cols:[40,12,12],rows:SR},profXlsxSheet(H,XS),wtXlsxSheet(H,XS)]);
+  [['By sheet',cnt(w=>'Sheet '+shOf(w.sheet))],...(posOn()?[['By weld No. (same profile pair, same weld type)',cnt(w=>w.id)]]:[]),['By weld type',cnt(w=>weldTypeCode(w.jointType))],['By WPS',cnt(w=>wpsLabel(w)||'WPS TO BE CONFIRMED')],['By QC status',cnt(w=>{const s=weldStatus(w);return s==='ENG'?'ENGINEERING CONFIRMATION REQUIRED':s})]].forEach(([t,m])=>{
+    SR.push([{v:t,s:H},{v:'Weld No.',s:H},{v:posOn()?'POS':'Points',s:H}]);m.forEach(e=>SR.push([{v:e[0],s:XS.txt},{v:e[1].n,s:XS.ctr},{v:e[1].p,s:XS.ctr}]));SR.push([])});
+  SR.push([{v:'TOTAL',s:XS.ctrb},{v:wCount(S.welds),s:XS.ctrb},{v:totPts(S.welds),s:XS.ctrb}]);
+  const blob=await makeXlsx([{name:'WELD MAP',sel:true,cols:[16,9,10,30,7,7,7,7,7,11,12],freeze:5,merges,rows:R,heights:{0:22},printTitles:'3:$4'},regSheet,{name:'SUMMARY',cols:[40,12,12],rows:SR},...(posOn()?[posXlsxSheet(H,XS)]:[]),profXlsxSheet(H,XS),wtXlsxSheet(H,XS)]);
   const name=`${fileBase()}_WELD_MAP${sheetFilter?'_SH'+sheetFilter:''}.xlsx`;download(blob,name);prog(0,'Đã xuất Excel');toast('Đã xuất Excel: '+name,'ok',5000);return blob;
   }catch(e){console.error(e);prog(0,'Lỗi');toast('Xuất Excel lỗi: '+(e.message||e),'err',8000)}
 }
