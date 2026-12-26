@@ -193,6 +193,10 @@ function blankWeld(sheet,target){
 function blankWeldShape(){const w=blankWeld(1,null);w.id='';return w}
 function wpsShort(no){return String(no||'').replace('AL-5627-WPS-','')}
 function wpsLabel(w){if(!w.wps)return '';return w.wps2?w.wps+'/'+wpsShort(w.wps2):w.wps}
+/* v2.60: W gom từ Bóc 3D, xem 56_v2.60_gom_w_pos.js */
+function posOn(){return !!(S.weldMap&&S.weldMap.pos)}
+function nhKey(w){return w.nh?w.id+'\u0001'+w.nh:'u'+w.uid}
+function wCount(L){return new Set((L||[]).map(nhKey)).size}
 function ptsText(q){q=+q||1;return q+(q>1?' points':' point')}
 
 /* ---------------- WPS applicability (never assigns, only checks) ---------------- */

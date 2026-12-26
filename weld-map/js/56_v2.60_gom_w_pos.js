@@ -1,10 +1,7 @@
 /* ================= v2.60: một W ở nhiều tờ, ghi số POS =================
    Bóc 3D gom các mối cùng cặp profile, cùng kiểu mối về một số W trên cả bản vẽ. Mỗi tờ giữ một ô W và một dòng bảng
    (Item, tờ, số POS riêng), các dòng này chung w.nh nên không bị coi là trùng số và đổi WPS / NDT / kiểu mối thì đổi cùng nhau.
-   w.pos = từng vị trí hàn: {i: Item, l: dài mm, t: dày, s: W gốc ghi trong STP}. S.weldMap.pos: in "POS" thay cho "points". */
-const posOn=()=>!!(S.weldMap&&S.weldMap.pos);
-const nhKey=w=>w.nh?w.id+'\u0001'+w.nh:'u'+w.uid;
-function wCount(L){return new Set((L||[]).map(nhKey)).size}
+   w.pos = từng vị trí hàn: {i: Item, l: dài mm, t: dày, s: W gốc ghi trong STP}. S.weldMap.pos: in "POS" thay cho "points". posOn, nhKey, wCount nằm ở 26_core_state_render.js vì trang dùng ngay lúc mở. */
 ptsText=(o=>function(q){return posOn()?(+q||1)+' POS':o(q)})(ptsText);
 /* cùng W (chung nh) thì đánh số một lần */
 khoaIds=function(){const ch=[],co=new Map(),nn=new Map();let n=S.welds.reduce((m,w)=>Math.max(m,idNum(w.id)??0),0);
