@@ -5,7 +5,8 @@
    2) Mối hàn có ống: chiều dài hàn mặc định = OD ống (sửa được).          */
 let _wSig=null;
 function weldSig(){return S.welds.map(w=>w.uid+':'+w.sheet).sort().join('|')}
-function compactIds(){const L=S.welds.slice().sort((a,b)=>a.sheet-b.sheet||((idNum(a.id)??1e9)-(idNum(b.id)??1e9))||String(a.id).localeCompare(String(b.id)));
+/* bản vẽ theo 3D từ Bóc 3D: số W phải trùng với bản đặt trên AFC, nên giữ thứ tự số thay vì xếp theo tờ */
+function compactIds(){const giu=!!(S.weldMap&&S.weldMap.giuSo),L=S.welds.slice().sort((a,b)=>(giu?0:a.sheet-b.sheet)||((idNum(a.id)??1e9)-(idNum(b.id)??1e9))||String(a.id).localeCompare(String(b.id)));
   const ch=[];L.forEach((w,i)=>{const n=fmtId(i+1);if(w.id!==n){ch.push(w.id+'→'+n);w.id=n}});return ch}
 function autoRenumber(){const sig=weldSig();if(_wSig!==null&&sig!==_wSig){const ch=compactIds();if(ch.length)log('Đánh lại số mối hàn cho liền mạch: '+ch.join(', '),'OK')}_wSig=sig}
 function pipeLenFillOld(w){if(!w)return;let ods=String(w.pipeOD||'').split('/').map(s=>parseFloat(s)).filter(x=>x>0);
