@@ -3212,7 +3212,7 @@ async function handleFiles(list) {
       else log(f.name + ': unsupported file type');
     } catch (e) { log('ERROR ' + f.name + ': ' + e.message); console.error(e); }
   }
-  runAnalysis(); renderNav(); if (ST.view === 'import') VIEWS.import();
+  runAnalysis(); renderNav(); if (ST.view === 'import' || ST.view === 'dashboard') VIEWS[ST.view](); // mở bản vẽ từ Kho Job / bản vẽ dùng chung khi đang ở Tổng quan thì Tổng quan cũng cập nhật
 }
 function runAnalysis() {
   if (!ST.pages.length && !ST.dxfPlates.length) return;
