@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JEN LIFTING PLAN GENERATOR v1.6.4</title>
+<title>JEN LIFTING PLAN GENERATOR v1.9.2</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -445,7 +445,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 <body class="dark">
 <header class="hd">
   <a id="lpHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)" style="display:inline-flex;align-items:center;flex:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap">⌂ Trang chủ</a>
-  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.6.4 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
+  <div class="brand" id="brand" title="Về bước A – chọn job">▦ JEN LIFTING PLAN<small>v1.9.2 · HTML · JEN-AEC-TP · CẨU &amp; RIGGING</small></div>
   <div class="mode0">ĐẦU VÀO: <b>BẢN VẼ NÂNG KH (PDF)</b> → ĐẦU RA: <b>LIFTING PLAN · PDF / DXF / EXCEL</b></div>
   <span class="proj" id="crumb"></span>
   <div class="act">
@@ -510,7 +510,7 @@ body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 (function (G) {
 'use strict';
 const LP = {};
-LP.VERSION = '1.9.1';
+LP.VERSION = '1.9.2';
 LP.BUILD = '2026-12-26';
 
 /* ---------- source data injected by build ---------- */
@@ -3356,7 +3356,7 @@ function tplPickHtml(T) {
   const act = S.tpls.filter(t => t.enabled !== false);
   const rec = T.tpl.map(id => act.find(t => t.id === id)).filter(Boolean), oth = act.filter(t => !T.tpl.includes(t.id));
   const ot = (t, i) => i >= 0 ? LP.optTxt(T, t.id) : null;
-  const row = (t, i) => `<div class="trow"><div class="id">${i >= 0 ? 'Option ' + (i + 1) : esc(t.id)}</div><div><b>${esc(ot(t, i) ? ot(t, i)[0] : t.name)}</b>${i === 0 ? '<span class="tag ok">Khuyên dùng cho ' + esc(T.name) + '</span>' : i > 0 ? '<span class="tag">Phù hợp</span>' : ''}<div class="ds">${esc(ot(t, i) ? ot(t, i)[1] + ' Mẫu ' + t.id + '.' : t.desc)}</div></div><div><button class="${i === 0 ? 'pri' : ''}" data-mk="${esc(t.id)}">Tạo Lifting Plan</button></div></div>`;
+  const row = (t, i) => `<div class="trow"><div class="id">${i >= 0 ? 'Option ' + (i + 1) : esc(t.id)}</div><div><b>${esc(ot(t, i) ? ot(t, i)[0] : t.name)}</b>${i === 0 ? '<span class="tag ok">Khuyên dùng cho ' + esc(T.name) + '</span>' : i > 0 ? `<span class="tag">${/duyệt/.test((ot(t, i) || [])[1] || '') ? 'Cần duyệt' : 'Phù hợp'}</span>` : ''}<div class="ds">${esc(ot(t, i) ? ot(t, i)[1] + ' Mẫu ' + t.id + '.' : t.desc)}</div></div><div><button class="${i === 0 ? 'pri' : ''}" data-mk="${esc(t.id)}">Tạo Lifting Plan</button></div></div>`;
   let h = `<div class="tlist"><h2 class="stp" style="margin-top:0">Bước 2 – Chọn option nâng cho ${esc(T.name)}</h2><label class="mini"><input type="checkbox" id="jAuto" ${S.autoSel !== false ? 'checked' : ''}> Tự chọn cẩu, sling, shackle, spreader theo bảng tải (đổi lại được trong plan)</label>`;
   if (S.job && S.job.clientDwg) h += `<div class="hint" style="margin:8px 0 2px"><b>Cách thể hiện Lifting Arrangement:</b> <label><input type="radio" name="jView" value="client" checked> Theo bản vẽ khách hàng (hình AFC; kiểu Job AM vẽ thêm 2 cầu trục lên hình)</label> <label style="margin-left:10px"><input type="radio" name="jView" value="draw"> Tự vẽ cẩu &amp; rigging</label></div>`;
   h += rec.map((t, i) => row(t, i)).join('');
