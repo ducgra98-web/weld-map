@@ -4,7 +4,8 @@ function wpsCell(w){return w.wps?wpsLabel(w):'TBC'}
 function itemDisp(t){return String(t==null?'':t).replace(/@\d+/g,'').trim()}
 function wmRows(scope,sheet){
   const list=sortWelds(S.welds.filter(w=>scope==='all'||!sheet||w.sheet===+sheet));
-  return list.map(w=>({w,cells:[itemDisp(w.items)||'-',w.id,weldTypeCode(w.jointType),wpsCell(w),w.vt||'',w.mt||'',w.pt||'',w.rt||'',w.ut||'',shOf(w.sheet),ptsText(w.qty)]}));
+  const rg=scope==='all'&&sheet&&S.tables[sheet]&&S.tables[sheet].rng,L=rg?list.slice(rg[0],rg[1]):list; // rng: bảng dài chia nhiều trang
+  return L.map(w=>({w,cells:[itemDisp(w.items)||'-',w.id,weldTypeCode(w.jointType),wpsCell(w),w.vt||'',w.mt||'',w.pt||'',w.rt||'',w.ut||'',shOf(w.sheet),ptsText(w.qty)]}));
 }
 
 /* ---------------- annotation geometry (one generator for screen AND PDF) ---------------- */

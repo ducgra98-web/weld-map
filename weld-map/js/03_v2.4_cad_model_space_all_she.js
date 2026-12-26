@@ -9,7 +9,8 @@ const CAD_GAP=60;
 function liveSheets(){const n=nPages(),d=new Set((S.delSheets||[]).map(Number)),a=[];for(let i=1;i<=n;i++)if(!d.has(i))a.push(i);return a}
 function isDelSheet(s){return (S.delSheets||[]).map(Number).includes(+s)}
 function shNo(s){const i=liveSheets().indexOf(+s);return i<0?String(s):String(i+1)}
-function shOf(s){return shNo(s)+' OF '+liveSheets().length}
+/* S.weldMap.sum: các trang thêm ở cuối chỉ để in bảng chung, không tính vào số tờ của bản vẽ */
+function shOf(s){const x=((S.weldMap||{}).sum||[]).map(Number),n=liveSheets().filter(i=>!x.includes(i)).length;return shNo(s)+' OF '+(x.includes(+s)?liveSheets().length:n)}
 function cadModelWanted(){return !(S.cadCfg&&S.cadCfg.model===false)}
 function cadData(k){return k==='M'?cadModel:S.cad[k]}
 function cadModelLayout(){

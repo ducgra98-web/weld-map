@@ -254,7 +254,7 @@
 })();
 
 </script>
-<title>Bóc 3D v1.1</title>
+<title>Bóc 3D v1.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -278,14 +278,16 @@ main{max-width:1320px;margin:0 auto;padding:18px}
 .chip{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;border:1px solid #353d4a;white-space:nowrap}.c-ok{color:#4cc26e;border-color:#4cc26e}.c-w{color:#e0a23a;border-color:#e0a23a}.c-e{color:#ff7b72;border-color:#ff7b72}
 .note{border-left:3px solid #e0a23a;padding:8px 12px;background:#262c37;border-radius:0 6px 6px 0;margin:10px 0}.err{border-color:#ff7b72}
 label{cursor:pointer}iframe.pv{width:100%;height:72vh;border:1px solid #353d4a;border-radius:8px;background:#fff}select{background:#171b22;border:1px solid #353d4a;border-radius:6px;padding:6px 8px;min-height:34px}
+.th{display:block;width:132px;height:88px;border-radius:6px;border:1px solid #353d4a;background:#171b22;cursor:zoom-in}.yn{display:flex;gap:6px;white-space:nowrap}.yn button,.sm{padding:4px 11px;min-height:30px}.no{background:#5a3034;border-color:#ff7b72}
+dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inherit;border:1px solid #353d4a;border-radius:10px;padding:14px}dialog.big::backdrop{background:rgba(0,0,0,.6)}dialog.big canvas{display:block;width:100%;max-height:70vh;object-fit:contain;margin:10px 0;border-radius:6px;background:#171b22;cursor:grab;touch-action:none}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><h1>Bóc 3D: STEP ra Cutting và Weld Map</h1><span class="muted small">v1.1</span><span class="grow"></span><span class="muted small">File chỉ đọc trên máy này, không gửi đi đâu</span></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><h1>Bóc 3D: STEP ra Cutting và Weld Map</h1><span class="muted small">v1.2</span><span class="grow"></span><span class="muted small">File chỉ đọc trên máy này, không gửi đi đâu</span></header>
 <main id="app">
 <div class="card" style="padding:0;border:0;background:none">
-<div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file STEP"><b>Thả file STEP (.step, .stp) vào đây</b><div class="muted" id="dropTxt">Thả kèm PDF AFC để tool đặt ô W, mũi tên và bảng Weld Map ngay trên bản AFC. Kèm file ghi chú .txt nếu có. Không có AFC thì tool dựng bản vẽ từ 3D.</div></div>
+<div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file STEP"><b>Thả file STEP (.step, .stp) vào đây</b><div class="muted" id="dropTxt">Thả kèm PDF AFC để tool đặt ô W và mũi tên ngay trên bản AFC, bảng Weld Map gom ở trang cuối. Kèm file ghi chú .txt nếu có. Không có AFC thì tool dựng bản vẽ từ 3D.</div></div>
 <input type="file" id="file" multiple accept=".step,.stp,.pdf,.txt" hidden>
 <div id="prog" hidden><div class="bar"><i id="barI"></i></div><div class="muted small" id="progT" style="margin-top:6px"></div></div></div>
 <div id="out" hidden>
@@ -296,17 +298,20 @@ label{cursor:pointer}iframe.pv{width:100%;height:72vh;border:1px solid #353d4a;b
 </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="../weld-map/lib/pdf-lib.min.js?v=a8b19c80"></script>
 <script src="../chung/doc-ban-ve.js?v=36772c58"></script>
 <script src="earcut.js?v=6bd15241"></script>
 <script src="loi-step.js?v=1c0cf84c"></script>
 <script src="loi-boc.js?v=bbceb001"></script>
 <script src="loi-han.js?v=44a8d9d6"></script>
 <script src="loi-muc.js?v=51dfde46"></script>
-<script src="../chung/khung-mau.js?v=c64fe575"></script>
-<script src="loi-ve.js?v=cf90f6eb"></script>
-<script src="loi-afc.js?v=2bf7ec85"></script>
-<script src="loi-noi.js?v=1cc2e749"></script>
-<script src="trang.js?v=163c3597"></script>
+<script src="../chung/khung-mau.js?v=cc3d10fc"></script>
+<script src="loi-ve.js?v=d07854bc"></script>
+<script src="loi-pdf.js?v=97a2b079"></script>
+<script src="loi-afc.js?v=18e957e0"></script>
+<script src="loi-noi.js?v=affa5efc"></script>
+<script src="loi-hinh.js?v=0bbcc1a4"></script>
+<script src="trang.js?v=5ea0254b"></script>
 
 </body>
 </html>

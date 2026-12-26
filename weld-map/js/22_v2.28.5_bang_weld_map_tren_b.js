@@ -17,7 +17,7 @@ function wrapTxt(s,size,maxW,bold){s=String(s==null?'':s);const out=[];
 function tblCellTxt(t,r,i){const o=t&&t.ov&&t.ov[r.w.uid];return o&&o[i]!=null&&o[i]!==''?String(o[i]):String(r.cells[i]==null?'':r.cells[i])}
 function tblLayout(sheet){const t=S.tables[sheet],G=tblG(t),rows=wmRows(t.scope,sheet),lh=G.fs*1.18,pad=1.2*G.k;
   const R=rows.map(r=>{const lines=r.cells.map((_,i)=>wrapTxt(tblCellTxt(t,r,i),G.fs,G.cols[i]-2*pad,i===1));const n=Math.max(...lines.map(l=>l.length));return {r,lines,h:Math.max(G.rh,G.rh+(n-1)*lh)}});
-  const tot=`TOTAL: ${rows.length} WELD No. / ${rows.reduce((a,r)=>a+(+r.w.qty||0),0)} POINTS. NDT AS PER APPROVED ITP (BLANK = NOT ENTERED). TBC = TO BE CONFIRMED.`;
+  const al=t.rng?wmRows('all'):rows,tot=`TOTAL: ${al.length} WELD No. / ${al.reduce((a,r)=>a+(+r.w.qty||0),0)} POINTS. NDT AS PER APPROVED ITP (BLANK = NOT ENTERED). TBC = TO BE CONFIRMED.`;
   const totL=wrapTxt(tot,G.fs*0.95,G.W-6*G.k,false),totH=Math.max(G.rh,G.rh+(totL.length-1)*G.fs*0.95*1.18);
   const body=R.length?R.reduce((a,x)=>a+x.h,0):G.rh;return {t,G,R,lh,totL,totH,H:G.th+G.hh+body+totH}}
 function tableSize(sheet){const t=S.tables[sheet];if(!t)return {w:0,h:0};const L=tblLayout(sheet);return {w:L.G.W,h:L.H}}
