@@ -94,6 +94,6 @@
     return { joints, clashes, bolted, pairs: pr };
   };
   HAN.scan = MD => { const g = scanG(MD); let r; do r = g.next(); while (!r.done); return r.value; };
-  HAN.scanAsync = async (MD, say) => { const g = scanG(MD); let r, t = Date.now(); while (!(r = g.next()).done) if (Date.now() - t > 60) { if (say) say(r.value); await new Promise(q => setTimeout(q)); t = Date.now(); } return r.value; };
+  HAN.scanAsync = async (MD, say) => { const g = scanG(MD); let r, t = Date.now(); while (!(r = g.next()).done) if (Date.now() - t > 60) { if (say) say(r.value); await new Promise(q => (globalThis.B3DNGHI || setTimeout)(q)); t = Date.now(); } return r.value; };
   if (NODE) module.exports = HAN; else G.HAN = HAN;
 })(typeof self !== "undefined" ? self : globalThis);

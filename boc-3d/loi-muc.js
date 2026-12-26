@@ -107,17 +107,20 @@
       J.ta = tAt(a, C.n); J.tb = tAt(b, C.n); const ton = isTon(a) || isTon(b);
       if (J.bolts) { J.conf = 0; const base = /tam de|\bde\b|tam san|base|floor|deck/i.test(na); J.on = base; J.why.push('Có ' + J.bolts + ' lỗ trùng tâm: có thể là bu lông'); }
       if (ton) { J.conf = Math.min(J.conf, 1); J.why.push('Tôn mỏng: có thể hàn đính, đinh tán hoặc vít'); }
-      if (J.C.every(c => c.ar < 60)) { J.conf = Math.min(J.conf, 1); J.why.push('Diện tích chạm rất nhỏ'); }
+      if (J.C.every(c => c.ar < 60) && !(Math.min(J.ta || 99, J.tb || 99) <= 6 && C.w >= 0.5 * Math.min(J.ta || 99, J.tb || 99) && r >= 8 * Math.min(J.ta || 99, J.tb || 99))) J.small = true; /* thép mỏng thì chỗ chạm nhỏ là bình thường */
       if (/tam van chuyen|tam thoi|temporary|thao roi|removable/i.test(na)) { J.conf = Math.min(J.conf, 1); J.why.push('Chi tiết tạm hoặc tháo rời'); }
       if (hinge(a) && hinge(b)) { J.on = false; J.conf = 0; J.why.push('Hai lá bản lề'); } if (/kep|clip|clamp|u-?bolt/i.test(na)) { J.on = false; J.conf = 0; J.why.push('Kẹp'); }
       if (a.o.demo || b.o.demo) { J.on = false; J.conf = 0; J.why.push('Chi tiết minh hoạ'); }
       if (J.clash) { J.on = false; J.conf = 0; J.why.push('Hai chi tiết lấn vào nhau ' + J.clash.toFixed(1) + ' mm: va chạm, không phải mối hàn'); }
       if (J.cross) { J.conf = Math.min(J.conf, 1); J.on = false; J.why.push('Hai chi tiết thuộc hai bản vẽ khác nhau'); } J.d = Math.max(a.d, b.d); if (!J.cross) J.d = a.d;
-    }); return all;
+    });
+    /* chỗ chạm nhỏ của hai Item đã có chỗ chạm lớn thì theo chỗ chạm lớn, không tách riêng */
+    const key = J => [MD.parts[J.a].it, MD.parts[J.b].it].map(i => i ? i.dwg + '|' + i.no : '?').sort().join('||'), big = new Map(); all.forEach(J => { if (J.small || J.clash) return; const k = key(J), q = big.get(k); if (!q || J.L > q.L) big.set(k, J); });
+    all.forEach(J => { if (!J.small) return; const q = big.get(key(J)); if (q) { J.type = q.type; if (q.on) { J.joined = true; return; } } J.conf = Math.min(J.conf, 1); J.why.push('Diện tích chạm rất nhỏ'); }); return all;
   };
   /** Gom các chỗ giống nhau thành một số W. mode: 'group' | 'single' */
   MUC.group = function (MD, J, mode) {
-    const by = new Map(), noBase = p => p.it ? p.it : null; J.forEach((j, i) => { const a = noBase(MD.parts[j.a]), b = noBase(MD.parts[j.b]); if (!a || !b) return; let x = a, y = b; if (x.d === y.d && (MUC.rank(x) > MUC.rank(y) || (MUC.rank(x) === MUC.rank(y) && x.no > y.no))) { x = b; y = a; } const k = mode === 'single' ? 'j' + i : [j.d, x.dwg, x.no, y.dwg, y.no, j.type, j.on ? 1 : 0, j.conf].join('|'); let g = by.get(k); if (g && mode !== 'single') { let n = 0; while (g && Math.abs(g.L - j.L) > Math.max(15, 0.1 * g.L)) g = by.get(k + '#' + ++n); if (n && !g) { by.set(k + '#' + n, g = { d: j.d, a: x, b: y, type: j.type, L: r1(j.L), ta: x === a ? j.ta : j.tb, tb: x === a ? j.tb : j.ta, J: [], on: j.on, conf: j.conf, why: j.why, cross: j.cross, all: j.allAround }); } } if (!g) by.set(k, g = { d: j.d, a: x, b: y, type: j.type, L: r1(j.L), ta: x === a ? j.ta : j.tb, tb: x === a ? j.tb : j.ta, J: [], on: j.on, conf: j.conf, why: j.why, cross: j.cross, all: j.allAround }); g.J.push(j); });
+    const by = new Map(), noBase = p => p.it ? p.it : null; J.forEach((j, i) => { const a = noBase(MD.parts[j.a]), b = noBase(MD.parts[j.b]); if (!a || !b) return; let x = a, y = b; if (x.d === y.d && (MUC.rank(x) > MUC.rank(y) || (MUC.rank(x) === MUC.rank(y) && x.no > y.no))) { x = b; y = a; } const k = mode === 'single' ? 'j' + i : [j.d, x.dwg, x.no, y.dwg, y.no, j.type, j.on ? 1 : 0, j.conf].join('|'); let g = by.get(k); if (g && mode !== 'single') { let n = 0; while (g && !j.joined && Math.abs(g.L - j.L) > Math.max(15, 0.1 * g.L)) g = by.get(k + '#' + ++n); if (n && !g) { by.set(k + '#' + n, g = { d: j.d, a: x, b: y, type: j.type, L: r1(j.L), ta: x === a ? j.ta : j.tb, tb: x === a ? j.tb : j.ta, J: [], on: j.on, conf: j.conf, why: j.why, cross: j.cross, all: j.allAround }); } } if (!g) by.set(k, g = { d: j.d, a: x, b: y, type: j.type, L: r1(j.L), ta: x === a ? j.ta : j.tb, tb: x === a ? j.tb : j.ta, J: [], on: j.on, conf: j.conf, why: j.why, cross: j.cross, all: j.allAround }); g.J.push(j); });
     const g = [...by.values()]; g.forEach(x => { x.qty = x.J.length; x.items = MUC.mark(x.a.no) + '-' + MUC.mark(x.b.no); x.len = r1(x.J.reduce((t, j) => t + j.L, 0) / x.J.length); }); g.sort((p, q) => p.d - q.d || (q.on ? 1 : 0) - (p.on ? 1 : 0) || MUC.rank(p.a) - MUC.rank(q.a) || MUC.rank(p.b) - MUC.rank(q.b)); return g;
   };
   if (NODE) module.exports = MUC; else G.MUC = MUC;

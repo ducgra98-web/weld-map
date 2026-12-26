@@ -263,7 +263,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">▦ WELD MAP GENERATOR<small>v2.56.1 · HTML · JEN-AEC-TP · CAD</small></div>
+  <div class="brand">▦ WELD MAP GENERATOR<small>v2.57 · HTML · JEN-AEC-TP · CAD</small></div>
   <div class="mode">ĐẦU VÀO: <b>BẢN VẼ KẾT CẤU AFC (PDF)</b> → ĐẦU RA: <b>WELD MAP PDF + BẢNG WELD MAP (EXCEL)</b></div>
   <div class="act">
     <span id="rsBadge" class="rs proposed" style="display:none"></span>
@@ -563,7 +563,7 @@ main{padding:8px 10px}
 .swatch{width:18px;height:18px;min-height:0;padding:0;border-radius:3px;border:1px solid #888}
 </style>
 <script src="js/25_v2.29_material_bom.js?v=81921bf2"></script>
-<script src="js/26_core_state_render.js?v=9cbd9a55"></script>
+<script src="js/26_core_state_render.js?v=03c48c27"></script>
 <script src="js/27_weld_map_table_rows_referenc.js?v=55e1e6e5"></script>
 <script src="js/28_navigation.js?v=96b59399"></script>
 <script>
@@ -605,6 +605,7 @@ main{padding:8px 10px}
 <script src="js/52_v2.53_wps_nhieu_trong_dong.js?v=b0832a3e"></script>
 <script src="js/53_v2.54_wps_tu_o_o.js?v=221433d0"></script>
 <script src="js/54_v2.56_bo_wps_theo_job.js?v=049dce76"></script>
+<script src="js/55_v2.57_doc_du_wps.js?v=ec0b44f8"></script>
 
 <script>window.__JOB_TOOL={id:'weld-map',name:'Weld Map',openPdf:function(b,n){if(typeof afcOpenNew==='function')return afcOpenNew(b,n);var i=document.getElementById('inPdf'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){return window.saveProject({saveAs:true})},open:function(){return window.openProject()},ready:function(){return typeof window.openProject==='function'},hint:'Sau khi lưu hoặc mở từ Job, bấm Lưu dự án / Ctrl+S trong Weld Map sẽ ghi đè thẳng vào file trong Job.'};</script>
 <script src="../chung/doc-ban-ve.js?v=15647c7f"></script>
