@@ -254,28 +254,38 @@
 })();
 
 </script>
-<title>Bóc 3D v1.2</title>
+<title>Bóc 3D v1.3</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;font:14px/1.5 "Segoe UI",Arial,sans-serif;background:#171b22;color:#d6dce5;min-height:100vh}
+html,body{height:100%}body{margin:0;font:13.5px/1.5 "Segoe UI",Arial,sans-serif;background:#171b22;color:#d6dce5;display:flex;flex-direction:column;height:100vh;overflow:hidden}
 button,input,select{font:inherit;color:inherit}
 button{background:#20252e;border:1px solid #353d4a;border-radius:6px;padding:7px 13px;cursor:pointer;min-height:34px}
 button:hover:not(:disabled){border-color:#3f7fd1}button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible,.drop:focus-visible{outline:2px solid #3f7fd1;outline-offset:2px}
 .pri{background:#3f7fd1;border-color:#3f7fd1;color:#fff;font-weight:600}.acc{background:#13917e;border-color:#13917e;color:#fff;font-weight:600}
-header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid #353d4a;flex-wrap:wrap}
-header a{color:#8d98aa;text-decoration:none}header a:hover{color:#d6dce5}h1{font-size:17px;margin:0;font-weight:650}
-main{max-width:1320px;margin:0 auto;padding:18px}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:#0d1117;color:#fff;flex-wrap:wrap}
+header a.home{background:#20252e;border:1px solid #353d4a;border-radius:6px;padding:3px 10px;color:#fff;text-decoration:none;font-weight:600;font-size:12.5px}header a.home:hover{border-color:#3f7fd1}h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.3px}
+.pill{background:#22375a;border-radius:12px;padding:2px 11px;font-size:12px}html[data-fab-theme=light] body>header{background:#0f1d33}html[data-fab-theme=light] body>header a.home,html[data-fab-theme=light] body>header .act button{background:#22375a;border-color:#35527f;color:#fffffe}html[data-fab-theme=light] body>header .muted{color:#b9c4d6}header .act{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wrap0{flex:1;display:flex;min-height:0}nav{flex:0 0 214px;background:#20252e;border-right:1px solid #353d4a;padding:8px 0;display:flex;flex-direction:column;overflow:auto}
+nav button{display:flex;align-items:center;gap:6px;padding:9px 14px;border:0;border-left:3px solid transparent;border-radius:0;background:none;text-align:left}nav button .lb{flex:1}nav button.on{background:#2a3a55;border-left-color:#3f7fd1;font-weight:600}nav button:hover:not(:disabled):not(.on){background:#262c37}
+nav .flow{margin-top:auto;padding:10px 14px;font-size:11.5px;color:#8d98aa;border-top:1px solid #353d4a}
+.badge{background:#2a313c;color:#a9b4c6;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:400;white-space:nowrap}.badge.ok{background:#1d3326;color:#7fd59a}.badge.wr{background:#3a2f17;color:#f1c46b}
+main{flex:1;overflow:auto;padding:12px 14px 20px}.hd{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}.hd h2{font-size:16px;margin:0}.hd .acc{margin-left:auto}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.pn{background:#20252e;border:1px solid #353d4a;border-radius:6px;padding:11px 13px}.pn h3{margin:0 0 9px;font-size:13.5px;display:flex;gap:8px;align-items:center}
+.fl{list-style:none;margin:8px 0 0;padding:0;max-height:210px;overflow:auto}.fl li{display:flex;gap:8px;align-items:center;padding:4px 2px;border-bottom:1px solid #2b323e}.fl .fn{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xx{min-height:24px;padding:0 7px;color:#8d98aa}
+.big1{font-size:15px;padding:9px 22px;min-height:40px}.runr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.lnk{background:none;border:0;padding:4px 0;min-height:0;color:#7fb0ef}.bad{color:#ff7b72}
+footer{display:flex;gap:12px;align-items:center;padding:5px 12px;background:#20252e;border-top:1px solid #353d4a;font-size:12.5px}footer .bar{flex:0 0 240px;margin:0}
+.wrap{flex-wrap:wrap}.grv{display:block}.grv *{fill:none}.grv .g3 *{stroke:currentColor;stroke-width:1.4}.grv .g3 .cut{fill:rgba(224,120,60,.28)}.grv .ga *{stroke:#3f9ae0;stroke-width:1.1;stroke-dasharray:4 3}.grv .gb{stroke:#4caf7a;stroke-width:2.2}.nw,.nw button{white-space:nowrap}
+@media (max-width:820px){.wrap0{flex-direction:column}nav{flex:none;flex-direction:row;padding:0;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid #353d4a}nav button{white-space:nowrap;border-left:0;border-bottom:3px solid transparent}nav button.on{border-bottom-color:#3f7fd1}nav .flow{display:none}.g2{grid-template-columns:1fr}footer .bar{flex-basis:90px}}
 .muted{color:#8d98aa}.small{font-size:12.5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grow{flex:1}
 .card{background:#20252e;border:1px solid #353d4a;border-radius:10px;padding:16px;margin:0 0 14px}
-.drop{border:2px dashed #353d4a;border-radius:12px;padding:34px 20px;text-align:center;cursor:pointer;background:#20252e}
-.drop.on{border-color:#3f7fd1;background:#262c37}.drop b{font-size:17px}.done .drop{padding:12px 16px;text-align:left}
+.drop{border:2px dashed #46505f;border-radius:8px;padding:20px 14px;text-align:center;cursor:pointer;background:#171b22}.drop:hover{border-color:#3f7fd1}
+.drop.on{border-color:#3f7fd1;background:#262c37}.drop b{font-size:14.5px;color:#7fb0ef}
 .bar{height:8px;border-radius:4px;background:#353d4a;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;width:0;background:#13917e;transition:width .2s}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.kpi div{background:#171b22;border:1px solid #353d4a;border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
-.tabs{display:flex;gap:4px;border-bottom:1px solid #353d4a;margin-bottom:12px;flex-wrap:wrap}.tabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#8d98aa}.tabs button.on{border-color:#3f7fd1;color:#d6dce5;font-weight:600}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.kpi div{background:#20252e;border:1px solid #353d4a;border-radius:6px;padding:8px 12px}.kpi span{display:block;font-size:11px;color:#8d98aa}.kpi b{font-size:19px;font-variant-numeric:tabular-nums}
 .tw{overflow:auto;max-height:64vh}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:6px 9px;border-bottom:1px solid #353d4a;vertical-align:top}th{position:sticky;top:0;background:#262c37;font-weight:600;z-index:1;white-space:nowrap}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.chip{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;border:1px solid #353d4a;white-space:nowrap}.c-ok{color:#4cc26e;border-color:#4cc26e}.c-w{color:#e0a23a;border-color:#e0a23a}.c-e{color:#ff7b72;border-color:#ff7b72}
+.chip{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;border:1px solid #353d4a;white-space:nowrap}.c-ok{color:#4cc26e;border-color:#4cc26e}.c-w{color:#e0a23a;border-color:#e0a23a}.c-e{color:#ff7b72;border-color:#ff7b72}html[data-fab-theme=light] .c-ok,html[data-fab-theme=light] .badge.ok{color:#1a7538;border-color:#1a7538}html[data-fab-theme=light] .c-w,html[data-fab-theme=light] .badge.wr{color:#8a5200;border-color:#8a5200}html[data-fab-theme=light] .c-e{color:#b3261e;border-color:#b3261e}html[data-fab-theme=light] .drop b,html[data-fab-theme=light] .lk{color:#1f5fae}
 .note{border-left:3px solid #e0a23a;padding:8px 12px;background:#262c37;border-radius:0 6px 6px 0;margin:10px 0}.err{border-color:#ff7b72}
 label{cursor:pointer}iframe.pv{width:100%;height:72vh;border:1px solid #353d4a;border-radius:8px;background:#fff}select{background:#171b22;border:1px solid #353d4a;border-radius:6px;padding:6px 8px;min-height:34px}
 .th{display:block;width:132px;height:88px;border-radius:6px;border:1px solid #353d4a;background:#171b22;cursor:zoom-in}.yn{display:flex;gap:6px;white-space:nowrap}.yn button,.sm{padding:4px 11px;min-height:30px}.no{background:#5a3034;border-color:#ff7b72}
@@ -284,22 +294,32 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><h1>Bóc 3D: STEP ra Cutting và Weld Map</h1><span class="muted small">v1.2</span><span class="grow"></span><span class="muted small">File chỉ đọc trên máy này, không gửi đi đâu</span></header>
-<main id="app">
-<div class="card" style="padding:0;border:0;background:none">
-<div class="drop" id="drop" tabindex="0" role="button" aria-label="Chọn file STEP"><b>Thả file STEP (.step, .stp) vào đây</b><div class="muted" id="dropTxt">Thả kèm PDF AFC để tool đặt ô W và mũi tên ngay trên bản AFC, bảng Weld Map gom ở trang cuối. Kèm file ghi chú .txt nếu có. Không có AFC thì tool dựng bản vẽ từ 3D.</div></div>
-<input type="file" id="file" multiple accept=".step,.stp,.pdf,.txt" hidden>
-<div id="prog" hidden><div class="bar"><i id="barI"></i></div><div class="muted small" id="progT" style="margin-top:6px"></div></div></div>
-<div id="out" hidden>
-<div class="card"><div class="kpi" id="kpi"></div>
-<div class="row" style="margin-top:14px"><button class="pri" id="bAll">Xuất tất cả (ZIP)</button><select id="sDwg" title="Bản vẽ để mở Weld Map"></select><button class="acc" id="bWM">Mở trong Weld Map</button><button class="acc" id="bSC">Mở trong Cutting</button><span class="grow"></span><label class="small"><input type="checkbox" id="oAuto" checked> Tự xuất ngay khi bóc xong</label><label class="small">Đánh số W <select id="oMode"><option value="group">gom mối giống nhau</option><option value="single">mỗi mối một số</option></select></label></div>
-<div id="msg"></div></div>
-<div class="card"><div class="tabs" id="tabs"></div><div id="tab"></div></div>
+<header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▦ BÓC 3D</h1> <span class="muted small">v1.3 · STEP ra Cutting, Weld Map và Grating · HTML</span></div><span class="pill">ĐẦU VÀO: <b>AFC (PDF) + STP</b> → ĐẦU RA: <b>WELD MAP · CUTTING · GRATING</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>
+<div class="wrap0">
+<nav aria-label="Các bước"><div id="nav" style="display:flex;flex-direction:inherit"></div><div class="flow"><b>Luồng:</b> thêm AFC và STP → bấm Chạy → xem chỗ cần xác nhận → tạo file → tải về. Bản AFC chỉ đọc trên máy này. File STP tự lưu vào mục 3D của Kho Job.</div></nav>
+<main id="main">
+<div class="hd"><h2 id="ttl"></h2><span class="muted small" id="sub"></span><button class="acc" id="bNext" hidden></button></div>
+<section id="pA">
+<div class="g2">
+<div class="pn"><h3>1. Bản vẽ AFC (PDF) <span class="muted small" id="nAfc"></span></h3><div class="drop" id="dAfc" tabindex="0" role="button" aria-label="Thêm bản vẽ AFC"><b>+ Thêm AFC</b><div class="muted small">Bấm để chọn hoặc thả file PDF vào đây, được nhiều file</div></div><ul class="fl" id="lAfc"></ul></div>
+<div class="pn"><h3>2. Mô hình 3D (STP)</h3><div class="drop" id="dStp" tabindex="0" role="button" aria-label="Thêm file STP"><b>+ Thêm STP</b><div class="muted small">Bấm để chọn hoặc thả file .stp, .step vào đây, mỗi lần một file</div></div><ul class="fl" id="lStp"></ul><button class="lnk small" id="bTxt">+ Thêm file ghi chú .txt (không bắt buộc)</button><ul class="fl" id="lTxt" style="margin-top:0"></ul></div>
 </div>
-</main>
+<div class="runr"><button class="pri big1" id="bRun" disabled>▶ Chạy</button><span class="muted" id="hint"></span></div>
+<div class="kpi" id="kpi" hidden></div>
+</section>
+<section id="tab" hidden></section>
+<section id="pG" hidden>
+<div class="runr"><button class="pri big1" id="bMake">Tạo file</button><button class="acc big1" id="bAll" hidden>Tải tất cả (ZIP)</button><label class="small">Đánh số W khi không có AFC <select id="oMode"><option value="group">gom mối giống nhau</option><option value="single">mỗi mối một số</option></select></label></div>
+<div id="oNote"></div><div id="msg"></div>
+<div class="tw pn" style="padding:0"><table id="oWM"></table></div>
+</section>
+</main></div>
+<footer><div class="bar" id="prog" hidden><i id="barI"></i></div><span id="progT">Sẵn sàng</span></footer>
+<input type="file" id="fAfc" multiple accept=".pdf" hidden><input type="file" id="fStp" accept=".step,.stp" hidden><input type="file" id="fTxt" accept=".txt" hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="../weld-map/lib/pdf-lib.min.js?v=a8b19c80"></script>
 <script src="../chung/doc-ban-ve.js?v=36772c58"></script>
+<script src="../chung/luu-3d.js?v=4d1d8c71"></script>
 <script src="earcut.js?v=6bd15241"></script>
 <script src="loi-step.js?v=1c0cf84c"></script>
 <script src="loi-boc.js?v=bbceb001"></script>
@@ -307,11 +327,13 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 <script src="loi-muc.js?v=51dfde46"></script>
 <script src="../chung/khung-mau.js?v=cc3d10fc"></script>
 <script src="loi-ve.js?v=d07854bc"></script>
-<script src="loi-pdf.js?v=97a2b079"></script>
-<script src="loi-afc.js?v=18e957e0"></script>
-<script src="loi-noi.js?v=affa5efc"></script>
+<script src="loi-pdf.js?v=44e55df5"></script>
+<script src="loi-afc.js?v=e571bcdc"></script>
+<script src="loi-mau.js?v=e12b1a4e"></script>
+<script src="loi-grating.js?v=0302cdd7"></script>
+<script src="loi-noi.js?v=8b785289"></script>
 <script src="loi-hinh.js?v=0bbcc1a4"></script>
-<script src="trang.js?v=5ea0254b"></script>
+<script src="trang.js?v=8d2026e6"></script>
 
 </body>
 </html>
