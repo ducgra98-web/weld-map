@@ -263,7 +263,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">▦ WELD MAP GENERATOR<small>v2.55 · HTML · JEN-AEC-TP · CAD</small></div>
+  <div class="brand">▦ WELD MAP GENERATOR<small>v2.56 · HTML · JEN-AEC-TP · CAD</small></div>
   <div class="mode">ĐẦU VÀO: <b>BẢN VẼ KẾT CẤU AFC (PDF)</b> → ĐẦU RA: <b>WELD MAP PDF + BẢNG WELD MAP (EXCEL)</b></div>
   <div class="act">
     <span id="rsBadge" class="rs proposed" style="display:none"></span>
@@ -305,8 +305,8 @@
     </section>
     <!-- ================= B ================= -->
     <section class="sec" id="sB">
-      <div class="sh"><h2>B. WPS &amp; VẬT LIỆU</h2><span class="muted small">Nguồn: AL-5627-JEN 2062-2068-PR-01 Rev.02, Section B (For Structure)</span><span class="grow"></span><button class="acc" id="bNext">Sang bước C →</button></div>
-      <div class="hint"><b>Bước 2:</b> xem danh mục WPS kết cấu S01–S07 (bấm một dòng để xem chi tiết). Thiếu WPS thì bấm <b>+ Thêm WPS</b>. Bảng vật liệu bên dưới quyết định kết quả kiểm tra WPS: <b>Q355D</b> và <b>ASTM A106 Gr B</b> không có trong WPS register nên luôn là <b>WPS TO BE CONFIRMED</b> cho tới khi bạn xác nhận nhóm vật liệu. Công cụ <b>không tự gán WPS</b>.</div>
+      <div class="sh"><h2>B. WPS &amp; VẬT LIỆU</h2><span class="muted small" id="bSrc"></span><span class="grow"></span><button class="acc" id="bNext">Sang bước C →</button></div>
+      <div class="hint"><b>Bước 2:</b> chọn <b>Job</b> và <b>bộ WPS</b> đã có của Job đó (bấm một dòng để xem chi tiết). Chưa có thì lấy từ ổ O: hoặc từ PDF, lần sau tool nhớ. Bảng vật liệu bên dưới quyết định kết quả kiểm tra WPS: <b>Q355D</b> và <b>ASTM A106 Gr B</b> không có trong WPS register nên luôn là <b>WPS TO BE CONFIRMED</b> cho tới khi bạn xác nhận nhóm vật liệu. Công cụ <b>không tự gán WPS</b>.</div>
       <div class="split">
         <div class="scroll">
           <div class="tw" style="flex:none;margin-bottom:8px"><table class="clk" id="bWps"><thead><tr><th>WPS No.</th><th>Rev</th><th>Process</th><th>Standard</th><th>Base metal</th><th>Groove (mm)</th><th>Pipe OD (mm)</th><th class="r">Mối hàn</th></tr></thead><tbody></tbody></table></div>
@@ -506,7 +506,7 @@
 <script src="js/18_v2.28_kich_thuoc_han_tu_suy.js?v=b0401154"></script>
 <script src="js/19_v2.28.1_cung_so_item_o_nhieu.js?v=9d1ceed6"></script>
 <script src="js/20_v2.28.2_chieu_dai_han_nhap_p.js?v=63177e8c"></script>
-<script src="js/21_v2.28.3_dai_item_18_to_32_18.js?v=269e060c"></script>
+<script src="js/21_v2.28.3_dai_item_18_to_32_18.js?v=2c5dcfbd"></script>
 <script src="js/22_v2.28.5_bang_weld_map_tren_b.js?v=6a5de2c0"></script>
 <script src="js/23_v2.28.6_bang_wm_bat_in_bang.js?v=3887da21"></script>
 <script src="js/24_v2.28.7_nut_xoa_to_khung_o_b.js?v=37da872e"></script>
@@ -563,14 +563,14 @@ main{padding:8px 10px}
 .swatch{width:18px;height:18px;min-height:0;padding:0;border-radius:3px;border:1px solid #888}
 </style>
 <script src="js/25_v2.29_material_bom.js?v=81921bf2"></script>
-<script src="js/26_core_state_render.js?v=c6d1a225"></script>
+<script src="js/26_core_state_render.js?v=259bcd1a"></script>
 <script src="js/27_weld_map_table_rows_referenc.js?v=0dc25c14"></script>
-<script src="js/28_navigation.js?v=dda49275"></script>
+<script src="js/28_navigation.js?v=96b59399"></script>
 <script>
 </script>
 <script src="js/29_cad_module_pdf_vector_editab.js?v=0d0dd3b4"></script>
 <script src="js/30_cad_embed_images.js?v=8e764561"></script>
-<script src="js/31_v2.31_kiem_tra_point_theo_bo.js?v=9c8c468a"></script>
+<script src="js/31_v2.31_kiem_tra_point_theo_bo.js?v=aa960c95"></script>
 
 <script src="js/32_v2.32_dem_point_bang_cham_tr.js?v=f70d6a91"></script>
 
@@ -603,10 +603,11 @@ main{padding:8px 10px}
 <script src="js/50_v2.50.6_xac_nhan_tat_ca_gon_bang_d.js?v=8858e0b9"></script>
 <script src="js/51_v2.51_ngoac_trung.js?v=80786dcb"></script>
 <script src="js/52_v2.53_wps_nhieu_trong_dong.js?v=b0832a3e"></script>
-<script src="js/53_v2.54_wps_tu_o_o.js?v=fd3385d7"></script>
+<script src="js/53_v2.54_wps_tu_o_o.js?v=221433d0"></script>
+<script src="js/54_v2.56_bo_wps_theo_job.js?v=049dce76"></script>
 
 <script>window.__JOB_TOOL={id:'weld-map',name:'Weld Map',openPdf:function(b,n){if(typeof afcOpenNew==='function')return afcOpenNew(b,n);var i=document.getElementById('inPdf'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){return window.saveProject({saveAs:true})},open:function(){return window.openProject()},ready:function(){return typeof window.openProject==='function'},hint:'Sau khi lưu hoặc mở từ Job, bấm Lưu dự án / Ctrl+S trong Weld Map sẽ ghi đè thẳng vào file trong Job.'};</script>
-<script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
+<script src="../chung/doc-ban-ve.js?v=15647c7f"></script>
 <script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
@@ -1494,6 +1495,6 @@ main{padding:8px 10px}
 })();
 
 </script>
-<script src="../chung/nhan-stp.js?v=ccc4dfb6"></script>
+<script src="../chung/nhan-stp.js?v=52763a95"></script>
 </body>
 </html>

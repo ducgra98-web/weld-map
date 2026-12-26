@@ -6,8 +6,8 @@
    - Thêm vào danh mục rồi điền cho mối hàn chưa có WPS hoặc WPS do máy điền. WPS chọn tay giữ nguyên. Ô máy điền vẫn cam, chờ Xác nhận.
    - WPS piping không gán cho bản vẽ kết cấu và ngược lại. Bản scan không có chữ thì báo tên tệp, không đoán. */
 const flatO=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').replace(/_/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
-/* ---- 1) đọc tập WPS theo mẫu ALPHA ECC ---- */
-function wpsFormParse(items){
+/* ---- 1) đọc tập WPS theo mẫu ALPHA ECC (tên riêng: wpsFormParse là hàm của v2.34, dùng cho nút Thêm WPS từ PDF) ---- */
+function wpsFormAl(items){
   const L=wpsPdfLines(items),by=new Map(),warn=[],all=[...new Set(L.map(l=>l.p))];let cur=null;
   all.forEach(p=>{const T=L.filter(l=>l.p===p),s=T.map(l=>l.s).join('\n');if(/PROCEDURE\s+QUALIFICATION\s+RECORD/i.test(s)){cur=null;return}
     const m=/WPS\s*No\.?\s*(?:\/\s*WPS\s*s\S{1,2})?\s*[:.]?\s*([A-Z0-9][A-Z0-9.\/]*(?:\s?-\s?[A-Z0-9.\/]+)*)/i.exec(s);if(!m||!/Welding\s+Procedure\s+Specification/i.test(s)||!/\d/.test(m[1]))return;
@@ -29,9 +29,10 @@ function wpsFormParse(items){
 /* một tệp có thể vừa có danh mục vừa có WPS chi tiết: đọc cả hai, ghép theo số WPS */
 async function wpsReadAny(bytes,fname){
   const items=await wpsPdfItems(bytes),n=new Set(items.map(t=>t.p)).size;if(items.length<20)return {scan:true,rows:[]};
-  const f=wpsFormParse(items),fp=new Set();items.forEach(t=>{if(/Welding\s+Procedure\s+Specification|QUALIFICATION\s+RECORD/i.test(t.s))fp.add(t.p)}); // trang mẫu WPS, PQR không phải danh mục
+  const f=wpsFormAl(items),fp=new Set();items.forEach(t=>{if(/Welding\s+Procedure\s+Specification|QUALIFICATION\s+RECORD/i.test(t.s))fp.add(t.p)}); // trang mẫu WPS, PQR không phải danh mục
   const t=wpsPdfTable(items.filter(x=>!fp.has(x.p))),out=[];t.rows=t.rows.filter(x=>/^[A-Z0-9][A-Z0-9.-]*$/.test(x.no)&&/\d/.test(x.no));
-  t.rows.concat(f.rows).forEach(r=>{const o=out.find(x=>x.no===r.no);if(o)wpsMergeRow(o,r);else out.push(r)});
+  const f34=wpsPdfParse(items).rows.filter(r=>r._form&&/^[A-Z0-9][A-Z0-9.-]*$/.test(r.no)&&WPS_NO_OK.test(r.no)); // trang WPS chi tiết song ngữ (v2.34)
+  t.rows.concat(f34,f.rows).forEach(r=>{const o=out.find(x=>x.no===r.no);if(o)wpsMergeRow(o,r);else out.push(r)});
   if(!out.length){const s=wpsPdfSingle(items);if(s.rows.length&&s.rows[0].process)out.push(...s.rows)}
   out.forEach(r=>{r._f=fname});return {rows:out,scan:false,pages:n};
 }
@@ -39,7 +40,9 @@ function wpsMergeRow(o,r){['rev','process','pqr','std','base','fillet','pos','aw
   o._miss=o._miss.filter(m=>!(/^Process/.test(m)&&o.process||/^Groove/.test(m)&&o.groove[0]!=null||/^Nhóm/.test(m)&&o.groups.length));o._blank=o._blank.filter(m=>!({Rev:o.rev,PQR:o.pqr,Standard:o.std,Position:o.pos,'AWS class':o.aws}[m]))}
 /* piping hay kết cấu: theo mục trong danh mục, rồi số WPS (P01 / S01), rồi tiêu chuẩn. Không rõ thì để trống (dùng được cho cả hai) */
 function wpsKind(d){const s=flatO(d._sec);if(/pip|ong|tubing/.test(s))return 'pp';if(/struct|ket cau/.test(s))return 'st';const m=/WPS-?([PS])-?\d/i.exec(d.no);if(m)return m[1].toUpperCase()==='P'?'pp':'st';if(/B31|orbital/i.test(d.std+' '+d.base))return 'pp';if(/AWS\s*D1/i.test(d.std))return 'st';return ''}
-function wpsDwgKind(){return /\bPP\b|PIP(E|ING)|\bISO\b|SPOOL|TUBING/i.test(String((S.drawing.fileName||'')+' '+(S.drawing.title||'')+' '+(S.drawing.no||'')).replace(/[_-]/g,' '))?'pp':'st'}
+function wpsDwgKind(){const t=String((S.drawing.fileName||'')+' '+(S.drawing.title||'')+' '+(S.drawing.no||'')).replace(/[_-]/g,' ');
+  /* "PIPE AND SADDLE SUPPORT", "PIPE RACK FRAME"… là bản vẽ kết cấu dù có chữ PIPE */
+  if(/\bD(ES|FS|FB)\b|SUPP?[OR]{2,3}T|SADDLE|STRUCT|FRAME|RACK|PLATFORM|HANDRAIL|LADDER|ENCLOSURE|TANK/i.test(t))return 'st';return /\bPP\b|\bDFP\b|PIP(E|ING)|\bISO\b|SPOOL|TUBING/i.test(t)?'pp':'st'}
 
 /* ---- 2) tìm tệp WPS trong thư mục Job ---- */
 const jensOf=s=>{const o=[],t=String(s||'').replace(/_/g,' ');let m;const re=/JEN[\s-]*(\d{4})((?:\s*[-,&+]\s*(?:JEN[\s-]*)?\d{4}(?!\d))*)/gi;while((m=re.exec(t))){const a=[+m[1]];(m[2].match(/([-,&+])\s*(?:JEN[\s-]*)?(\d{4})/gi)||[]).forEach(x=>{const n=+x.match(/\d{4}/)[0],pr=a[a.length-1];if(/^-/.test(x.trim())&&n>pr&&n-pr<=30)for(let i=pr+1;i<=n;i++)a.push(i);else a.push(n)});a.forEach(n=>{if(!o.includes(n))o.push(n)})}return o};
@@ -93,14 +96,21 @@ async function oJobGuess(tops,files){
 
 /* ---- 4) thêm vào danh mục và gán ---- */
 const WO_KEY='wm-wps-o';const woMem=()=>{try{return JSON.parse(localStorage.getItem(WO_KEY)||'{}')||{}}catch(e){return {}}};
+/** Điền WPS trong danh sách `mine` cho mối hàn chưa có WPS hoặc WPS do máy điền; WPS chọn tay giữ nguyên */
+function wpsFillBy(mine){
+  /* chỉ WPS của Job này được dùng để điền; WPS khác vẫn nằm trong danh mục */
+  const c=wpsAutoCfg(),old=(c.order||[]).filter(n=>mine.includes(n));c.order=old.concat(mine.filter(n=>!old.includes(n)));c.off=S.wpsDb.map(d=>d.no).filter(n=>!mine.includes(n));c.live=true;
+  let done=0,keep=0;const none=[];S.welds.forEach(w=>{if(w.wps&&!w.wpsAuto){keep++;return}const r=wpsAutoEval(w,c);if(r.pick.length){wpsAutoSet(w,r.pick);done++}else{if(w.wpsAuto)wpsAutoSet(w,[]);none.push({w,why:wpsWhyTxt(r)})}});
+  return {done,keep,none};
+}
 function wpsApplyJob(rows,kind,al){
   pushUndo();let add=0,upd=0;const mine=[];
   rows.forEach(d=>{const o=wpsPdfStrip(d,d._f),ex=S.wpsDb.find(x=>wpsPdfNorm(x.no)===d.no);const kd=wpsKind(d);if(!kd||kd===kind)mine.push(ex?ex.no:o.no);
     if(!ex){S.wpsDb.push(o);add++;return}
-    ['rev','process','pqr','std','base','fillet','pos','aws','brand','remarks'].forEach(k=>{if(o[k])ex[k]=o[k]});if(o.groove[0]!=null||o.groove[1]!=null)ex.groove=o.groove;if(d._raw.od){ex.odRange=o.odRange;ex.od=o.od}if(o.groups.length)ex.groups=o.groups;ex.src=o.src;ex.user=true;upd++});
-  /* chỉ WPS của Job này được dùng để điền; WPS khác vẫn nằm trong danh mục */
-  const c=wpsAutoCfg(),old=(c.order||[]).filter(n=>mine.includes(n));c.order=old.concat(mine.filter(n=>!old.includes(n)));c.off=S.wpsDb.map(d=>d.no).filter(n=>!mine.includes(n));c.live=true;
-  let done=0,keep=0;const none=[];S.welds.forEach(w=>{if(w.wps&&!w.wpsAuto){keep++;return}const r=wpsAutoEval(w,c);if(r.pick.length){wpsAutoSet(w,r.pick);done++}else{if(w.wpsAuto)wpsAutoSet(w,[]);none.push({w,why:wpsWhyTxt(r)})}});
+    /* cùng một tài liệu đã đọc trước đó: chỉ điền ô trống, giữ ô bạn đã sửa tay */
+    const same=ex.user&&wpsDoc(ex)&&oDocKey(wpsDoc(ex))===oDocKey(d._f||'')&&oRev(wpsDoc(ex))===oRev(d._f||''),put=(k,has)=>has&&(!same||ex[k]==null||ex[k]===''||(Array.isArray(ex[k])&&!ex[k].some(x=>x!=null&&x!=='')));
+    ['rev','process','pqr','std','base','fillet','pos','aws','brand','remarks'].forEach(k=>{if(put(k,o[k]))ex[k]=o[k]});if(put('groove',o.groove[0]!=null||o.groove[1]!=null))ex.groove=o.groove;if(d._raw.od&&(!same||!ex.od)){ex.odRange=o.odRange;ex.od=o.od}if(put('groups',o.groups.length))ex.groups=o.groups;ex.src=o.src;ex.user=true;upd++});
+  const {done,keep,none}=wpsFillBy(mine);
   refreshAll();log(`WPS từ ổ O: AL-${al}: thêm ${add}, cập nhật ${upd}; điền ${done} mối hàn, ${none.length} mối chưa có WPS hợp lệ, giữ ${keep} mối chọn tay.`,'OK');return {add,upd,done,keep,none,mine};
 }
 /* WPS ghi rõ không dùng cho mối góc thì không điền cho mối góc */
@@ -148,4 +158,4 @@ async function wpsAutoFromO(){
 }
 afcOpenNew=(o=>async function(){const r=await o.apply(this,arguments);if(pdfDoc)wpsAutoFromO().catch(e=>{console.error(e);log('Không tự lấy được WPS từ ổ O: '+(e.message||e),'WARN')});return r})(afcOpenNew);window.afcOpenNew=afcOpenNew;
 renderB=(o=>function(){const r=o.apply(this,arguments);try{const p=$('bWpsPdf');if(p&&!$('bWpsO')){p.insertAdjacentHTML('beforebegin','<button class="pri" id="bWpsO" title="Tìm WPS của Job trên ổ O: (chỉ đọc), đọc rồi gán vào mối hàn">📂 WPS của Job từ ổ O:</button> ');$('bWpsO').onclick=()=>wpsFromO()}}catch(e){console.error(e)}return r})(renderB);
-Object.assign(window,{wpsFormParse,wpsReadAny,wpsPickFiles,wpsFromO,wpsApplyJob,wpsAutoFromO,wpsKind});
+Object.assign(window,{wpsFormAl,wpsReadAny,wpsPickFiles,wpsFromO,wpsApplyJob,wpsAutoFromO,wpsKind});
