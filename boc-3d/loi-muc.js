@@ -71,6 +71,17 @@
     return { items, report };
   };
 
+  /** Chi tiết giống hệt nhau nằm ở nhiều tờ: chia lại theo cụm đang tiếp giáp, để mục của tờ nào về đúng tờ đó. */
+  MUC.settle = function (MD, Q) {
+    const nb = new Map(), add = (a, b, w) => { let q = nb.get(a); if (!q) nb.set(a, q = new Map()); q.set(b, (q.get(b) || 0) + w); }; Q.joints.concat(Q.bolted || []).forEach(J => { add(J.a, J.b, 1); add(J.b, J.a, 1); }); let moved = 0;
+    MD.dwgs.forEach(D => {
+      const by = new Map(); (D.items || []).forEach(it => { if (!it.row || !it.parts.length) return; const o = it.o, g = o.geom, k = o.kind === 'plate' && g ? 'P' + o.thk + '|' + Math.round(Math.max(g.L, g.W)) + '|' + Math.round(Math.min(g.L, g.W)) : o.des ? o.des.split(' (')[0] + '|' + Math.round(o.len) : o; let L = by.get(k); if (!L) by.set(k, L = []); L.push(it); }); const pools = [...by.values()].filter(L => new Set(L.map(i => i.row.sheet)).size > 1); if (!pools.length) return;
+      const free = new Map(), sh = new Map(), anc = {}, all = []; pools.forEach(L => { const c = L.map(i => ({ it: i, n: i.parts.length, got: [] })); all.push(...c); L.forEach(i => i.parts.forEach(p => free.set(p.k, { p, c }))); }); D.parts.forEach(p => { if (p.it && p.it.row && !free.has(p.k)) { sh.set(p.k, p.it.row.sheet); (anc[p.it.row.sheet] = anc[p.it.row.sheet] || []).push(p.cg); } });
+      while (free.size) { let b = null; free.forEach(f => f.c.forEach(c => { if (c.got.length >= c.n) return; let v = 0; (nb.get(f.p.k) || new Map()).forEach((w, k) => { if (sh.get(k) === c.it.row.sheet) v += w; }); const A = anc[c.it.row.sheet]; let d = 4e3; if (A) A.forEach(q => { d = Math.min(d, Math.hypot(q[0] - f.p.cg[0], q[1] - f.p.cg[1], q[2] - f.p.cg[2])); }); v += 0.9 * (1 - Math.min(1, d / 4e3)); if (!b || v > b.v + 1e-9) b = { v, f, c }; })); if (!b) break; const { f, c } = b, s = c.it.row.sheet; free.delete(f.p.k); c.got.push(f.p); sh.set(f.p.k, s); (anc[s] = anc[s] || []).push(f.p.cg); if (f.p.it !== c.it) moved++; }
+      all.forEach(c => { c.it.parts = c.got; c.it.qty = c.got.length; if (c.got.length && !c.got.some(p => p.o === c.it.o)) { c.it.o = c.got[0].o; c.it.s = c.got[0].s; } c.it.names = [...new Set(c.got.map(p => p.o.name))]; c.got.forEach(p => { p.it = c.it; }); });
+    }); return moved;
+  };
+
   /* ---------- file ghi chú kèm mô hình: dòng nào nói tới mục nào ---------- */
   MUC.notes = function (txt) {
     const N = []; let dw = '', sh = 0; String(txt || '').replace(/^\uFEFF/, '').split(/\r?\n/).forEach(l => { const h = l.match(/^\s*(?:JEN\d+-)?([A-Z]{3})[-_](\d{4})\s*:?\s*$/); if (h) { dw = h[1] + '-' + h[2]; sh = 0; return; } if (/^[^a-zà-ỹ]{8,}$/.test(l.trim()) && !/^-/.test(l.trim())) { dw = ''; sh = 0; } const s = l.match(/\bsheet\s*(\d+)/i) || l.match(/^\W*S(\d+)\b/); const d2 = l.match(/([A-Z]{3})-(\d{4})/); const E = { l: l.trim().replace(/^-\s*/, ''), dw: dw || (d2 ? d2[0] : ''), sh: s ? +s[1] : 0, m: new Set(), sm: [] }; let cs = E.sh; const re = /\bsheet\s*(\d+)|\bS(\d+)\b|m[ụu]c\s*((?:\d+[A-Z]?)(?:\s*(?:,|\/|và|-|đến)\s*(?:m[ụu]c\s*)?\d+[A-Z]?(?!\s*(?:thanh|mm|THK|x)))*)/gi; let m; while ((m = re.exec(l))) { if (m[1] || m[2]) { cs = +(m[1] || m[2]); continue; } const a = m[3].match(/\d+[A-Z]?/gi); a.forEach(x => { E.m.add(x); E.sm.push(cs + '/' + x); }); } if (E.l && E.m.size) N.push(E); }); return N;

@@ -37,7 +37,7 @@
 
   const MUL = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
   async function readVectors(page, vp, O) {
-    const ol = await page.getOperatorList(), segs = [], stack = []; let ctm = [1, 0, 0, 1, 0, 0], lw = 1, pid = 0;
+    const ol = await page.getOperatorList(), segs = [], stack = [], pics = segs.pics = []; let ctm = [1, 0, 0, 1, 0, 0], lw = 1, pid = 0;
     for (let i = 0; i < ol.fnArray.length; i++) {
       const fn = ol.fnArray[i], a = ol.argsArray[i];
       if (fn === O.save) stack.push([ctm, lw]);
@@ -45,6 +45,7 @@
       else if (fn === O.transform) ctm = MUL(ctm, a);
       else if (fn === O.setLineWidth) lw = a[0];
       else if (fn === O.paintFormXObjectBegin) { stack.push([ctm, lw]); if (a[0]) ctm = MUL(ctm, a[0]); }
+      else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject || fn === O.paintJpegXObject) { const M = MUL(vp.transform, ctm), X = [M[4], M[4] + M[0], M[4] + M[2], M[4] + M[0] + M[2]], Y = [M[5], M[5] + M[1], M[5] + M[3], M[5] + M[1] + M[3]]; pics.push([Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]); }
       else if (fn === O.paintFormXObjectEnd) { const t = stack.pop(); if (t) [ctm, lw] = t; }
       else if (fn === O.constructPath) {
         const M = MUL(vp.transform, ctm), ew = Math.round(lw * Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2])) * 1e5) / 1e5;
@@ -77,7 +78,9 @@
         const m = MUL(vp.transform, it.transform), ang = Math.atan2(m[1], m[0]), size = Math.hypot(m[2], m[3]) || Math.hypot(m[0], m[1]);
         items.push({ s: it.str, x: m[4], y: m[5], size: Math.round(size * 100) / 100, rot: Math.abs(Math.sin(ang)) > 0.7 ? 90 : 0, w: it.width || it.str.length * size * 0.55 });
       });
-      pages.push({ file: name, page: n, filePage: n, W: vp.width, H: vp.height, items, segs: opt.text ? [] : await readVectors(page, vp, L.OPS), scanned: items.length < 5 });
+      const segs = opt.text ? [] : await readVectors(page, vp, L.OPS), boxes = []; // boxes: vùng ảnh và tem ghi chú dán trên bản vẽ
+      if (!opt.text) { (segs.pics || []).forEach(b => { if (b[2] - b[0] < 0.6 * vp.width) boxes.push(b.map(v => +v.toFixed(1))); }); delete segs.pics; try { (await page.getAnnotations()).forEach(a => { if (!a.rect || a.subtype === 'Link' || a.subtype === 'Popup') return; const p = vp.convertToViewportRectangle(a.rect), b = [Math.min(p[0], p[2]), Math.min(p[1], p[3]), Math.max(p[0], p[2]), Math.max(p[1], p[3])]; if (b[2] - b[0] < 0.6 * vp.width) boxes.push(b.map(v => +v.toFixed(1))); }); } catch (e) { } }
+      pages.push({ file: name, page: n, filePage: n, W: vp.width, H: vp.height, items, segs, boxes, scanned: items.length < 5 });
       page.cleanup();
     }
     if (!opt.keep) { try { doc.destroy(); } catch (e) { } return { pages }; }
