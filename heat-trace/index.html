@@ -275,7 +275,7 @@ table.mini{border-collapse:collapse;width:100%;font-size:12px}table.mini th,tabl
 .kj-job{border:1px solid var(--bd);border-radius:6px;padding:8px;margin-bottom:8px}.kj-job.cur{border-color:var(--pri);background:#f6f9fe}.kj-f{display:block;width:100%;text-align:left;margin-top:4px}.tag{background:var(--pri);color:#fff;border-radius:3px;padding:0 5px;font-size:11px}
 #toasts{position:fixed;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:60}.toast{background:#1d2733;color:#fff;padding:8px 12px;border-radius:6px;max-width:420px;box-shadow:0 2px 8px #0003}.toast.ok{background:var(--ok)}.toast.warn{background:var(--warn)}.toast.err{background:var(--err)}
 </style></head><body>
-<header><a id="htHome" href="../" style="display:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><b>▦ HEAT TRACE</b><small>Request FU/VS &amp; Material Trace từ Weld Map + Cutting Plate · v1.2.4</small><div id="progWrap"><div id="prog"></div></div><span id="progMsg"></span></header><script>if(/^https?:/.test(location.protocol))document.getElementById("htHome").style.display="inline-block";</script>
+<header><a id="htHome" href="../" style="display:none;background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:5px;padding:3px 10px;text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a><b>▦ HEAT TRACE</b><small>Request FU/VS &amp; Material Trace từ Weld Map + Cutting Plate · v1.3.0</small><div id="progWrap"><div id="prog"></div></div><span id="progMsg"></span></header><script>if(/^https?:/.test(location.protocol))document.getElementById("htHome").style.display="inline-block";</script>
 <main>
 <div class="grid2">
  <div class="card"><h3><span class="step" id="s1">1</span>Weld Map (.json)</h3>
@@ -283,18 +283,19 @@ table.mini{border-collapse:collapse;width:100%;font-size:12px}table.mini th,tabl
   <div id="wmInfo" class="small"></div><div class="row" id="wmDwg"></div></div>
  <div class="card"><h3><span class="step" id="s2">2</span>Cutting Plate (.json)</h3>
   <div class="bar"><button class="pri" id="plKj">📁 Chọn trong Kho Job</button><button id="plFile">Mở file .json</button><label class="chk"><input type="checkbox" id="plUse"> Lấy heat theo tấm nesting</label><button id="plClr">Bỏ</button></div>
-  <div id="plInfo" class="small"></div><div id="plNest"></div><div id="plSum" class="small" style="margin-top:4px"></div></div>
+  <div id="nsBar" class="small" style="margin:2px 0 6px"></div><div id="plInfo" class="small"></div><div id="plNest"></div><div id="plSum" class="small" style="margin-top:4px"></div></div>
 </div>
 <div class="card"><h3><span class="step" id="s3">3</span>MR / MRIR (heat no) <span class="small muted" id="mrInfo"></span></h3>
- <div class="bar"><button class="pri" id="mrKj" title="Đọc file Excel MR trong Kho Job (sheet Main input), lấy heat no theo Job ở cột JOB NO">📊 Lấy MR từ Kho Job</button><button id="mrXlsx">Nhập MR / MRIR (.xlsx, .pdf)</button><button id="mrPaste">Dán từ Excel</button><button class="dng" id="mrClr">Xóa MR</button><span class="small muted">MR được nhớ trong trình duyệt này.</span></div>
+ <div class="bar"><button class="pri" id="mrKj" title="Đọc file Excel MR trong Kho Job (sheet Main input), lấy heat no theo Job ở cột JOB NO">📊 Lấy MR từ Kho Job</button><button id="mrXlsx">Nhập MR / MRIR (.xlsx, .pdf)</button><button id="mrPaste">Dán từ Excel</button><button class="dng" id="mrClr">Xóa MR</button><span class="small muted">MR được nhớ trong trình duyệt này, có MR mới hơn thì tự chuyển.</span></div>
+ <div id="mrBar" class="small" style="margin:4px 0"></div>
  <details><summary class="small">Danh sách lô MR</summary><div class="scroll" id="mrTbl"></div></details></div>
 <div class="card"><h3>Heat theo tấm nesting</h3><div class="scroll" id="plTbl"><span class="muted small">Cần file Cutting Plate (mục 2).</span></div></div>
 <div class="card"><h3>4. Thông tin và cách chia</h3><div id="infoF"></div>
  <div class="bar"><label>Cách chia item không có trong nesting<select id="mode"><option value="heat">Gom theo heat: đủ khối lượng heat rồi sang heat khác</option><option value="even">Chia đều</option><option value="seq">Lấp đầy theo thứ tự dòng MR</option></select></label><label>Hệ số dùng tấm %<input id="plU" style="width:60px"></label><label>Thép hình / ống %<input id="lenU" style="width:60px"></label>
  <label>Request: tờ<select id="reqSheet"></select></label><label>Số mặt FW<input id="fw" style="width:50px"></label><label>Số mặt BW<input id="bw" style="width:50px"></label><label class="chk"><input type="checkbox" id="jn"> Joint No bỏ chữ W</label></div></div>
-<div class="card"><h3>5. Heat theo item <span class="small muted" id="itInfo"></span><span style="flex:1"></span><button class="sm" id="manClr">Bỏ chọn tay</button></h3><div class="scroll" id="itTbl" style="max-height:460px"></div></div>
+<div class="card"><h3>5. Heat theo item <span class="small muted" id="itInfo"></span><span style="flex:1"></span><button class="sm" id="manClr">Bỏ chọn tay</button></h3><div id="grNote"></div><div id="manNote"></div><div class="scroll" id="itTbl" style="max-height:460px"></div></div>
 <div class="card" id="lkCard" style="display:none"><h3>Mối hàn thiếu dữ liệu trên Request <span class="small muted" id="lkInfo"></span></h3><div class="small muted">BOM và file Weld Map đều chưa có các ô này. Nhập ở đây để ghi vào phiếu; để trống thì phiếu ghi "?" hoặc trống.</div><div class="scroll" id="lkTbl" style="max-height:300px"></div></div>
-<div class="card"><h3>6. Xuất file</h3><div class="bar"><button class="pri big" id="bReq">⬇ Xuất Request FU/VS</button><button class="pri big" id="bTrace">⬇ Xuất Material Trace</button><span class="small muted" id="outInfo"></span></div></div>
+<div class="card"><h3>6. Xuất file</h3><div class="bar"><button class="pri big" id="bReq">⬇ Xuất Request FU/VS</button><button class="pri big" id="bTrace">⬇ Xuất Material Trace</button><span class="small muted" id="outInfo"></span><span class="small err" id="srcWarn"></span></div></div>
 </main><div id="toasts"></div>
 
 <script>
@@ -505,7 +506,7 @@ async function makeXlsx(sheets){
 const TR_NPS_DN={15:'1/2',20:'3/4',25:'1',32:'1-1/4',40:'1-1/2',50:'2',65:'2-1/2',80:'3',90:'3-1/2',100:'4',125:'5',150:'6',200:'8',250:'10',300:'12',350:'14',400:'16',450:'18',500:'20',600:'24'};
 const TR_TYPE_NAME={PL:'PLATE',CHK:'CHECKER PLATE',L:'ANGLE',H:'BEAM',I:'BEAM',C:'CHANNEL',BOX:'BOX',PIPE:'PIPE',FB:'FLAT BAR',RB:'ROUND BAR',GRATING:'GRATING',FITTING:'FITTING'};
 function trDefault(){return {project:'',jobNo:'',productCode:'',docNo:'',docRev:'0',namePart:'',section:'STRUCTURE',reqNo:'',reqDate:'',reqSheet:'',mode:'heat',plUse:100,lenUse:100,fwSides:2,bwSides:1,jointNum:false,wx:{},v123:1,manual:{},nest:null,useNest:true}}
-function trEnsure(){if(!Array.isArray(S.mr))S.mr=[];S.trace={...trDefault(),...(S.trace||{})};if(!S.trace.manual||typeof S.trace.manual!=='object')S.trace.manual={};return S.trace}
+function trEnsure(){if(!Array.isArray(S.mr))S.mr=[];{const d=trDefault();if(!S.trace)S.trace=d;else for(const k in d)if(!(k in S.trace))S.trace[k]=d[k]}/* giữ nguyên đối tượng, để chỗ đang ghi vào trace không bị mất */if(!S.trace.manual||typeof S.trace.manual!=='object')S.trace.manual={};return S.trace}
 function trNum(v){const n=parseFloat(String(v==null?'':v).replace(/,/g,'.').replace(/[^\d.\-eE]/g,''));return isFinite(n)?n:null}
 function trR(x,d){if(x==null||!isFinite(x))return '';const k=Math.pow(10,d==null?2:d);return Math.round(x*k)/k}
 function trNpsKey(s){s=String(s||'').trim().replace(/\s+/,' ');const a={'1 1/4':'1-1/4','1.25':'1-1/4','1 1/2':'1-1/2','1.5':'1-1/2','2 1/2':'2-1/2','2.5':'2-1/2','3 1/2':'3-1/2','3.5':'3-1/2','0.5':'1/2','0.75':'3/4'};return a[s]||s}
@@ -547,17 +548,19 @@ function matParse(raw){
     r.key=r.type+r.a+'x'+r.b;r.tk=k0+m[2]+'x'+m[3]+(m[4]?'x'+m[4]+'x'+m[5]:'');return r}
   /* BOM chỉ ghi HW200: họ HW luôn vuông, HW200 = HW200x200 */
   if((m=U.match(/\bHW\s*(100|125|150|175|200|250|300|350|400)\b(?!\s*X)/))){r.type='H';r.a=r.b=+m[1];r.len=lenOf();r.key='H'+r.a+'x'+r.b;r.tk='HW'+r.a+'x'+r.b;return r}
-  if((m=U.match(new RegExp('\\b(?:ANGLE\\s*L?|L|EA|UA|V)\\s*'+N+X+N+'(?:'+X+N+')?(?:'+X+N+')?')))&&!/^\s*L\s*=/.test(U.slice(m.index))){
+  if((m=U.match(new RegExp('\\b(?:ANGLE(?:\\s+(?:BAR|STEEL))?\\s*L?|L|EA|UA|V)\\s*'+N+X+N+'(?:'+X+N+')?(?:'+X+N+')?')))&&!/^\s*L\s*=/.test(U.slice(m.index))){
     r.type='L';const n=[m[1],m[2],m[3],m[4]].filter(v=>v!=null).map(Number);let a=n[0],b=n[1],t=null,rest=n.slice(2);
     if(b<=a/4&&b<=30){t=b;b=a;rest=n.slice(2)}else{t=rest.length&&rest[0]<=40?rest.shift():null}
     if(b>a){const x=a;a=b;b=x}r.a=a;r.b=b;r.t=t;r.len=rest.find(v=>v>=60)||lenOf();
     r.key='L'+a+'x'+b+'x'+(t!=null?t:'?');r.tk='L'+a+'x'+b+(t!=null?'x'+t:'');return r}
-  if((m=U.match(new RegExp('\\b(SHS|RHS|BOX)\\s*'+N+X+N+'(?:'+X+N+')?')))){r.type='BOX';r.a=+m[2];r.b=+m[3];r.t=m[4]?+m[4]:null;r.len=lenOf();r.key='BOX'+r.a+'x'+r.b+'x'+(r.t!=null?r.t:'?');r.tk=m[1]+r.a+'x'+r.b+(r.t!=null?'x'+r.t:'');return r}
-  if((m=U.match(new RegExp('\\b(CHANNEL|CH|C|U|UPN|PFC)\\s*'+N+X+N)))){r.type='C';r.a=+m[2];r.b=+m[3];r.len=lenOf();r.key='C'+r.a+'x'+r.b;r.tk=(m[1]==='CHANNEL'?'C':m[1])+r.a+'x'+r.b;return r}
+  if((m=U.match(new RegExp('\\b(SHS|RHS|BOX)\\.?\\s*'+N+X+N+'(?:'+X+N+')?')))){r.type='BOX';r.a=+m[2];r.b=+m[3];r.t=m[4]?+m[4]:null;r.len=lenOf();r.key='BOX'+r.a+'x'+r.b+'x'+(r.t!=null?r.t:'?');r.tk=m[1]+r.a+'x'+r.b+(r.t!=null?'x'+r.t:'');return r}
+  if((m=U.match(new RegExp('\\b(CHANNEL(?:\\s+(?:BAR|STEEL))?|CH|C|U|UPN|PFC)\\s*'+N+X+N)))){r.type='C';r.a=+m[2];r.b=+m[3];r.len=lenOf();r.key='C'+r.a+'x'+r.b;r.tk=(/^CHANNEL/.test(m[1])?'C':m[1])+r.a+'x'+r.b;return r}
   if((m=U.match(/(?:\bCH|\bC|\[)\s*(\d{1,2}(?:\.\d)?)\s*([ABC])?\b/))&&TR_GB_CH[m[1]+(m[2]||'').toLowerCase()]){const d=TR_GB_CH[m[1]+(m[2]||'').toLowerCase()];
     r.type='C';r.a=d[0];r.b=d[1];r.t=d[2];r.len=lenOf();r.key='C'+r.a+'x'+r.b;r.tk='C'+m[1]+(m[2]||'').toLowerCase()+' ('+d.join('x')+')';return r}
   if((m=U.match(new RegExp('\\b(?:FB|FL|FLAT\\s*BAR)\\s*'+N+X+N)))){r.type='FB';r.a=Math.max(+m[1],+m[2]);r.t=Math.min(+m[1],+m[2]);r.len=lenOf();r.key='FB'+r.a+'x'+r.t;r.tk='FB'+r.a+'x'+r.t;return r}
   if((m=U.match(/\b(?:RB|ROUND\s*BAR)\s*Ø?\s*(\d+(?:\.\d+)?)/))){r.type='RB';r.a=+m[1];r.len=lenOf();r.key='RB'+r.a;r.tk='RB'+r.a;return r}
+  /* BOM ghi "I-BEAM-20a (200x100x7)": lấy kích thước trong ngoặc */
+  if((m=U.match(new RegExp('\\bI\\s*-?\\s*BEAM[\\s-]*\\d+[A-C]?\\s*\\(\\s*'+N+X+N+'(?:'+X+N+')?')))){r.type='I';r.a=+m[1];r.b=+m[2];r.t=m[3]?+m[3]:null;r.len=lenOf();r.key='I'+r.a+'x'+r.b;r.tk='I'+r.a+'x'+r.b;return r}
   const chain=U.match(new RegExp(N+'(?:'+X+N+'){1,3}'));
   if(/\b(PLATE|PL|THK|TẤM|TAM|FLAT)\b|\bPL\s*\d|\d\s*(?:MM\s*)?THK|\bT\s*=\s*\d/.test(U)||(chain&&/^[\d.\sX]+$/.test(chain[0])&&(chain[0].match(/X/g)||[]).length===2&&!/[A-Z]/.test(U.replace(/X/g,'').replace(/MM/g,'')))){
     r.type='PL';let t=null;
@@ -659,9 +662,7 @@ const TR_PCS_UNIT=/^(SHEET|SHEETS|SHT|PC|PCS|PCE|EA|EACH|NOS?|NO\.|TẤM|TAM|CÂ
 function trNestApply(T,items,ord,res,take){
   const NI={on:false,groups:[],sheets:[],unmatched:[],rest:new Map(),nItems:0,nNoLot:0};const N=T.nest;
   if(!N||T.useNest===false||!(N.plates||N.profiles))return NI;NI.on=true;
-  const byItem=new Map();items.forEach(it=>{const k=trNormItem(it.b.item);if(!byItem.has(k))byItem.set(k,[]);byItem.get(k).push(it)});
-  const findIt=x=>{const c=byItem.get(trNormItem(x.item));if(!c)return null;if(c.length===1)return c[0];const sh=trNormSh(x.sheet);
-    if(sh){const m=c.find(it=>String(it.b.sheets||'').split(/[,;\/&+ ]+/).map(trNormSh).includes(sh));if(m)return m}return c[0]};
+  const FI=nsFinder(items);NI.other=new Set();NI.bad=[];NI.keys=new Set();
   const pcsLeft=new Map();const unitPcs=o=>{if(!pcsLeft.has(o)){const u=String(o.l.unit||'').trim().toUpperCase();pcsLeft.set(o,TR_PCS_UNIT.test(u)&&(+o.l.qty||0)>0?Math.floor(+o.l.qty+1e-9):null)}return pcsLeft.get(o)};
   const canTake=(o,amt)=>{const n=unitPcs(o);return n!=null?n>=1:o.rem>=amt-1e-9};
   const doTake=(o,amt)=>{const n=unitPcs(o);if(n!=null){pcsLeft.set(o,n-1);o.rem-=isFinite(o.cap)&&o.l.qty?o.cap/o.l.qty:amt}else o.rem-=amt;o.n+=1};
@@ -677,21 +678,22 @@ function trNestApply(T,items,ord,res,take){
       if(!same.length)note='Không có MR cho '+(p.tk||g.key);
       else{const best=Math.max(...same.map(sc));const tries=[same.filter(x=>sc(x)===best&&fits(x,u)),same.filter(x=>sc(x)===best),same.filter(x=>fits(x,u)),same];
         for(let ti=0;ti<tries.length&&!o;ti++){o=tries[ti].find(x=>canTake(x,amt))||null;if(o&&ti>=1&&!fits(o,u))note='Khổ MR '+trLotDim(o.l)+' nhỏ hơn khổ nesting '+G.stock;if(o&&ti>=2&&sc(o)<best)note=(note?note+'; ':'')+'Mác khác: nesting '+grade+' / MR '+o.l.grade}
+        if(o&&grade&&o.l.grade&&!gradeEq(grade,o.l.grade)&&!/Mác khác/.test(note))note=(note?note+'; ':'')+'Mác khác: nesting '+grade+' / MR '+o.l.grade;
         if(!o)note='MR hết tấm/cây cho '+(p.tk||g.key)}
       if(o){doTake(o,amt);G.heats.add(o.l.heat)}else{G.noLot++;NI.nNoLot++}
-      const its=[];(u.items||[]).forEach(x=>{const it=findIt(x),n=Math.max(0,parseInt(x.n,10)||0);its.push((x.item)+(n>1?'×'+n:''));if(!it){NI.unmatched.push(x.item);return}
+      const its=[];(u.items||[]).forEach(x=>{const f=FI(x,key,p.tk),it=f.it,n=Math.max(0,parseInt(x.n,10)||0);its.push((x.item)+(n>1?'×'+n:''));if(!it){if(f.other)NI.other.add(x.item);else if(f.why)NI.bad.push({item:x.item,why:f.why});else NI.unmatched.push(x.item);return}NI.keys.add(it.key);
         if(res.has(it.key))return;let m=got.get(it.key);if(!m){m={it,parts:new Map(),where:[],notes:new Set()};got.set(it.key,m)}
-        if(o)m.parts.set(o,(m.parts.get(o)||0)+n);else m.miss=(m.miss||0)+n;m.where.push(G.tk+' '+(kind==='PL'?'tấm ':'cây ')+u.no);if(note)m.notes.add(note)});
+        if(o)m.parts.set(o,(m.parts.get(o)||0)+n);else m.miss=(m.miss||0)+n;m.where.push(G.tk+' '+(kind==='PL'?'tấm ':'cây ')+u.no);if(note)m.notes.add(note);if(f.note)m.notes.add(f.note)});
       NI.sheets.push({kind,grp:g.key,tk:G.tk,no:u.no,stock:kind==='PL'?u.W+'x'+u.H:'L='+u.L,o,heat:o?o.l.heat:'',cert:o?o.l.cert:'',mrir:o?o.l.mrir:'',note,items:its.join(', ')})})};
   (N.plates||[]).forEach(g=>{if(!g||!g.sheets)return;run('PL',g,g.sheets.map(sh=>({no:sh.no,W:+g.stockW,H:+g.stockH,items:sh.items})))});
   (N.profiles||[]).forEach(g=>{if(!g||!g.bars)return;run('BAR',g,g.bars.map(b=>({no:b.no,L:+b.L||+g.stockL,items:b.items})))});
   got.forEach((m,k)=>{const it=m.it;let parts=[...m.parts.entries()].map(([o,pcs])=>({o,pcs}));const tot=parts.reduce((a,p)=>a+p.pcs,0)+(m.miss||0);
     const w=[...new Set(m.where)];const notes=['Nesting: '+(w.length>4?w.slice(0,4).join(', ')+' …(+'+(w.length-4)+')':w.join(', '))].concat([...m.notes]);
     if(m.miss)notes.push(m.miss+' cái trên tấm/cây chưa có MR');
-    if(tot>it.qty){notes.push('Nesting có '+tot+' cái, BOM QTY '+it.qty);let left=it.qty;parts=parts.map(p=>{const q=Math.min(p.pcs,left);left-=q;return {o:p.o,pcs:q}}).filter(p=>p.pcs>0)}
+    if(tot>it.qty){const nu=N.unit&&N.unit.k>1?N.unit.k:0;notes.push(nu&&tot===nu*it.qty?`Nesting ${tot} cái cho ${nu} Unit, BOM ${it.qty} cái / Unit`+(new Set(parts.map(p=>p.o.l.heat)).size>1?'; các tấm khác heat, xem lại cái nào của Unit nào':''):'Nesting có '+tot+' cái, khác BOM QTY '+it.qty);let left=it.qty;parts=parts.map(p=>{const q=Math.min(p.pcs,left);left-=q;return {o:p.o,pcs:q}}).filter(p=>p.pcs>0)}
     const e={it,parts,notes,manual:false,nest:true};res.set(k,e);NI.nItems++;
     const done=parts.reduce((a,p)=>a+p.pcs,0);if(done<it.qty){if(tot<it.qty)notes.push('Nesting chỉ có '+tot+'/'+it.qty+' cái');NI.rest.set(k,{rest:it.qty-done,e})}});
-  NI.groups.forEach(G=>G.heats=[...G.heats]);NI.unmatched=[...new Set(NI.unmatched)];return NI}
+  NI.groups.forEach(G=>G.heats=[...G.heats]);NI.unmatched=[...new Set(NI.unmatched)];NI.other=[...NI.other];NI.bad=[...new Map(NI.bad.map(x=>[x.item,x])).values()];return NI}
 async function nestImportFile(f){let N;try{N=JSON.parse(await f.text())}catch(e){return toast('File nesting không đọc được (cần file .json xuất từ tool Steel Plate Cutting)','err',7000)}
   if(!N||N.format!=='SPC-NESTING-WELDMAP'||!(Array.isArray(N.plates)||Array.isArray(N.profiles)))return toast('File không phải kết quả nesting của tool Steel Plate Cutting (nút “Nesting → Weld Map”)','err',7000);
   pushUndo();const T=trEnsure();T.nest={format:N.format,v:N.v,project:N.project||'',name:N.name||f.name,file:f.name,exported:N.exported||'',plates:N.plates||[],profiles:N.profiles||[],errors:N.errors||[]};T.useNest=true;refreshAll();
@@ -702,11 +704,12 @@ function trAlloc(){
   const T=trEnsure(),lots=S.mr.map(l=>({l,cap:trLotCap(l),rem:0,n:0}));lots.forEach(o=>o.rem=o.cap);
   const byId=new Map(lots.map(o=>[o.l.id,o]));const items=trItems(),res=new Map();
   let ord=lots;if(T.mode==='heat'){const first=new Map();lots.forEach((o,i)=>{const k=o.l.key+'|'+o.l.heat;if(!first.has(k))first.set(k,i)});ord=lots.map((o,i)=>({o,i,g:first.get(o.l.key+'|'+o.l.heat)})).sort((x,y)=>x.g-y.g||x.i-y.i).map(x=>x.o)}
+  ord=ord.filter(o=>!o.l.gone);
   const frac=o=>isFinite(o.cap)?(o.cap>0?o.rem/o.cap:-1):1/(1+o.n);
   const pick=(c,amt)=>{const ok=c.filter(o=>o.rem>=amt-1e-9);if(!ok.length)return null;if(T.mode==='seq'||T.mode==='heat')return ok[0];return ok.reduce((a,o)=>frac(o)>frac(a)+1e-12?o:a,ok[0])};
   const take=(o,amt,pcs)=>{o.rem-=amt;o.n+=pcs};
   items.forEach(it=>{const mid=T.manual[it.key];if(mid&&byId.has(mid)){const o=byId.get(mid);take(o,(it.per||0)*it.qty,it.qty);
-    const notes=['Chọn tay'];if(it.p.key&&!trKeyEq(it.p.key,o.l.key))notes.push('Quy cách MR ('+o.l.tk+') khác item ('+it.p.tk+')');if(it.p.grade&&o.l.grade&&!gradeEq(it.p.grade,o.l.grade))notes.push('Mác khác: item '+it.p.grade+' / MR '+o.l.grade);
+    const notes=['Chọn tay'];if(o.l.gone)notes.push('Lô không còn trong MR'+(o.l.goneRd?' ngày '+mrnD(o.l.goneRd):' mới')+', cần xem lại (khác MR)');if(it.p.key&&!trKeyEq(it.p.key,o.l.key))notes.push('Quy cách MR ('+o.l.tk+') khác item ('+it.p.tk+')');if(it.p.grade&&o.l.grade&&!gradeEq(it.p.grade,o.l.grade))notes.push('Mác khác: item '+it.p.grade+' / MR '+o.l.grade);
     res.set(it.key,{it,parts:[{o,pcs:it.qty}],manual:true,notes})}});
   const NI=trNestApply(T,items,ord,res,take),RES=res;
   const auto=items.filter(it=>!res.has(it.key)||NI.rest.has(it.key));
@@ -834,7 +837,7 @@ async function exportTrace(){try{trEnsure();const T=S.trace;if(!(S.bom||[]).leng
   catch(e){console.error(e);prog(0,'Lỗi');toast('Xuất Material Trace lỗi: '+(e.message||e),'err',8000)}}
 /* ---------- nhập MR ---------- */
 async function mrImportFiles(files){const all=[];const info=[];let routed=0;
-  for(const f of files){try{let r;if(/\.pdf$/i.test(f.name)){if(!window.MRPDF)throw new Error('bản này chưa đọc được PDF');r=await MRPDF.read(f);if(!r){info.push(`<li><b>${esc(f.name)}</b>: đã huỷ</li>`);continue}r.pdf=true}else if(/\.(xlsx|xlsm)$/i.test(f.name)){const sh=await xlsxReadAll(await f.arrayBuffer());const mi=mrMainFind(sh.filter(x=>/main\s*input/i.test(x.name)));if(mi){routed++;await mrKhoChoose(mrMainLots(mi),{name:f.name,saved:f.lastModified},mi.sheet);continue}r=mrParseSheets(sh)}else r=mrParseText(await f.text(),f.name);
+  for(const f of files){try{let r;if(/\.pdf$/i.test(f.name)){if(!window.MRPDF)throw new Error('bản này chưa đọc được PDF');r=await MRPDF.read(f);if(!r){info.push(`<li><b>${esc(f.name)}</b>: đã huỷ</li>`);continue}r.pdf=true}else if(/\.(xlsx|xlsm)$/i.test(f.name)){const sh=await xlsxReadAll(await f.arrayBuffer());const mi=mrMainFind(sh.filter(x=>/main\s*input/i.test(x.name)));if(mi){routed++;{const nd=mrNameDate(f.name);await mrKhoChoose(mrMainLots(mi),{name:f.name,saved:f.lastModified,k:'local|'+f.name+'|'+f.size+'|'+f.lastModified,src:'máy',rd:nd||mrMainDay(mi),rdBy:nd?'tên file':'dòng nhập / xuất mới nhất'},mi.sheet)};continue}r=mrParseSheets(sh)}else r=mrParseText(await f.text(),f.name);
       all.push(...r.lots);info.push(`<li><b>${esc(f.name)}</b>${r.pdf?` (PDF trang ${esc(MRPDF._core.rangeTxt(r.pages))})`:''}: ${r.lots.length} lô từ ${r.recs.length} biên bản${r.skipped?`, bỏ ${r.skipped} dòng không có heat no (N/A)`:''}${r.noHdr.length?`, ${r.noHdr.length} sheet không có cột Heat No (${esc(r.noHdr.slice(0,6).join(', '))}${r.noHdr.length>6?'…':''})`:''}</li>`)}
     catch(e){info.push(`<li><b>${esc(f.name)}</b>: lỗi đọc file (${esc(e.message||e)})</li>`)}}
   if(routed&&!all.length)return;return mrImportPreview(all,info)}
@@ -1100,7 +1103,7 @@ async function read(file){const L=await pdfLib();const buf=await file.arrayBuffe
 return {read,pdfLib,_core:{readPage,specFix,gridClean,wordsToLines,lineCells,rolesFrom,extractRows,fixCodes,parsePages,parseRange,rangeTxt,findRecNo,cleanSpec}}})();
 window.MRPDF=MRPDF;
 </script>
-<script>/* ================= MR TỪ KHO JOB (v1.2) =================
+<script>/* ================= MR TỪ KHO JOB (v1.2; tự lấy MR mới nhất từ 1.3.0) =================
    Mục MR ở Kho Job chứa file Excel vật tư (vd MATERIAL STOCK REPORT AND MRIR …xlsm).
    Sheet "Main input": mỗi dòng nhập / xuất kho có Heat No, mô tả, MRIR, Cert, số lượng và JOB NO (cột AF, vd AL-5546).
    Heat Trace đọc sheet này, chỉ lấy dòng NHẬP kho (số lượng > 0) có Heat No, chia theo Job,
@@ -1156,32 +1159,274 @@ async function kjReadBuf(f){
   if(!r.ok)throw new Error('Không tải được '+f.name+' ('+r.status+')');return await r.arrayBuffer()}
 async function mrKhoPick(){
   const w=ask('📊 Lấy MR từ Kho Job','<div class="muted">Đang đọc Kho Job…</div>',[{label:'Mở file Excel từ máy…',value:'local'},{label:'Đóng',value:null}],true);
-  const box=document.querySelector('.modal:last-child .db');let L;
-  try{L=await kjList()}catch(e){box.innerHTML='<div class="err">'+esc(e.message||e)+'</div>';L={jobs:[],files:[],msg:[]}}
-  MRK.jobs=L.jobs;const fs=L.files.filter(f=>f.tool==='mr').sort((a,b)=>(b.saved||0)-(a.saved||0));
-  box.innerHTML=(L.msg.length?`<div class="warn small">${L.msg.map(esc).join('<br>')}</div>`:'')+(fs.length
-    ?`<div class="small muted" style="margin-bottom:6px">Chọn file MR. Công cụ đọc sheet <b>Main input</b>, lấy các dòng nhập kho có Heat No, chia theo cột <b>JOB NO</b>, rồi hỏi lấy Job nào.</div><div class="kj-job"><b>📊 MR</b><div>${fs.map(f=>`<button class="kj-f" data-id="${esc(f.id)}">${esc(f.name)}<span class="muted small"> · ${f.saved?new Date(f.saved).toLocaleString('vi-VN'):''}${f.size?' · '+(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB'):''}${f.local?'':' · ☁'}</span></button>`).join('')}</div></div>`
-    :'<div class="muted">Kho Job chưa có file MR. Ở trang chủ, bấm <b>📊 MR</b> để lưu file Excel từ máy vào Kho Job, hoặc bấm <b>Mở file Excel từ máy…</b> bên dưới.</div>');
-  box.onclick=async e=>{const b=e.target.closest('.kj-f');if(!b)return;const f=fs.find(x=>x.id===b.dataset.id);box.querySelectorAll('.kj-f').forEach(x=>x.disabled=true);b.textContent='Đang tải '+f.name+'…';
-    try{const k=f.id+'|'+(f.saved||0);let buf=null;if(!(MRK.cache&&MRK.cache.k===k))buf=await kjReadBuf(f);document.querySelector('.modal:last-child').__close(null);await mrFromBuf(buf,{name:f.name,saved:f.saved,k})}
-    catch(err){prog(0,'');toast(err.message||String(err),'err',8000);box.querySelectorAll('.kj-f').forEach(x=>x.disabled=false)}};
+  const dlg=document.querySelector('.modal:last-child'),box=dlg.querySelector('.db');
+  await mrScan();const b=MRN.best,fs=(b?[b]:[]).concat(MRN.others);mrBar();
+  box.innerHTML=(MRN.msg?`<div class="warn small">${esc(MRN.msg)}</div>`:'')+(fs.length
+    ?`<div class="small muted" style="margin-bottom:6px">Xếp theo ngày của báo cáo, mới nhất ở trên. Công cụ đọc sheet <b>Main input</b>, lấy các dòng nhập kho có Heat No, chia theo cột <b>JOB NO</b>, rồi hỏi lấy Job nào.</div><div class="kj-job"><b>📊 MR</b><div>${fs.map((x,i)=>`<button class="kj-f" data-k="${esc(x.k)}">${esc(x.name)} · <b>${x.rd?'ngày '+mrnD(x.rd):'không rõ ngày'}</b>${i?'':' <span class="tag">Mới nhất</span>'}<span class="muted small"> · lưu ${x.saved?new Date(x.saved).toLocaleString('vi-VN'):'?'}${x.f.size?' · '+(x.f.size>1048576?(x.f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(x.f.size/1024))+' KB'):''}${x.f.local?'':' · ☁'}</span></button>`).join('')}</div></div>`
+    :'<div class="muted">Kho Job chưa có báo cáo tồn kho. Ở trang chủ, bấm <b>📊 MR</b> để lưu file Excel từ máy vào Kho Job, hoặc bấm <b>Mở file Excel từ máy…</b> bên dưới.</div>')
+    +(MRN.skipped.length?`<div class="small muted" style="margin-top:6px">Không phải báo cáo tồn kho (không có sheet Main input): ${MRN.skipped.map(f=>`<b>${esc(f.name)}</b>`).join(', ')}. Biên bản MRIR lẻ thì dùng nút <b>Nhập MR / MRIR</b>.</div>`:'');
+  box.onclick=async e=>{const t=e.target.closest('.kj-f');if(!t)return;const x=fs.find(q=>q.k===t.dataset.k);box.querySelectorAll('.kj-f').forEach(q=>q.disabled=true);t.textContent='Đang tải '+x.name+'…';
+    try{const r=await mrnOpen(x);dlg.__close(null);await mrKhoChoose(r.G,r,r.sheet)}
+    catch(err){prog(0,'');toast(err.message||String(err),'err',8000);box.querySelectorAll('.kj-f').forEach(q=>q.disabled=false)}};
   const v=await w;
-  if(v==='local'){const f=await pickFile('.xlsx,.xlsm');if(f)await mrFromBuf(await f.arrayBuffer(),{name:f.name,saved:f.lastModified,k:'local|'+f.name+'|'+f.size+'|'+f.lastModified})}}
-async function mrFromBuf(buf,src){let G,sheet;
-  if(MRK.cache&&MRK.cache.k===src.k){G=MRK.cache.G;sheet=MRK.cache.sheet}
-  else{prog(.3,'Đang đọc sheet Main input…');await new Promise(r=>setTimeout(r,30));
-    let M;try{M=mrMainFind(await xlsxReadAll(buf,n=>/main\s*input/i.test(n)));if(!M)M=mrMainFind(await xlsxReadAll(buf))}
-    catch(e){prog(0,'');throw new Error('Không đọc được file Excel '+src.name+(/\.xls$/i.test(src.name)?' (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx hoặc .xlsm)':' ('+(e.message||e)+')'))}
-    prog(0,'');if(!M)return ask('Lấy MR từ Kho Job',`<p>File <b>${esc(src.name)}</b> không có sheet <b>Main input</b> (hoặc sheet có cột <b>Heat No</b> và <b>JOB NO</b>).</p>`);
-    G=mrMainLots(M);sheet=M.sheet;MRK.cache={k:src.k,G,sheet}}
-  return mrKhoChoose(G,src,sheet)}
+  if(v==='local'){const f=await pickFile('.xlsx,.xlsm');if(f)await mrFromBuf(await f.arrayBuffer(),{name:f.name,saved:f.lastModified,k:'local|'+f.name+'|'+f.size+'|'+f.lastModified,src:'máy'})}}
+async function mrFromBuf(buf,src){prog(.3,'Đang đọc sheet Main input…');await new Promise(r=>setTimeout(r,30));let r;
+  try{r=await mrRead(buf,src);if(!r){const M=mrMainFind(await xlsxReadAll(buf));if(M)r={...src,rd:mrNameDate(src.name)||mrMainDay(M),rdBy:mrNameDate(src.name)?'tên file':'dòng nhập / xuất mới nhất',G:mrMainLots(M),sheet:M.sheet}}}
+  catch(e){prog(0,'');throw new Error('Không đọc được file Excel '+src.name+(/\.xls$/i.test(src.name)?' (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx hoặc .xlsm)':' ('+(e.message||e)+')'))}
+  prog(0,'');if(!r)return ask('Lấy MR từ Kho Job',`<p>File <b>${esc(src.name)}</b> không có sheet <b>Main input</b> (hoặc sheet có cột <b>Heat No</b> và <b>JOB NO</b>).</p>`);
+  return mrKhoChoose(r.G,{...r,src:src.src||''},r.sheet)}
+/* ================= MR MỚI NHẤT (v1.3) =================
+   Luôn dùng báo cáo tồn kho có ngày mới nhất trong Kho Job: so theo ngày của báo cáo (ngày trong tên file, không có thì
+   ngày nhập / xuất mới nhất trong sheet Main input), không theo ngày lưu; cùng ngày thì lấy file lưu sau.
+   Biên bản MRIR lẻ không có sheet Main input nên không được tính là MR.
+   Có MR mới hơn thì lô của từng Job đang dùng được thay bằng lô trong MR mới. Giữ nguyên: lô nhập từ MRIR / dán tay,
+   heat đã chọn tay, lô đã xóa, và Job nào không có trong MR mới. */
+const MRN={best:null,skipped:[],others:[],msg:'',busy:false,p:null};
+const MRN_LS='heattrace-mr1';
+const mrnLoad=()=>{try{return JSON.parse(localStorage.getItem(MRN_LS)||'null')||{}}catch(e){return {}}};
+const mrnStore=o=>{try{localStorage.setItem(MRN_LS,JSON.stringify(o))}catch(e){}};
+const mrnD=t=>t?new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+/* ngày của báo cáo ghi ở tên file (…_18-12-26.xlsm); cách đọc giống Steel Cutting */
+const okDay=t=>t>1577836800000&&t<Date.now()+86400000;
+const mrNameDate=function (name) {
+    let best = 0; const s = String(name || ''), add = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; const t = new Date(y, m - 1, d); if (m >= 1 && m <= 12 && t.getDate() === d && okDay(+t)) best = Math.max(best, +t); };
+    s.replace(/(?:^|\D)(20\d\d)[-._ ](\d{1,2})[-._ ](\d{1,2})(?!\d)/g, (m, y, mo, d) => add(y, mo, d)); if (best) return best;
+    s.replace(/(?:^|\D)(\d{1,2})[-._ ](\d{1,2})[-._ ](20\d\d|\d\d)(?!\d)/g, (m, d, mo, y) => add(y, mo, d)); if (best) return best;
+    s.replace(/(?:^|\D)(\d\d)(\d\d)(20\d\d)(?!\d)/g, (m, d, mo, y) => add(y, mo, d)); return best;
+  };
+/* ngày nhập / xuất mới nhất trong Main input */
+function mrMainDay(M){const c=(M.rows[M.hdr]||[]).findIndex(x=>/rec.*iss.*date/i.test(mrT(x)));if(c<0)return 0;let d=0;
+  for(let i=M.hdr+1;i<M.rows.length;i++){const n=+((M.rows[i]||[])[c]);if(!(n>=43831&&n<80000))continue;const u=new Date(Math.round((n-25569)*864e5)),t=+new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate());if(okDay(t)&&t>d)d=t}return d}
+const mrNewer=(a,b)=>!b||(a.rd||0)>(b.rd||0)||((a.rd||0)===(b.rd||0)&&(a.saved||0)>(b.saved||0));
+const mrnKey=f=>f.id+'|'+(f.saved||0);
+/* đọc file → {k,name,saved,rd,rdBy,G,sheet}; null = không phải báo cáo tồn kho */
+async function mrRead(buf,src){
+  if(MRK.cache&&MRK.cache.k===src.k)return MRK.cache;
+  const xs=await xlsxReadAll(buf,n=>/main\s*input/i.test(n));const M=mrMainFind(xs);if(!M)return null;
+  const nd=mrNameDate(src.name),day=nd?0:mrMainDay(M);
+  return MRK.cache={k:src.k,name:src.name,saved:src.saved||0,rd:nd||day,rdBy:nd?'tên file':day?'dòng nhập / xuất mới nhất':'',G:mrMainLots(M),sheet:M.sheet}}
+/* danh sách MR trong Kho Job (chỉ đọc). Kho Job chung là kho riêng tư nên đọc danh sách bằng mã truy cập đã lưu trên máy;
+   file đã bị xóa khỏi kho thì bỏ, file có bản mới hơn thì theo bản mới. */
+async function khoAll(){const jobs=new Map(),files=new Map(),msg=[];const d=await kjIdb();
+  if(d){(await kjAll(d,'jobs')).forEach(j=>jobs.set(j.id,j));(await kjAll(d,'files')).forEach(f=>files.set(f.id,{...f,local:true}))}
+  const c=kjCfg();if(c)try{const r=c.token?await fetch((c.api||'https://api.github.com')+'/repos/'+c.repo+'/contents/index.json',{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw+json'}}):await fetch((c.raw||'https://raw.githubusercontent.com')+'/'+c.repo+'/HEAD/index.json?t='+Date.now(),{cache:'no-store'});
+    if(r.ok){const o=await r.json(),cf=o.files||{};Object.values(o.jobs||{}).forEach(j=>{if(!jobs.has(j.id))jobs.set(j.id,j)});
+      [...files.values()].forEach(f=>{if(!(f.data&&!f.remote)&&!cf[f.id])files.delete(f.id)});
+      Object.values(cf).forEach(f=>{const l=files.get(f.id);if(!l||(!l.dirty&&(f.saved||0)>(l.saved||0)))files.set(f.id,{...f});else l.path=l.path||f.path})}
+    else if(r.status!==404||!files.size)msg.push('Kho Job chung trả lỗi '+r.status+'.')}catch(e){msg.push('Không đọc được Kho Job chung trên GitHub ('+(e.message||e)+').')}
+  return {jobs:[...jobs.values()],files:[...files.values()],msg}}
+/* MR và nesting xem Kho Job cùng lúc thì chỉ đọc danh sách một lần */
+let khoP=null,khoT=0;
+const khoOn=()=>/^https?:/.test(location.protocol)||!!window.__KHO_THU;
+function khoList(fresh){if(!khoP||fresh||Date.now()-khoT>8000){khoT=Date.now();khoP=khoAll()}return khoP}
+async function mrList(){const L=await khoList();return {...L,files:L.files.filter(f=>f.tool==='mr')}}
+/* xem Kho Job có MR nào, file nào mới nhất. Chỉ tải file chưa từng đọc. */
+async function mrScan(){
+  if(MRN.p)return MRN.p;
+  return MRN.p=(async()=>{const c=mrnLoad(),bad=c.bad||{},days=c.days||{};MRN.busy=true;MRN.msg='';
+    try{const L=await mrList();MRK.jobs=L.jobs;const fs=L.files.filter(f=>f.tool==='mr');const got=[],skip=[],fail=[];
+      if(L.msg.length)MRN.msg=L.msg.join(' ');
+      for(const f of fs){const k=mrnKey(f);if(bad[k]){skip.push(f);continue}
+        if(!days[k]){let r;try{r=/\.xls$/i.test(f.name||'')?null:await mrRead(MRK.cache&&MRK.cache.k===k?null:await kjReadBuf(f),{name:f.name,saved:f.saved,k})}catch(e){fail.push(f);MRN.msg+=(MRN.msg?' ':'')+'Chưa đọc được '+f.name+' ('+(e.message||e)+').';continue}
+          if(!r){bad[k]=1;skip.push(f);continue}days[k]={rd:r.rd,by:r.rdBy}}
+        got.push({f,k,name:f.name,saved:f.saved||0,rd:days[k].rd,rdBy:days[k].by})}
+      const live=new Set(fs.map(mrnKey));if(!L.msg.length){[bad,days].forEach(o=>Object.keys(o).forEach(k=>{if(!live.has(k))delete o[k]}))}
+      mrnStore({bad,days});got.sort((a,b)=>mrNewer(a,b)?-1:1);
+      MRN.best=got[0]||null;MRN.others=got.slice(1);MRN.skipped=skip;MRN.fail=fail;MRN.none=!fs.length&&!L.msg.length}
+    catch(e){MRN.msg='Chưa đọc được Kho Job: '+(e.message||e)}
+    MRN.busy=false;MRN.p=null;return MRN})()}
+/* ---------- MR đang dùng cho từng Job ---------- */
+const mrKhoJobs=()=>[...new Set(S.mr.filter(l=>l.src==='kho'&&!l.gone).map(l=>l.job||''))];
+function mrBy(){const K=trEnsure().mrKho=S.trace.mrKho||{};if(!K.by)K.by={};
+  mrKhoJobs().forEach(j=>{if(!K.by[j])K.by[j]={file:K.file||'?',saved:K.saved||0,rd:mrNameDate(K.file),rdBy:mrNameDate(K.file)?'tên file':'',k:''}});return K.by}
+const mrLotKey=l=>[l.job||'',l.mrir,l.spec,l.heat,l.cert,l.unit].join('|');
+/* tìm lô cũ trong danh sách mới: đúng hết; nếu số Cert / đơn vị được sửa thì cùng MRIR + quy cách + heat và chỉ có một */
+function mrSame(l,list){const a=list.find(x=>mrLotKey(x)===mrLotKey(l));if(a)return a;const b=list.filter(x=>(x.job||'')===(l.job||'')&&x.mrir===l.mrir&&x.spec===l.spec&&x.heat===l.heat);return b.length===1?b[0]:null}
+const mrPicked=()=>new Set(Object.values(S.trace.manual||{}));
+function mrDropGone(){const p=mrPicked();S.mr=S.mr.filter(l=>!l.gone||p.has(l.id))}
+const mrHeats=()=>{const m=new Map();if(S.bom.length)trAlloc().res.forEach((a,k)=>m.set(k,trHeatTxt(a,true)||''));return m};
+/* thay lô của các Job bằng lô trong MR r. Trả về những gì đã đổi. */
+function mrSwap(jobs,r,all){const T=trEnsure(),by=mrBy(),R={k:r.k,file:r.name,rd:r.rd,at:Date.now(),jobs:[],miss:[],from:[],add:0,del:0,qty:0,picks:0,gone:[],dels:0};
+  const before=mrHeats();
+  jobs.forEach(j=>{const g=r.G.get(j),old=S.mr.filter(l=>l.src==='kho'&&(l.job||'')===j);
+    if(!g||!g.lots.length){R.miss.push(j);if(by[j])by[j].miss=r.k;return}
+    const dead=new Set(T.mrDel||[]);let nw=g.lots.map(l=>({...l,id:uid()}));const n0=nw.length;nw=nw.filter(l=>!dead.has(mrLotKey(l)));R.dels+=n0-nw.length;
+    const picked=mrPicked(),keep=[],map=new Map();
+    old.forEach(l=>{const s=mrSame(l,nw);if(s){map.set(l.id,s.id);if(!l.gone&&Math.abs((+l.qty||0)-(+s.qty||0))>1e-6)R.qty++;return}if(!l.gone)R.del++;if(picked.has(l.id)){keep.push({...l,gone:1,goneRd:r.rd,goneF:r.name})}});
+    nw.forEach(l=>{if(!old.some(o=>!o.gone&&mrSame(o,[l])))R.add++});
+    Object.entries(T.manual).forEach(([k,id])=>{if(map.has(id)){T.manual[k]=map.get(id);R.picks++}else{const g0=keep.find(l=>l.id===id);if(g0)R.gone.push({item:k.split('|')[0],heat:g0.heat})}});
+    const at=S.mr.findIndex(l=>l.src==='kho'&&(l.job||'')===j);const rest=S.mr.filter(l=>!(l.src==='kho'&&(l.job||'')===j));rest.splice(at<0?rest.length:Math.min(at,rest.length),0,...nw,...keep);S.mr=rest;
+    if(by[j]&&!(R.from.some(x=>x.file===by[j].file)))R.from.push({file:by[j].file,rd:by[j].rd});
+    by[j]={file:r.name,saved:r.saved,rd:r.rd,rdBy:r.rdBy,k:r.k,src:r.src||''};R.jobs.push(j)});
+  if(R.jobs.length){const K=T.mrKho;K.file=r.name;K.saved=r.saved;K.at=Date.now();K.jobs=mrKhoJobs()}
+  const after=mrHeats();R.items=[...after].filter(([k,h])=>before.has(k)&&before.get(k)!==h).map(([k])=>k.split('|')[0]);
+  return R}
+/* tự chạy khi mở tool và khi nạp Weld Map */
+const mrAuto=()=>MRN.q=(MRN.q||Promise.resolve()).then(mrAutoRun).catch(e=>console.error(e));
+async function mrAutoRun(){
+  mrBar();if(!khoOn()){MRN.msg='Tool đang mở từ file trên máy nên không thấy Kho Job.';return mrBar()}
+  await mrScan();HT.kho=(await khoList()).files;const b=MRN.best;if(!b)return mrBar();
+  try{const by=mrBy();const jobs=mrKhoJobs().filter(j=>{const u=by[j];return u.k!==b.k&&mrNewer(b,u)&&u.over!==b.k&&u.miss!==b.k});
+    MRN.noJob=null;const J=wmJob(),KJ=mrKhoJobs(),K=S.trace.mrKho||{};
+    if(J.err&&KJ.length&&K.wmJob&&!KJ.some(j=>J.opts.includes(j))){mrnDrop();return mrBar()}
+    const fill=J.key&&!J.err&&!KJ.includes(J.key)&&(!KJ.length||(K.wmJob&&K.wmJob!==J.key)||MRN.force)?J.key:'';MRN.force=false;MRN.dropped='';
+    if(jobs.length||fill){const r=await mrnOpen(b);if(!r)return mrBar();
+      if(fill&&mrnFill(r,fill)){}
+      else if(jobs.length){const R=mrSwap(jobs,r);const same=!R.add&&!R.del&&!R.qty&&!R.miss.length;
+        if(!same)S.trace.mrNote=R;refreshAll();
+        if(!same&&R.jobs.length)toast(`Đã chuyển Job ${R.jobs.join(', ')} sang MR mới nhất ngày ${mrnD(r.rd)}`,R.gone.length?'warn':'ok',8000)}
+      }}
+  catch(e){prog(0,'');MRN.msg=(MRN.msg?MRN.msg+' ':'')+'Chưa đọc được '+b.name+' ('+(e.message||e)+').'}
+  mrBar()}
+/* bấm nút: lấy lô của Job k từ MR mới nhất */
+async function mrTake(k){if(!MRN.best)await mrScan();if(!MRN.best)return toast('Kho Job chưa có MR','warn');const r=await mrnOpen(MRN.best);if(r&&mrnFill(r,k)){S.trace.jobOk=HT.wmFile+'|'+k;save()}mrBar();nsAuto()}
+async function mrnOpen(b){prog(.3,'Đang đọc MR '+b.name+'…');await new Promise(r=>setTimeout(r,30));try{return await mrRead(MRK.cache&&MRK.cache.k===b.k?null:await kjReadBuf(b.f),{name:b.name,saved:b.saved,k:b.k})}finally{prog(0,'')}}
+/* Job của file Weld Map đang mở. Bằng chứng: tên Job (AL) trong Kho Job chứa file, số AL trong tên file; Job đặt tên theo JEN thì
+   tìm AL qua các file ghi cả AL và JEN trong Kho Job. Hai bằng chứng khác nhau thì KHÔNG tự lấy, để người dùng chọn. */
+const alOf=s=>{const m=String(s||'').toUpperCase().match(/(?:^|[^A-Z])AL[\s_.-]*(\d{4,5})(?!\d)/);return m?'AL-'+m[1]:''};
+const jenOf=s=>{const m=String(s||'').toUpperCase().match(/JEN[\s_.-]*(\d{4,5})(?!\d)/);return m?'JEN'+m[1]:''};
+function wmJob(){const o={key:'',from:'',jen:jenOf(S.drawing.no)||jenOf(S.drawing.fileName)||jenOf(HT.wmFile),err:''};if(!S.bom.length)return o;
+  const fo=alOf(HT.kjJob)||(mrJobKeysIn(HT.kjJob).find(k=>!/^JEN-/.test(k))||''),fi=alOf(HT.wmFile)||alOf(S.weldMap.no),ft=alOf(HT.wmFile)?'tên file':'Weld map No.';
+  const pair=new Map();(HT.kho||[]).forEach(f=>{const a=alOf(f.name),j=jenOf(f.name);if(a&&j&&j===o.jen&&f.id!==HT.wmId)pair.set(a,(pair.get(a)||0)+1)});
+  const ps=[...pair.keys()];
+  if(fo&&fi&&fo!==fi)o.err=`File Weld Map nằm trong Job <b>${esc(HT.kjJob)}</b> nhưng ${ft} ghi <b>${esc(fi)}</b>`;
+  o.key=fo||fi;o.from=fo?'Job chứa file trong Kho Job':fi?ft+' của Weld Map':'';
+  if(o.key&&!o.err&&ps.length&&!ps.includes(o.key)&&fi!==o.key)o.err=`Bản vẽ thuộc <b>${esc(o.jen)}</b>, các file khác trong Kho Job ghi ${esc(o.jen)} là của <b>${esc(ps.join(', '))}</b>, nhưng file Weld Map này nằm trong Job <b>${esc(HT.kjJob||o.key)}</b>`;
+  if(!o.key&&ps.length===1){o.key=ps[0];o.from=`${o.jen} đi với ${ps[0]} trong tên file ở Kho Job`}
+  if(!o.key&&ps.length>1)o.err=`<b>${esc(o.jen)}</b> đi với nhiều Job trong Kho Job: <b>${esc(ps.join(', '))}</b>`;
+  if(!o.key&&!o.err){const T=trEnsure(),k=T.jobNo&&T.jobNo!==T.jobAuto?mrJobKeysIn(T.jobNo)[0]:'';if(k){o.key=k;o.from='Job No. ở mục 4'}}
+  o.opts=[...new Set([fo,fi,...ps].filter(Boolean))];return o}
+/* lấy lô của Job k cho file Weld Map đang mở; lô Kho Job của Job khác (lấy cho file trước) thì bỏ */
+function jobOkd(){const T=S.trace||{},K=mrKhoJobs();return !!(T.jobOk&&K.length&&T.jobOk===HT.wmFile+'|'+K.join())}
+/* bỏ lô Kho Job lấy cho file Weld Map của Job trước, để không chia nhầm heat sang Job này */
+function mrnDrop(){const T=trEnsure(),K=T.mrKho,old=mrKhoJobs();if(!old.length||!K||!K.wmJob)return;const out=new Set(S.mr.filter(l=>l.src==='kho').map(l=>l.id));S.mr=S.mr.filter(l=>!out.has(l.id));Object.keys(T.manual).forEach(x=>{if(out.has(T.manual[x]))delete T.manual[x]});T.mrKho=null;T.mrNote=null;T.mrSw=null;if(T.jobNo===T.jobAuto)T.jobNo=T.jobAuto='';MRN.dropped=old.join(', ');refreshAll()}
+function mrnFill(r,k){const g=r.G.get(k);if(!g||!g.lots.length){const K=(S.trace||{}).mrKho;if(K&&K.wmJob&&K.wmJob!==k)mrnDrop();MRN.noJob={k,name:r.name,rd:r.rd};return false}
+  const T=trEnsure(),old=mrKhoJobs().filter(j=>j!==k);let nMan=0;
+  if(old.length){const out=new Set(S.mr.filter(l=>l.src==='kho'&&(l.job||'')!==k).map(l=>l.id));S.mr=S.mr.filter(l=>!out.has(l.id));Object.keys(T.manual).forEach(x=>{if(out.has(T.manual[x])){delete T.manual[x];nMan++}});old.forEach(j=>{if(T.mrKho&&T.mrKho.by)delete T.mrKho.by[j]})}
+  const R=mrSwap([k],r);if(!R.jobs.length)return false;MRN.noJob=null;T.mrKho.wmJob=k;if(!T.jobNo||T.jobNo===T.jobAuto){T.jobNo=k;T.jobAuto=k}
+  T.mrNote=null;T.mrSw=old.length?{k,old,nMan}:null;refreshAll();
+  toast(`Tự lấy ${S.mr.filter(l=>l.job===k).length} lô của Job ${k} từ MR ngày ${mrnD(r.rd)}${old.length?`, bỏ lô của Job ${old.join(', ')}`:''}`,'ok',7000);return true}
+/* dòng cho biết đang dùng MR nào, ngày nào, cho Job nào */
+function mrBar(){const el=$('mrBar');if(!el)return;const w=s=>`<div class="warn">${s}</div>`,o=[],J=wmJob(),KJ=mrKhoJobs(),T=S.trace||{};const b=MRN.best,by=S.mr.some(l=>l.src==='kho')?mrBy():{},grp=new Map();
+  const dt=u=>u.rd?`<b>ngày ${mrnD(u.rd)}</b>`:'<b>không rõ ngày</b>';
+  mrKhoJobs().forEach(j=>{const u=by[j],k=u.file+'|'+u.rd+'|'+(u.k||'');if(!grp.has(k))grp.set(k,{u,jobs:[]});grp.get(k).jobs.push(j)});
+  grp.forEach(({u,jobs})=>{const old=b&&b.k!==u.k&&mrNewer(b,u);const top=b&&b.k===u.k&&!(MRN.fail||[]).length;
+    o.push(`<div>📊 MR đang dùng: <b>${esc(u.file)}</b> · <span title="Ngày báo cáo lấy theo ${esc(u.rdBy||'?')}">${dt(u)}</span> · Job <b>${esc(jobs.join(', '))}</b>${top?' <span class="tag">mới nhất trong Kho Job</span>':u.src==='máy'?' <span class="muted">(mở từ máy)</span>':''}</div>`);
+    if(old)o.push(w(u.miss===b.k?`MR mới nhất <b>${esc(b.name)}</b> (${mrnD(b.rd)}) không có dòng heat nào của Job ${esc(jobs.join(', '))}, nên vẫn giữ lô từ MR ở trên.`:`Kho Job có MR mới hơn: <b>${esc(b.name)}</b> (${mrnD(b.rd)}). Bạn đã chọn tay MR ở trên. <button class="sm" data-mrgo="1">Dùng MR mới nhất</button>`))});
+  if(!grp.size)o.push(b?`<div>📊 MR mới nhất trong Kho Job: <b>${esc(b.name)}</b> · ${dt(b)}. ${S.mr.length?'Danh sách đang dùng lô nhập tay / MRIR.':S.bom.length?(J.key||J.err?'':'Chưa biết Job của file Weld Map này (tên Job, tên file đều không có số AL).'):'Mở file Weld Map trong Kho Job thì tool tự lấy lô của Job đó.'} Hoặc bấm <b>Lấy MR từ Kho Job</b> để chọn Job.</div>`:MRN.busy?'<div class="muted">Đang xem Kho Job có MR nào mới…</div>':MRN.none?w('Kho Job chưa có file MR.'):'');
+  MRN.bad='';const red=(x,b)=>{MRN.bad=(MRN.bad?MRN.bad+'<br>':'')+x;o.push(`<div class="err">⚠ ${x} ${b||''}</div>`)},btn=(k,t)=>`<button class="sm" data-mrsw="${esc(k)}">${t||'Lấy lô của Job '+esc(k)}</button>`;
+  if(S.bom.length){
+    if(J.err&&jobOkd())o.push(`<div class="muted">Bạn đã chọn Job <b>${esc(KJ.join(', '))}</b> cho file này.</div>`);
+    else if(J.err)red(J.err+(KJ.length?`. Lô MR đang có là của Job <b>${esc(KJ.join(', '))}</b>`:', nên tool chưa tự lấy MR'+(MRN.dropped?` và đã bỏ lô của Job ${esc(MRN.dropped)} (file trước)`:''))+'.',J.opts.map(k=>btn(k)).join(' ')+(KJ.length?` <button class="sm" data-mrjok="1">Đúng Job này rồi</button>`:''));
+    else if(J.key&&KJ.length&&!KJ.includes(J.key))red(`File Weld Map thuộc Job <b>${esc(J.key)}</b> (${esc(J.from)}) nhưng lô MR đang có là của Job <b>${esc(KJ.join(', '))}</b>.`,btn(J.key));
+    if(MRN.noJob)red(`MR <b>${esc(MRN.noJob.name)}</b> (${mrnD(MRN.noJob.rd)}) không có dòng heat nào của Job <b>${esc(MRN.noJob.k)}</b>.`);
+    else if(J.key&&!J.err&&KJ.includes(J.key)&&grp.size)o.push(`<div class="muted">Job <b>${esc(J.key)}</b> nhận theo ${esc(J.from)}.</div>`);
+    const jn=alOf(T.jobNo);if(J.key&&!J.err&&jn&&jn!==J.key)o.push(w(`Job No. ở mục 4 đang ghi <b>${esc(T.jobNo)}</b>, khác Job <b>${esc(J.key)}</b> của file Weld Map. Kiểm tra trước khi xuất.`));
+    const hand=S.mr.filter(l=>l.src!=='kho').length;if(T.mrSw&&KJ.includes(T.mrSw.k))o.push(w(`Đã đổi từ lô của Job <b>${esc(T.mrSw.old.join(', '))}</b> (file trước) sang Job <b>${esc(T.mrSw.k)}</b>${T.mrSw.nMan?`, bỏ ${T.mrSw.nMan} heat chọn tay của Job cũ`:''}.${hand?` Còn ${hand} lô nhập từ MRIR hoặc dán tay của lần trước, xem có đúng Job này không.`:''} <button class="sm" data-mrswok="1">Đã xem</button>`))}
+  const N=S.trace&&S.trace.mrNote;
+  if(N&&N.jobs&&(N.jobs.length||N.miss.length)){const fr=N.from.map(x=>x.rd?'ngày '+mrnD(x.rd):x.file).join(', ');
+    if(N.jobs.length)o.push(`<div style="background:var(--sel);border-radius:5px;padding:5px 8px;margin-top:4px">Đã tự chuyển Job <b>${esc(N.jobs.join(', '))}</b> từ MR ${esc(fr)} sang <b>ngày ${mrnD(N.rd)}</b>: ${N.add} lô mới, ${N.del} lô không còn, ${N.qty} lô đổi số lượng${N.picks?`, giữ ${N.picks} heat đã chọn tay`:''}${N.dels?`, ${N.dels} lô bạn đã xóa vẫn bỏ`:''}.${N.items&&N.items.length?` Item đổi heat: ${esc(N.items.slice(0,15).join(', '))}${N.items.length>15?` và ${N.items.length-15} item khác`:''}.`:''} <button class="sm" data-mrok="1">Đã xem</button></div>`)}
+  const gone=S.mr.filter(l=>l.gone);if(gone.length){const its=Object.entries(S.trace.manual).filter(([k,id])=>gone.some(l=>l.id===id)).map(([k,id])=>`${k.split('|')[0]} (heat ${gone.find(l=>l.id===id).heat})`);if(its.length)o.push(w(`Heat bạn đã chọn tay không còn trong MR mới, tool vẫn giữ để bạn xem lại: item <b>${esc(its.join(', '))}</b>.`))}
+  if(MRN.skipped.length)o.push(`<div class="muted">Bỏ qua ${MRN.skipped.map(f=>`<b>${esc(f.name)}</b>`).join(', ')} trong Kho Job vì không phải báo cáo tồn kho (không có sheet Main input).</div>`);
+  if(MRN.msg)o.push(w(esc(MRN.msg)));el.innerHTML=o.join('')}
+/* ================= NESTING TỰ NHẬN TỪ KHO JOB (v1.3) =================
+   Nạp Weld Map xong thì tìm file Steel Cutting của đúng Job trong Kho Job, đúng số bản vẽ và có tấm khớp BOM.
+   Chỉ một file khớp thì tự dùng; nhiều file cùng khớp hoặc chưa chắc Job thì liệt kê để người dùng chọn, không đoán.
+   Item nesting chỉ nhận vào BOM khi cùng bản vẽ, cùng số Item, cùng tờ và cùng quy cách; sai một điều là báo đỏ, không chia heat. */
+const NS={c:[],far:[],msg:'',busy:false,cache:new Map(),bad:'',scan:null,drop:''};
+/* số bản vẽ: "JEN2108-DES-0001-BASE FRAME REV00" → JEN2108-DES-0001 */
+function dwKey(s){s=String(s||'').toUpperCase().replace(/\.(PDF|JSON|DXF)$/,'').replace(/[_\s]+/g,'-').replace(/-+/g,'-').replace(/-?REV.*$/,'').replace(/^-|-$/g,'');const m=s.match(/(JEN)-?(\d{3,5})-([A-Z]{2,4})-(\d{2,5})(?!\d)/);return m?m[1]+m[2]+'-'+m[3]+'-'+m[4]:s}
+function dwSame(a,b){a=dwKey(a);b=dwKey(b);if(!a||!b)return false;if(a===b)return true;if(a.length>b.length)[a,b]=[b,a];return a.length>=6&&b.startsWith(a)&&b[a.length]==='-'}
+const nsDw=()=>dwKey(S.drawing.no)||dwKey(S.drawing.fileName);
+const nsRev=s=>{const m=String(s||'').toUpperCase().match(/REV[\s._-]*(\d{1,2}|[A-Z])(?![0-9A-Z])/);return m?String(/\d/.test(m[1])?+m[1]:m[1]):''};
+/* tên item của Steel Cutting "0003-S2-6" (bản vẽ 0003, tờ 2, Item 6) → Item 6, tờ 2 */
+function nsMark(raw,dn){let t=String(raw==null?'':raw).toUpperCase().replace(/\s+/g,'');const p=String(dn||'').toUpperCase().replace(/\s+/g,'').split('-').filter(Boolean);let hit=false;
+  for(let k=p.length;k>=1&&!hit;k--){const sf=p.slice(-k).join('-').replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),r=new RegExp('^(?:\\d+\\.)?'+sf+'-(?=.)');if(r.test(t)){t=t.replace(r,'');hit=true}}
+  if(!hit&&!p.length)t=t.replace(/^(?:\d+\.)?\d{4}-(?=.)/,'');const m=t.match(/^S(P?\d+[A-Z]?)(?:\.\d+)?-(.+)$/);return m?{mark:m[2],sh:m[1]}:{mark:t,sh:''}}
+function nsSize(p,x){const eq=(a,b)=>Math.abs(a-b)<=2;if(x.len&&p.len)return eq(+x.len,p.len);if(x.L&&x.W&&p.L&&p.W)return eq(Math.max(x.L,x.W),Math.max(p.L,p.W))&&eq(Math.min(x.L,x.W),Math.min(p.L,p.W));return null}
+/* trả về hàm ghép một item nesting với dòng BOM: {it,note} | {other} bản vẽ khác | {why} khớp số nhưng sai chỗ khác | {} không có trong BOM */
+function nsFinder(items){const D=nsDw(),by=new Map();items.forEach(it=>{const k=trNormItem(it.b.item);if(!by.has(k))by.set(k,[]);by.get(k).push(it)});
+  const inSh=(it,sh)=>{const t=String(it.b.sheets||'').trim();if(!t||!sh)return true;return /^\d+$/.test(sh)&&bomSheetSet(t.replace(/[;\/&+ ]+/g,',')).has(+sh)||t.split(/[,;\/&+ ]+/).map(trNormSh).includes(sh)};
+  return (x,key,tk)=>{if(x.drawingNo&&D&&!dwSame(x.drawingNo,D))return {other:true};
+    if(x.drawingNo&&!D)return {why:'chưa biết số bản vẽ của Weld Map'};
+    let c=by.get(trNormItem(x.item)),sh=trNormSh(x.sheet);if(!c){const m=nsMark(x.item,x.drawingNo);c=by.get(trNormItem(m.mark));sh=sh||m.sh}
+    if(!c)return {};let note='',a=c.filter(it=>inSh(it,sh));
+    if(!a.length){a=c.filter(it=>nsSize(it.p,x)===true);if(a.length!==1)return {why:`tờ ${sh} không có Item này, BOM ghi tờ ${[...new Set(c.map(it=>it.b.sheets))].join(', ')}`};note=`Nesting ghi tờ ${sh}, BOM ghi tờ ${a[0].b.sheets}, khác tờ nhưng cùng số và kích thước`}
+    if(a.length>1){const b=a.filter(it=>nsSize(it.p,x)===true);if(b.length!==1)return {why:'BOM có nhiều dòng cùng số Item, không rõ dòng nào'};a=b}
+    const it=a[0];if(key&&it.p.key&&!trKeyEq(it.p.key,key)&&!trKeyEq(key,it.p.key))return {why:`nesting ghi ${tk||key}, BOM ghi ${it.p.tk||it.p.key}`};
+    if(nsSize(it.p,x)===false)note=(note?note+'; ':'')+`Kích thước khác: nesting ${x.len?x.len:x.L+'x'+x.W}, BOM ${it.p.len&&x.len?it.p.len:it.p.L+'x'+it.p.W}`;
+    return {it,note}}}
+/* số item BOM của Weld Map đang mở có trong danh sách tấm của file */
+function nsCover(pl){const items=trItems(),F=nsFinder(items),got=new Set();let bad=0;pl.forEach(p=>{const f=F({item:p.item,sheet:p.sheet,drawingNo:p.drawingNo,L:p.calc.L,W:p.calc.W},'PL'+p.thk,'PL'+p.thk);if(f.it)got.add(f.it.key);else if(f.why)bad++});
+  return {n:got.size,bad,tot:items.filter(it=>it.p.type==='PL'&&it.qty).length}}
+async function nsRead(f){const k=f.id+'|'+(f.saved||0);if(NS.cache.has(k))return NS.cache.get(k);let o=JSON.parse(await kjRead(f)),r;
+  if(o&&(Array.isArray(o.plates)||Array.isArray(o.dxfPlates))&&o.format!=='SPC-NESTING-WELDMAP'){delete o.pages;delete o.log;const pl=nsPlates(o);r={k,f,o,pl,dws:[...new Set(pl.map(p=>dwKey(p.drawingNo)).filter(Boolean))]}}
+  else if(o&&o.format==='SPC-NESTING-WELDMAP'){const pl=[];(o.plates||[]).forEach(g=>(g.sheets||[]).forEach(s=>(s.items||[]).forEach(x=>pl.push({...x,thk:g.thk,calc:{L:x.L,W:x.W}}))));r={k,f,o,pl,dws:[...new Set(pl.map(p=>dwKey(p.drawingNo)).filter(Boolean))]}}else r={k,f,o:null,pl:[],dws:[]};
+  NS.cache.set(k,r);return r}
+const nsPlates=o=>(o.plates||[]).concat(o.dxfPlates||[]).filter(p=>p&&p.calc&&p.calc.L&&p.calc.W);
+const nsAuto=()=>MRN.q=(MRN.q||Promise.resolve()).then(nsRun).catch(e=>{console.error(e);NS.busy=false;NS.msg='Chưa đọc được file nesting trong Kho Job ('+(e.message||e)+').';nsBar()});
+async function nsRun(){NS.msg='';if(NS.dropFor!==nsDw())NS.drop='';NS.c=[];NS.far=[];NS.scan=null;if(!S.bom.length||!khoOn())return nsBar();
+  NS.busy=true;nsBar();const L=await khoList();HT.kho=L.files;MRK.jobs=L.jobs;const T=trEnsure(),D=nsDw(),J=wmJob(),jn=new Map(L.jobs.map(j=>[j.id,j.name]));if(L.msg.length)NS.msg=L.msg.join(' ');
+  const all=L.files.filter(f=>f.tool==='steel-cutting').sort((a,b)=>(b.saved||0)-(a.saved||0)),mine=f=>(HT.kjJobId&&f.job===HT.kjJobId)||(J.key&&(alOf(jn.get(f.job))||alOf(f.name))===J.key);
+  const look=async fs=>{const out=[];for(const f of fs){let r;try{r=await nsRead(f)}catch(e){NS.msg+=(NS.msg?' ':'')+'Chưa đọc được '+f.name+' ('+(e.message||e)+').';continue}const c=nsCover(r.pl);out.push({...r,...c,job:jn.get(f.job)||''})}return out};
+  const A=await look(all.filter(mine));NS.scan=A;const ok=A.filter(r=>r.n>0);NS.c=ok;
+  if(!ok.length)NS.far=(await look(all.filter(f=>!mine(f)).slice(0,20))).filter(r=>r.n>0);
+  const src=T.nestSrc,same=src&&src.dw===D&&D,pick=(T.nestPick||{})[D];NS.busy=false;
+  if(same&&src.mode==='off')return nsBar();
+  if(same&&T.nest&&(src.mode==='hand'||src.from==='recalc')){const f=src.id&&all.find(x=>x.id===src.id);if(!f||(f.saved||0)<=(src.saved||0)||src.from==='recalc'){NS.newer=f&&(f.saved||0)>(src.saved||0)?f:null;return nsBar()}
+    await nsUse(await nsRead(f),jn.get(f.job)||'','hand');return nsBar()}
+  const p=ok.find(r=>r.f.id===pick)||(ok.length===1&&(!J.err||jobOkd())?ok[0]:null);
+  if(p){if(!(same&&T.nest&&src.k===p.k&&HT.plate))await nsUse(p,p.job,p.f.id===pick?'hand':'auto');return nsBar()}
+  if(T.nest&&!same){NS.drop=T.nest.file||'';NS.dropFor=D;T.nest=null;T.nestSrc=null;HT.plate=null;HT.plates=null;refreshAll()}
+  nsBar()}
+/* dùng file r cho Weld Map đang mở; đang có nesting của chính bản vẽ này thì ghi lại item nào đổi heat */
+async function nsUse(r,job,mode){const T=trEnsure(),D=nsDw(),old=T.nest&&T.nestSrc&&T.nestSrc.dw===D?T.nestSrc:null,before=old&&old.k!==r.k?mrHeats():null;NS.drop='';NS.newer=null;
+  HT.next={mode,id:r.f.id,k:r.k,file:r.f.name,job,saved:r.f.saved||0};loadPlate(r.o,'Kho Job '+(job?job+' / ':'')+r.f.name);
+  if(before){const after=mrHeats(),ch=[...after].filter(([k,h])=>before.has(k)&&before.get(k)!==h).map(([k])=>k.split('|')[0]+(k.split('|')[1]?' (tờ '+k.split('|')[1]+')':''));S.trace.nestNote={file:r.f.name,saved:r.f.saved||0,items:ch};save()}}
+function nsBar(){const el=$('nsBar');if(!el)return;const T=trEnsure(),N=T.nest,src=T.nestSrc,o=[],w=(s,b)=>o.push(`<div class="warn">${s} ${b||''}</div>`),D=nsDw(),tm=t=>t?new Date(t).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'?';NS.bad='';
+  const red=(s,b)=>{NS.bad+=(NS.bad?'<br>':'')+s;o.push(`<div class="err">⚠ ${s} ${b||''}</div>`)},use=r=>`<button class="sm" data-nsuse="${esc(r.k)}">Dùng ${esc(r.f.name)}</button> <span class="small muted">Job ${esc(r.job||'?')}, lưu ${tm(r.f.saved)}, khớp ${r.n}/${r.tot} item tấm</span>`,list=a=>a.slice(0,10).join(', ')+(a.length>10?` và ${a.length-10} item khác`:'');
+  if(N&&src){const same=src.dw===D;
+    o.push(`<div>✂ Nesting đang dùng: <b>${esc(src.name)}</b>${src.job?` · Job <b>${esc(src.job)}</b>`:''}${src.saved?` · lưu ${tm(src.saved)}`:''} <span class="tag">${src.from==='recalc'?'chạy lại ở đây':src.mode==='auto'?'tự nhận':'chọn tay'}</span></div>`);
+    if(S.bom.length&&T.useNest!==false){const NI=trAlloc().nest,its=trItems(),pl=its.filter(it=>it.p.type==='PL'&&it.qty),has=k=>NI.keys&&NI.keys.has(k),got=pl.filter(it=>has(it.key)).length,mis=pl.filter(it=>!has(it.key)),pf=its.filter(it=>/^(H|I|C|L|BOX|PIPE|FB|RB)$/.test(it.p.type)&&it.p.len&&it.qty),gp=pf.filter(it=>has(it.key)).length,nm=it=>esc(it.b.item)+(it.b.sheets?' (tờ '+esc(it.b.sheets)+')':'');
+      o.push(`<div>Khớp bản vẽ <b>${esc(D||'?')}</b>: ${got}/${pl.length} item tấm${(N.profiles||[]).length?`, ${gp}/${pf.length} item thép hình`:''}.${N.unit&&N.unit.k>=1&&N.unit.txt?` Nesting tính cho ${esc(N.unit.txt)}.`:''}${NI.other&&NI.other.length?` <span class="muted">${NI.other.length} item của bản vẽ khác không tính cho Weld Map này.</span>`:''}</div>`);
+      if(NI.keys&&!NI.keys.size)red(`Nesting này không có item nào của bản vẽ <b>${esc(D||'?')}</b>.`);
+      if(NI.bad&&NI.bad.length)red(`${NI.bad.length} item trùng số nhưng không khớp, tool không lấy heat từ nesting: ${list(NI.bad.map(x=>`<b>${esc(x.item)}</b> (${esc(x.why)})`))}.`);
+      if(NI.keys&&NI.keys.size&&mis.length)w(`${mis.length} item tấm trong BOM chưa có trong nesting, heat chia theo MR: ${list(mis.map(nm))}.`);
+      const ov=[...new Set([].concat(...(N.plates||[]).map(g=>g.oversize||[]),...(N.errors||[]).filter(e=>e.error!=='quá khổ tấm').map(e=>e.parts||[])))];if(ov.length)w(`${ov.length} item lớn hơn khổ tấm hoặc dài cây ghi trong file Steel Cutting nên chưa xếp được: ${esc(list(ov))}.`);
+      if(NI.unmatched.length)w(`${NI.unmatched.length} item trong nesting không có trong BOM Weld Map: ${esc(list(NI.unmatched))}.`)}
+    const rw=nsRev(S.drawing.fileName)||String(S.drawing.rev||'').replace(/^0+(?=\d)/,''),rn=src.rev||'';if(same&&rw&&rn&&rw!==rn)red(`Nesting làm theo bản vẽ Rev ${esc(rn)}, Weld Map theo Rev ${esc(rw)}.`);
+    if(src.from==='calc')w('File này lưu trước khi Steel Cutting ghi kèm kết quả nesting, nên Heat Trace tính lại theo khổ tấm trong file và chưa có cây thép hình. Mở file ở Steel Cutting rồi lưu lại vào Kho Job để có đủ.');
+    if(NS.newer)w(`Kho Job có bản mới hơn của file này (${tm(NS.newer.saved)}).`,'<button class="sm" data-nsre="1">Dùng bản mới</button>');
+    const n=T.nestNote;if(n)o.push(`<div style="background:var(--sel);border-radius:5px;padding:5px 8px;margin-top:4px">Đã chuyển sang nesting <b>${esc(n.file)}</b> lưu ${tm(n.saved)}: ${n.items.length?`${n.items.length} item đổi heat: ${esc(list(n.items))}`:'không item nào đổi heat'}. <button class="sm" data-nsok="1">Đã xem</button></div>`);
+    const alt=NS.c.filter(r=>r.k!==src.k&&r.f.id!==src.id);if(alt.length)o.push(`<div class="small">File khác cũng có bản vẽ này: ${alt.map(use).join('; ')}</div>`)}
+  else if(S.bom.length){
+    if(NS.busy)o.push('<div class="muted">Đang tìm file Steel Cutting trong Kho Job…</div>');
+    else{if(NS.drop)w(`Đã bỏ nesting <b>${esc(NS.drop)}</b> của bản vẽ trước.`);
+      if(src&&src.mode==='off')o.push('<div class="muted">Bạn đã bỏ nesting cho bản vẽ này, heat chia theo khối lượng MR. <button class="sm" data-nsre="1">Tự nhận lại</button></div>');
+      else if(NS.c.length)o.push(`<div class="warn">${NS.c.length>1?`${NS.c.length} file Steel Cutting cùng có bản vẽ <b>${esc(D)}</b>. Chọn file đã dùng để cắt:`:'Chưa chắc Job của file Weld Map (xem mục 3), nên tool chưa tự dùng nesting này:'}</div>`+NS.c.map(r=>`<div style="margin-top:3px">${use(r)}</div>`).join(''));
+      else if(NS.far.length)o.push(`<div class="warn">Job này chưa có nesting của <b>${esc(D)}</b>, nhưng Job khác có. Chỉ dùng nếu đúng:</div>`+NS.far.map(r=>`<div style="margin-top:3px">${use(r)}</div>`).join(''));
+      else if(NS.scan)w(`Kho Job chưa có file Steel Cutting nào của bản vẽ <b>${esc(D||'?')}</b>${NS.scan.length?` (Job này có: ${NS.scan.map(r=>esc(r.f.name)+(r.dws.length?' – '+esc(r.dws.join(', ')):'')).join('; ')})`:''}. Heat của tấm đang chia theo khối lượng MR.`)}}
+  if(NS.msg)w(esc(NS.msg));el.innerHTML=o.join('');srcMark()}
+/* item đang nhận heat của lô khác mác thép */
+function gradeBad(){if(!S.bom.length||!S.mr.length)return '';const m=new Map();trAlloc().res.forEach(a=>{const g=a.it.p.grade;if(!g)return;a.parts.forEach(p=>{const h=p.o.l.grade;if(h&&!gradeEq(g,h)){const k=g+' / '+h;if(!m.has(k))m.set(k,new Set());m.get(k).add(a.it.b.item+(a.it.b.sheets?' (tờ '+a.it.b.sheets+')':''))}})});
+  return [...m].map(([k,v])=>{const [g,h]=k.split(' / '),L=[...v];return `${L.length} item mác <b>${esc(g)}</b> đang nhận heat của lô mác <b>${esc(h)}</b>: ${esc(L.slice(0,8).join(', '))}${L.length>8?` và ${L.length-8} item khác`:''}`}).join('<br>')}
+function srcMark(){const e=$('srcWarn'),g=gradeBad();NS.grade=g;$('grNote').innerHTML=g?`<div class="err small">⚠ ${g}.</div>`:'';if(e)e.innerHTML=MRN.bad||NS.bad||g?'⚠ Nguồn heat cần xem lại ở mục '+[NS.bad?'2':'',MRN.bad?'3':'',g?'5':''].filter(Boolean).join(', ')+'.':''}
+/* còn cảnh báo đỏ về nguồn heat thì hỏi lại trước khi xuất, ghi rõ đang lấy từ đâu */
+async function srcGate(){mrBar();nsBar();const T=trEnsure();if(!MRN.bad&&!NS.bad&&!NS.grade)return true;
+  return !!(await confirmBox('Nguồn heat cần xem lại',`<div class="err">${[MRN.bad,NS.bad,NS.grade].filter(Boolean).join('<br>')}</div><div class="small" style="margin-top:8px">MR: <b>${esc(mrKhoJobs().map(j=>{const u=mrBy()[j];return u.file+' (Job '+j+')'}).join(', ')||'lô nhập tay')}</b><br>Nesting: <b>${esc(T.nest&&T.useNest!==false?(T.nestSrc&&T.nestSrc.name)||T.nest.file||'':'không dùng')}</b></div>`,'Vẫn xuất',true))}
+/* heat chọn tay ghi theo số Item, nên cất riêng cho từng bản vẽ: mở bản vẽ khác không dùng nhầm heat của Item trùng số */
+function manSwap(){const T=S.trace,D=nsDw()||HT.wmFile;T.manD=T.manD||{};T.manLost=0;if(T.manFor===D)return;
+  const pack=m=>Object.fromEntries(Object.entries(m||{}).map(([k,id])=>[k,mrLotKey(S.mr.find(l=>l.id===id)||{})]).filter(x=>x[1]!==mrLotKey({})));
+  if(T.manFor)T.manD[T.manFor]=pack(T.manual);else if(Object.keys(T.manual).length){T.manFor=D;T.manOld=Object.keys(T.manual).length;return}
+  const m={};Object.entries(T.manD[D]||{}).forEach(([k,q])=>{const l=S.mr.find(x=>mrLotKey(x)===q);if(l)m[k]=l.id;else T.manLost++});T.manual=m;T.manFor=D}
 async function mrKhoChoose(G,src,sheet){
   MRK.unmatched=null;const cur=mrCurJobs(G);
   const list=[...G.values()].filter(g=>g.key).sort((a,b)=>a.key.localeCompare(b.key,'vi',{numeric:true}));const none=G.get('');
   if(!list.length)return ask('Lấy MR từ Kho Job',`<p>Sheet <b>${esc(sheet)}</b> của file <b>${esc(src.name)}</b> không có dòng nào ghi Job ở cột JOB NO.</p>`);
   const pre=g=>cur.keys.has(g.key);const kh=S.mr.length&&!S.mr.every(l=>l.src==='kho');
   const others=g=>[...g.labels].filter(x=>mrJobKey(x)===g.key&&x.toUpperCase()!==g.key);
-  const html=`<div class="small">File <b>${esc(src.name)}</b> · sheet <b>${esc(sheet)}</b> · ${list.length} Job · chỉ lấy dòng nhập kho (số lượng &gt; 0) có Heat No.</div>
+  const old=MRN.best&&MRN.best.k!==src.k&&mrNewer(MRN.best,src)?MRN.best:null;
+  const html=`${old?`<div class="warn small" style="margin-bottom:4px">File này là MR <b>${src.rd?'ngày '+mrnD(src.rd):'không rõ ngày'}</b>, cũ hơn <b>${esc(old.name)}</b> (${mrnD(old.rd)}) trong Kho Job.</div>`:''}<div class="small">File <b>${esc(src.name)}</b>${src.rd?` · <b>ngày ${mrnD(src.rd)}</b>`:''} · sheet <b>${esc(sheet)}</b> · ${list.length} Job · chỉ lấy dòng nhập kho (số lượng &gt; 0) có Heat No.</div>
     <div class="small" style="margin:4px 0 6px">${cur.from.length?`Job đang làm: ${cur.from.map(([k,v])=>`<b>${esc(v)}</b> <span class="muted">(${esc(k)})</span>`).join(', ')}`
       :MRK.unmatched?`<span class="warn">Không thấy Job ${MRK.unmatched.map(([k,v])=>`<b>${esc(v)}</b> (${esc(k)})`).join(', ')} trong cột JOB NO của file. Chọn Job bên dưới.</span>`
       :'<span class="warn">Chưa biết Job đang làm (chưa có Job No. ở mục 4, hoặc file Weld Map không mở từ Kho Job). Chọn Job bên dưới.</span>'}</div>
@@ -1191,22 +1436,22 @@ async function mrKhoChoose(G,src,sheet){
     <div class="bar" style="margin-top:8px"><label class="chk"><input type="radio" name="mrkm" value="rep"${kh?'':' checked'}> Thay toàn bộ MR đang có</label><label class="chk"><input type="radio" name="mrkm" value="add"${kh?' checked':''}> Thêm vào MR đang có${S.mr.length?` (${S.mr.length} lô)`:''}</label></div>`;
   const v=await ask('📊 Lấy MR theo Job',html,[{label:'Lấy MR',cls:'pri',value:b=>({keys:[...b.querySelectorAll('[data-mj]:checked')].map(x=>x.dataset.mj),mode:(b.querySelector('[name=mrkm]:checked')||{}).value||'rep'})},{label:'Huỷ',value:null}],true);
   if(!v)return;if(!v.keys.length)return toast('Chưa chọn Job nào','warn');
-  const lots=[].concat(...v.keys.map(k=>G.get(k).lots.map(l=>({...l,id:uid()}))));
+  const lots=[].concat(...v.keys.map(k=>G.get(k).lots));
   if(!lots.length)return toast('Job đã chọn không có dòng nhập kho nào có Heat No','warn',7000);
-  pushUndo();trEnsure();
-  if(v.mode==='rep'){S.mr=lots;S.trace.manual={}}else{const ks=new Set(v.keys);S.mr=S.mr.filter(l=>!(l.src==='kho'&&ks.has(l.job))).concat(lots)}
-  S.trace.mrKho={file:src.name,saved:src.saved||0,jobs:v.keys,at:Date.now()};
-  if(!S.trace.jobNo&&v.keys.length===1)S.trace.jobNo=v.keys[0];
+  pushUndo();const T=trEnsure();const ks=new Set(v.keys);T.mrDel=v.mode==='rep'?[]:(T.mrDel||[]).filter(x=>!ks.has(x.split('|')[0]));
+  if(v.mode==='rep'){const o=S.mr;S.mr=o.filter(l=>l.src==='kho'&&ks.has(l.job));T.mrKho={...(T.mrKho||{}),by:{}}}
+  mrSwap(v.keys,{...src,G});T.mrNote=null;if(v.mode==='rep'){const ids=new Set(S.mr.map(l=>l.id));Object.keys(T.manual).forEach(k=>{if(!ids.has(T.manual[k]))delete T.manual[k]})}const by=mrBy();v.keys.forEach(j=>{if(by[j])by[j].over=old?old.k:''});
+  {const T=S.trace,J=wmJob();T.mrKho.wmJob=J.key||'?';if(J.err)T.jobOk=HT.wmFile+'|'+mrKhoJobs().join();T.mrSw=null;MRN.noJob=null;if((!T.jobNo||T.jobNo===T.jobAuto)&&v.keys.length===1){T.jobNo=v.keys[0];T.jobAuto=v.keys[0]}}
   const unk=lots.filter(l=>!l.key).length,heats=new Set(lots.map(l=>l.heat)).size;
   refreshAll();toast(`Đã lấy ${lots.length} lô, ${heats} heat no của Job ${v.keys.join(', ')} từ ${src.name}${unk?` · ${unk} lô chưa nhận ra quy cách (phụ kiện, bu lông…)`:''}`,'ok',8000)}
 </script>
 <script>/* ================= HEAT TRACE – giao diện ================= */
-const HT_VERSION='1.2.4';
+const HT_VERSION='1.3.0';
 let S={drawing:{no:'',rev:'',title:'',pages:1},weldMap:{},bom:[],welds:[],profiles:[],pipes:[],delSheets:[],extraSheets:[],mr:[],trace:null};
 const HT={wm:null,wmSrc:'',plate:null,plateSrc:'',nestErr:[]};
 const $=id=>document.getElementById(id);
 function toast(m,k,ms){const t=document.createElement('div');t.className='toast '+(k||'');t.textContent=m;$('toasts').appendChild(t);setTimeout(()=>t.remove(),ms||4500)}
-function prog(v,m){const b=$('prog');b.style.width=(v?Math.round(v*100):0)+'%';if(m)$('progMsg').textContent=m}
+function prog(v,m){const b=$('prog');b.style.width=(v?Math.round(v*100):0)+'%';if(m!=null)$('progMsg').textContent=m}
 function pushUndo(){}
 function selectWeld(){}
 function showSec(){}
@@ -1254,7 +1499,7 @@ async function kjPick(tool){
   box.innerHTML=(L.msg.length?`<div class="warn small">${L.msg.map(esc).join('<br>')}</div>`:'')+(jobs.length?jobs.map(j=>`<div class="kj-job${j.id===cur?' cur':''}"><b>📁 ${esc(j.name)}</b>${j.id===cur?' <span class="tag">Job đang mở</span>':''}<div>${fs.filter(f=>f.job===j.id).sort((a,b)=>(b.saved||0)-(a.saved||0)).map(f=>`<button class="kj-f" data-id="${esc(f.id)}">${esc(f.name)}<span class="muted small"> · ${f.saved?new Date(f.saved).toLocaleString('vi-VN'):''}${f.size?' · '+Math.max(1,Math.round(f.size/1024))+' KB':''}${f.local?'':' · ☁'}</span></button>`).join('')}</div></div>`).join('')
     :`<div class="muted">Kho Job chưa có file ${esc(KJ_TOOLS[tool]||tool)}. Ở công cụ ${esc(KJ_TOOLS[tool]||tool)}, lưu dự án vào Kho Job, hoặc dùng nút <b>Mở file .json</b>.</div>`);
   box.onclick=async e=>{const b=e.target.closest('.kj-f');if(!b)return;const f=fs.find(x=>x.id===b.dataset.id);box.querySelectorAll('.kj-f').forEach(x=>x.disabled=true);b.textContent='Đang tải '+f.name+'…';
-    try{const txt=await kjRead(f);const j=L.jobs.find(x=>x.id===f.job);document.querySelector('.modal:last-child').__close(null);if(tool==='weld-map')HT.kjJob=j?j.name:'';await loadText(tool,txt,'Kho Job '+(j?j.name:'')+' / '+f.name)}catch(err){toast(err.message||String(err),'err',7000);box.querySelectorAll('.kj-f').forEach(x=>x.disabled=false)}};
+    try{const txt=await kjRead(f);const j=L.jobs.find(x=>x.id===f.job);document.querySelector('.modal:last-child').__close(null);HT.next={mode:'hand',job:j?j.name:'',jobId:f.job,file:f.name,id:f.id,k:f.id+'|'+(f.saved||0),saved:f.saved||0};await loadText(tool,txt,'Kho Job '+(j?j.name:'')+' / '+f.name)}catch(err){toast(err.message||String(err),'err',7000);box.querySelectorAll('.kj-f').forEach(x=>x.disabled=false)}};
   return w}
 function pickFile(accept){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept=accept||'';i.onchange=()=>res(i.files[0]||null);i.click()})}
 
@@ -1262,6 +1507,7 @@ function pickFile(accept){return new Promise(res=>{const i=document.createElemen
 async function loadText(tool,txt,src){let o;try{o=JSON.parse(txt)}catch(e){return toast('File không phải JSON hợp lệ','err')}
   if(tool==='weld-map')return loadWM(o,src);return loadPlate(o,src)}
 function loadWM(o,src){if(!o||!Array.isArray(o.bom)||!Array.isArray(o.welds))return toast('File này không phải dự án Weld Map (cần có BOM và mối hàn)','err',7000);
+  const nx=HT.next||{};HT.next=null;HT.kjJob=nx.job||'';HT.kjJobId=nx.jobId||'';HT.wmFile=nx.file||src||'';HT.wmId=nx.id||'';
   const keep={mr:S.mr,trace:S.trace};
   S={drawing:{no:'',rev:'',title:'',pages:1,...(o.drawing||{})},weldMap:{...(o.weldMap||{})},bom:o.bom||[],welds:o.welds||[],profiles:o.profiles||[],pipes:o.pipes||[],delSheets:o.delSheets||[],extraSheets:o.extraSheets||[],mr:keep.mr||[],trace:keep.trace};
   pageCount=+S.drawing.pages||0;
@@ -1269,25 +1515,28 @@ function loadWM(o,src){if(!o||!Array.isArray(o.bom)||!Array.isArray(o.welds))ret
   if(!S.drawing.no&&S.drawing.fileName){const m=String(S.drawing.fileName).replace(/\.pdf$/i,'').match(/^[A-Z0-9][A-Z0-9.\-]+[A-Z0-9]/i);if(m)S.drawing.no=m[0];S.drawing._noGuess=true}
   if(!S.drawing.rev&&S.drawing.fileName){const m=String(S.drawing.fileName).match(/REV\.?\s*([0-9A-Z]{1,3})\b/i);if(m)S.drawing.rev=m[1]}
   S._tb=tbRead(o.cad);if(S._tb.no){S.weldMap.no=S._tb.no;if(S._tb.rev)S.weldMap.rev=S._tb.rev}
-  HT.wm={name:src,app:o.appVersion||'',saved:o.savedAt||''};trEnsure();if(o.trace&&!S.trace.project){const t=o.trace;['project','jobNo','productCode','docNo','docRev','namePart','section','reqNo'].forEach(k=>{if(t[k]&&!S.trace[k])S.trace[k]=t[k]})}
-  refreshAll();toast(`Weld Map: ${S.bom.length} item BOM, ${S.welds.length} mối hàn`,'ok')}
-function loadPlate(o,src){
-  if(o&&o.format==='SPC-NESTING-WELDMAP'){HT.plate={kind:'nest',name:src,project:o.project||o.name||''};HT.plates=null;trEnsure().nest={...o,file:src};S.trace.useNest=true;refreshAll();return toast('Đã nhập kết quả nesting','ok')}
+  HT.wm={name:src,app:o.appVersion||'',saved:o.savedAt||''};trEnsure();manSwap();if(o.trace&&!S.trace.project){const t=o.trace;['project','jobNo','productCode','docNo','docRev','namePart','section','reqNo'].forEach(k=>{if(t[k]&&!S.trace[k])S.trace[k]=t[k]})}
+  refreshAll();toast(`Weld Map: ${S.bom.length} item BOM, ${S.welds.length} mối hàn`,'ok');mrAuto();nsAuto()}
+function loadPlate(o,src){const nx=HT.next||{mode:'hand'};HT.next=null;
+  const setSrc=(from,dws,files)=>{const D=nsDw(),T=trEnsure();T.nestSrc={mode:nx.mode||'hand',id:nx.id||'',k:nx.k||'',name:nx.file||src,job:nx.job||'',saved:nx.saved||0,dw:D,from,rev:(files||[]).filter(f=>dwSame(f.name,D)).map(f=>nsRev(f.name))[0]||''};T.nestNote=null;if(T.nestSrc.mode==='hand'&&nx.id&&D)T.nestPick={...(T.nestPick||{}),[D]:nx.id}};
+  if(o&&o.format==='SPC-NESTING-WELDMAP'){HT.plate={kind:'nest',name:src,project:o.project||o.name||''};HT.plates=null;trEnsure().nest={...o,file:src};S.trace.useNest=true;setSrc('file',0,o.files);refreshAll();nsBar();return toast('Đã nhập kết quả nesting','ok')}
   if(!o||!(Array.isArray(o.plates)||Array.isArray(o.dxfPlates)))return toast('File này không phải dự án Steel Plate Cutting (cần có danh sách tấm)','err',7000);
-  const pl=(o.plates||[]).concat(o.dxfPlates||[]).filter(p=>p&&p.calc&&p.calc.L&&p.calc.W);
+  const pl=nsPlates(o);
   HT.plate={kind:'proj',name:src,project:o.name||'',n:pl.length,nApp:pl.filter(p=>p.status==='APPROVED').length};HT.plates=pl;
-  const s=o.S||{};HT.ns={stock:(s.stock&&s.stock.length?s.stock:[[1500,6000],[2000,6000],[2000,12000],[2500,12000]]).map(a=>a.join('x')).join('\n'),kerf:s.kerf!=null?s.kerf:2,spacing:s.spacing!=null?s.spacing:10,edge:s.edge!=null?s.edge:10,rot:s.allowRotate!==false,app:false,densities:s.densities};
-  runNest(true)}
+  const s=o.S||{};HT.ns={stock:(s.stock&&s.stock.length?s.stock:[[1500,6000],[2000,6000],[2000,12000],[2500,12000]]).map(a=>a.join('x')).join('\n'),kerf:s.kerf!=null?s.kerf:2,spacing:s.spacing!=null?s.spacing:10,edge:s.edge!=null?s.edge:10,rot:s.allowRotate!==false,app:false,densities:s.densities,unit:s.unit&&s.unit.n>0&&Array.isArray(s.unit.sel)&&s.unit.sel.length?{k:s.unit.sel.length,n:s.unit.n,txt:s.unit.sel.slice().sort((a,b)=>a-b).map(i=>'U'+i).join(', ')}:null};
+  const N=o.nest;if(N&&N.format==='SPC-NESTING-WELDMAP'&&(Array.isArray(N.plates)||Array.isArray(N.profiles))){HT.ns.app=!!(N.settings&&N.settings.approvedOnly);HT.nestErr=N.errors||[];trEnsure().nest={...N,file:src,project:o.name||''};S.trace.useNest=true;setSrc('file',0,o.files);refreshAll();nsBar();
+    return toast(`Nesting từ Steel Cutting: ${(N.plates||[]).reduce((a,g)=>a+g.sheets.length,0)} tấm, ${(N.profiles||[]).reduce((a,g)=>a+g.bars.length,0)} cây${HT.nestErr.length?` · ${HT.nestErr.length} nhóm chưa xếp được`:''}`,HT.nestErr.length?'warn':'ok')}
+  setSrc('calc',0,o.files);runNest(true)}
 function nestSettingsFromUI(){if(!$('nStk'))return;HT.ns={...HT.ns,stock:$('nStk').value,kerf:+$('nKerf').value||0,spacing:+$('nSpc').value||0,edge:+$('nEdg').value||0,rot:$('nRot').checked,app:$('nApp').checked}}
 function runNest(quiet){if(!HT.plates)return toast('Chưa có file Cutting Plate','warn');const n=HT.ns;
   const SS={stock:String(n.stock).split(/\n+/).map(l=>l.split(/[x×*, ]+/).map(Number)).filter(a=>a.length===2&&a[0]>0&&a[1]>0),kerf:+n.kerf||0,spacing:+n.spacing||0,edge:+n.edge||0,allowRotate:!!n.rot,densities:n.densities||[{match:'.*',rho:7850}]};
   if(!SS.stock.length)return toast('Nhập ít nhất 1 khổ tấm (vd 1500x12000)','warn');
-  const ps=HT.plates.filter(p=>!n.app||p.status==='APPROVED');const N=SPC.nest(ps,SS);HT.nestErr=N.filter(g=>g.error);
-  const cnt=list=>{const m=new Map();list.forEach(o=>{const k=o.item+'\u0001'+(o.sheet||'');const r=m.get(k)||{item:o.item,sheet:o.sheet||'',drawingNo:o.drawingNo||'',n:0};r.n++;m.set(k,r)});return [...m.values()]};
-  trEnsure().nest={format:'SPC-NESTING-WELDMAP',v:1,file:HT.plate.name,project:HT.plate.project,exported:new Date().toISOString(),settings:{kerf:SS.kerf,spacing:SS.spacing,edge:SS.edge},
-    plates:N.filter(g=>!g.error).map(g=>({key:g.key,material:g.material||'',thk:g.thk,stockW:g.stockW,stockH:g.stockH,util:g.util,oversize:g.oversize||[],sheets:g.sheets.map((sh,si)=>({no:si+1,items:cnt(sh.map(pl=>({item:pl.p.item,sheet:pl.p.sheet,drawingNo:pl.p.drawingNo})))}))})),
+  const uk=n.unit?n.unit.k:1,ps=HT.plates.filter(p=>!n.app||p.status==='APPROVED').map(p=>uk>1&&p.qty!=null?{...p,qty:p.qty*uk}:p);const N=SPC.nest(ps,SS);HT.nestErr=N.filter(g=>g.error);
+  const cnt=list=>{const m=new Map();list.forEach(o=>{const k=o.item+'\u0001'+(o.sheet||'')+'\u0001'+(o.drawingNo||'');const r=m.get(k)||{item:o.item,sheet:o.sheet||'',drawingNo:o.drawingNo||'',L:o.L,W:o.W,n:0};r.n++;m.set(k,r)});return [...m.values()]};
+  trEnsure().nest={format:'SPC-NESTING-WELDMAP',v:1,file:HT.plate.name,project:HT.plate.project,exported:new Date().toISOString(),settings:{kerf:SS.kerf,spacing:SS.spacing,edge:SS.edge},unit:n.unit||undefined,
+    plates:N.filter(g=>!g.error).map(g=>({key:g.key,material:g.material||'',thk:g.thk,stockW:g.stockW,stockH:g.stockH,util:g.util,oversize:g.oversize||[],sheets:g.sheets.map((sh,si)=>({no:si+1,items:cnt(sh.map(pl=>({item:pl.p.item,sheet:pl.p.sheet,drawingNo:pl.p.drawingNo,L:pl.p.calc.L,W:pl.p.calc.W})))}))})),
     errors:HT.nestErr.map(g=>({key:g.key,error:g.error,parts:g.parts})),profiles:[]};
-  S.trace.useNest=true;refreshAll();const nt=S.trace.nest.plates.reduce((a,g)=>a+g.sheets.length,0);if(!quiet||true)toast(`Nesting: ${nt} tấm${HT.nestErr.length?` · ${HT.nestErr.length} nhóm quá khổ`:''}`,HT.nestErr.length?'warn':'ok')}
+  S.trace.useNest=true;if(!quiet&&S.trace.nestSrc)Object.assign(S.trace.nestSrc,{from:'recalc'});refreshAll();nsBar();const nt=S.trace.nest.plates.reduce((a,g)=>a+g.sheets.length,0);if(!quiet||true)toast(`Nesting: ${nt} tấm${HT.nestErr.length?` · ${HT.nestErr.length} nhóm quá khổ`:''}`,HT.nestErr.length?'warn':'ok')}
 
 /* ---------- vẽ giao diện ---------- */
 function render(){const T=trEnsure();const A=trAlloc();const NI=A.nest;
@@ -1296,23 +1545,23 @@ function render(){const T=trEnsure();const A=trAlloc();const NI=A.nest;
   $('wmDwg').innerHTML=HT.wm?`<label>Weld map No. (Drawing No trên Request)<input data-wmk="no" value="${esc(S.weldMap.no||'')}" style="width:240px"></label><label>Rev. weld map<input data-wmk="rev" value="${esc(S.weldMap.rev||'')}" style="width:50px"></label><label>Số bản vẽ AFC<input data-dw="no" value="${esc(S.drawing.no||'')}" style="width:220px"></label><label>Rev. AFC<input data-dw="rev" value="${esc(S.drawing.rev||'')}" style="width:50px"></label><label>Tên bản vẽ<input data-dw="title" value="${esc(S.drawing.title||'')}" style="width:240px"></label>${S._tb&&S._tb.no&&S.weldMap.no===S._tb.no?'<span class="small muted">Weld map No., Rev. lấy từ bảng tên trên tờ</span>':S.weldMap.no?'':'<span class="small warn">Không đọc được bảng tên Weld Map: Request đang ghi số bản vẽ AFC, nhập Weld map No. để thay</span>'}${S.drawing._noGuess?'<span class="small warn">Số AFC lấy từ tên file PDF, kiểm tra lại</span>':''}`:'';
   // 2. Cutting plate
   const N=T.nest;
-  $('plInfo').innerHTML=HT.plate?`<b>${esc(HT.plate.name)}</b>${HT.plate.kind==='proj'?` · ${HT.plate.n} tấm (${HT.plate.nApp} đã duyệt cắt)`:' · file kết quả nesting'}`:(N?`<b>${esc(N.file||'nesting')}</b> · kết quả nesting đã lưu`:'<span class="muted">Chưa có. Chọn file dự án Steel Plate Cutting (.json) trong Kho Job hoặc mở file. Công cụ tự chạy nesting rồi lấy heat theo từng tấm.</span>');
+  $('plInfo').innerHTML=T.nestSrc&&N?(HT.plate&&HT.plate.kind==='proj'?`${HT.plate.n} tấm trong file (${HT.plate.nApp} đã duyệt cắt)`:''):S.bom.length&&!HT.plate&&!N?'':HT.plate?`<b>${esc(HT.plate.name)}</b>${HT.plate.kind==='proj'?` · ${HT.plate.n} tấm (${HT.plate.nApp} đã duyệt cắt)`:' · file kết quả nesting'}`:(N?`<b>${esc(N.file||'nesting')}</b> · kết quả nesting đã lưu`:'<span class="muted">Chưa có. Chọn file dự án Steel Plate Cutting (.json) trong Kho Job hoặc mở file. Có Weld Map rồi thì tool tự tìm file đúng bản vẽ trong Kho Job.</span>');
   const ns=HT.ns;$('plNest').innerHTML=HT.plates&&ns?`<div class="row"><label>Khổ tấm kho (W x L, mỗi dòng 1 khổ)<textarea id="nStk" rows="3" style="width:150px">${esc(ns.stock)}</textarea></label><label>Kerf<input id="nKerf" type="number" value="${ns.kerf}" style="width:60px"></label><label>Khe hở<input id="nSpc" type="number" value="${ns.spacing}" style="width:60px"></label><label>Mép tấm<input id="nEdg" type="number" value="${ns.edge}" style="width:60px"></label><label class="chk"><input id="nRot" type="checkbox"${ns.rot?' checked':''}> cho xoay 90°</label><label class="chk"><input id="nApp" type="checkbox"${ns.app?' checked':''}> chỉ tấm đã duyệt cắt</label><button class="pri" id="nRun">Chạy nesting</button></div><div class="small muted">Nên nhập đúng khổ tấm trong MR (vd 1500x12000, 2000x12000) để mỗi tấm nesting ứng đúng 1 tấm thật.</div>`:'';
   $('plUse').checked=T.useNest!==false;$('plUse').disabled=!N;$('plClr').disabled=!N&&!HT.plate;
   $('plSum').innerHTML=N&&NI.on?`${NI.sheets.filter(r=>r.kind==='PL').length} tấm nesting · <b>${NI.nItems}</b> item lấy heat theo tấm${NI.nNoLot?` · <span class="err">${NI.nNoLot} tấm chưa có MR</span>`:''}${NI.unmatched.length?` · <span title="${esc(NI.unmatched.join(', '))}">${NI.unmatched.length} item không có trong BOM Weld Map</span>`:''}${(N.errors||[]).length?` · <span class="warn" title="${esc(N.errors.map(e=>e.key+': '+(e.parts||[]).join(', ')).join(' | '))}">${N.errors.length} nhóm quá khổ tấm kho</span>`:''}`+(S.mr.length?'':' · <span class="warn">chưa có MR nên chưa có heat</span>'):(N?'<span class="muted">Đang tắt dùng nesting</span>':'');
   $('plTbl').innerHTML=N&&NI.on?nestTableHtml(NI):'';
   // 3. MR
-  $('mrInfo').textContent=S.mr.length?`${S.mr.length} lô · ${new Set(S.mr.map(l=>l.mrir)).size} biên bản · ${new Set(S.mr.map(l=>l.heat)).size} heat no`:'Chưa có MR';if(S.mr.length&&S.trace&&S.trace.mrKho&&S.mr.some(l=>l.src==='kho'))$('mrInfo').textContent+=` · Kho Job: ${S.trace.mrKho.file} · Job ${S.trace.mrKho.jobs.join(', ')}`;
-  $('mrTbl').innerHTML=S.mr.length?`<table class="mini"><thead><tr><th>MRIR</th><th>Quy cách</th><th>Tiết diện</th><th>Mác</th><th>Kho</th><th class="r">SL</th><th>Heat No.</th><th>Cert No.</th><th class="r">Đã dùng</th><th></th></tr></thead><tbody>${A.lots.map((o,i)=>{const l=o.l,pct=isFinite(o.cap)&&o.cap>0?(o.cap-o.rem)/o.cap*100:null;return `<tr><td>${esc(l.mrir)}${l.job?`<div class="small muted">Job ${esc(l.job)}</div>`:''}</td><td>${esc(l.spec)}</td><td>${esc(l.tk||'?')}</td><td>${esc(l.grade)}</td><td>${esc(trLotDim(l))}</td><td class="r">${esc(l.qty)} ${esc(l.unit)}</td><td class="mono">${esc(l.heat)}</td><td class="small">${esc(l.cert)}</td><td class="r${pct>100.01?' err':''}">${pct==null?'–':trR(pct,0)+'%'}</td><td><button class="sm dng" data-mdel="${i}">✕</button></td></tr>`}).join('')}</tbody></table>`:'';
+  $('mrInfo').textContent=S.mr.length?`${S.mr.length} lô · ${new Set(S.mr.map(l=>l.mrir)).size} biên bản · ${new Set(S.mr.map(l=>l.heat)).size} heat no`:'Chưa có MR';mrBar();nsBar();
+  $('mrTbl').innerHTML=S.mr.length?`<table class="mini"><thead><tr><th>MRIR</th><th>Quy cách</th><th>Tiết diện</th><th>Mác</th><th>Kho</th><th class="r">SL</th><th>Heat No.</th><th>Cert No.</th><th class="r">Đã dùng</th><th></th></tr></thead><tbody>${A.lots.map((o,i)=>{const l=o.l,pct=isFinite(o.cap)&&o.cap>0?(o.cap-o.rem)/o.cap*100:null;return `<tr><td>${esc(l.mrir)}${l.job?`<div class="small muted">Job ${esc(l.job)}</div>`:''}${l.gone?'<div class="small warn">không còn trong MR mới</div>':''}</td><td>${esc(l.spec)}</td><td>${esc(l.tk||'?')}</td><td>${esc(l.grade)}</td><td>${esc(trLotDim(l))}</td><td class="r">${esc(l.qty)} ${esc(l.unit)}</td><td class="mono">${esc(l.heat)}</td><td class="small">${esc(l.cert)}</td><td class="r${pct>100.01?' err':''}">${pct==null?'–':trR(pct,0)+'%'}</td><td><button class="sm dng" data-mdel="${i}">✕</button></td></tr>`}).join('')}</tbody></table>`:'';
   // 4. Thông tin
   $('infoF').innerHTML=gInfoHtml();$('mode').value=T.mode;$('plU').value=T.plUse;$('lenU').value=T.lenUse;
   $('reqSheet').innerHTML=`<option value="">Tất cả các tờ</option>`+liveSheets().map(s=>`<option value="${s}"${String(s)===String(T.reqSheet)?' selected':''}>Tờ ${shOf(s)}</option>`).join('');
   $('fw').value=T.fwSides;$('bw').value=T.bwSides;$('jn').checked=!!T.jointNum;
   // 5. Heat theo item
-  let nOk=0;const lotOpts=(it,sel)=>{const same=S.mr.filter(l=>trKeyEq(it.p.key,l.key)),oth=S.mr.filter(l=>!trKeyEq(it.p.key,l.key)&&l.id===sel);const o=l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(l.heat+' · '+(l.tk||'?')+(l.grade?' '+l.grade:'')+' · '+l.mrir)}</option>`;return `<option value="">(tự động)</option>${same.concat(oth).map(o).join('')}`};
+  let nOk=0;const lotOpts=(it,sel)=>{const same=S.mr.filter(l=>trKeyEq(it.p.key,l.key)&&(!l.gone||l.id===sel)),oth=S.mr.filter(l=>!trKeyEq(it.p.key,l.key)&&l.id===sel);const o=l=>`<option value="${esc(l.id)}"${l.id===sel?' selected':''}>${esc(l.heat+' · '+(l.tk||'?')+(l.grade?' '+l.grade:'')+' · '+l.mrir+(l.gone?' · không còn trong MR mới':''))}</option>`;return `<option value="">(tự động)</option>${same.concat(oth).map(o).join('')}`};
   $('itTbl').innerHTML=A.items.length?`<table class="mini"><thead><tr><th>Item</th><th>Tờ</th><th>Mô tả</th><th>Size</th><th>Mác</th><th class="r">QTY</th><th>Tiết diện</th><th>Heat No.</th><th>Cert No.</th><th>MRIR</th><th>Chọn tay</th><th>Ghi chú</th></tr></thead><tbody>${A.items.map(it=>{const a=A.res.get(it.key)||{parts:[],notes:[]};const b=it.b;if(a.parts.length)nOk++;const nt=(a.notes||[]).join('; ');
-    return `<tr><td>${esc(b.item)}</td><td>${esc(b.sheets||'')}</td><td>${esc(b.desc||'')}</td><td>${esc(b.size||'')}</td><td>${esc(b.material||b.spec||'')}</td><td class="r">${it.qty}</td><td>${esc(it.p.tk||'?')}</td><td class="mono${a.parts.length?'':' err'}"><b>${esc(trHeatTxt(a,true)||'–')}</b></td><td class="small">${esc([...new Set(a.parts.map(x=>x.o.l.cert))].join(' / '))}</td><td class="small">${esc([...new Set(a.parts.map(x=>x.o.l.mrir))].join(' / '))}</td><td><select data-man="${esc(it.key)}">${lotOpts(it,T.manual[it.key]||'')}</select></td><td class="small${!a.parts.length||/khác|Thiếu|nhỏ hơn|chưa có/.test(nt)?' warn':''}">${esc(nt)}</td></tr>`}).join('')}</tbody></table>`:'<div class="muted" style="padding:8px">Chưa có BOM: chọn file Weld Map ở mục 1.</div>';
-  $('itInfo').textContent=A.items.length?`${nOk}/${A.items.length} item có heat no${Object.keys(T.manual).length?' · '+Object.keys(T.manual).length+' chọn tay':''}`:'';
+    return `<tr><td>${esc(b.item)}</td><td>${esc(b.sheets||'')}</td><td>${esc(b.desc||'')}</td><td>${esc(b.size||'')}</td><td>${esc(b.material||b.spec||'')}</td><td class="r">${it.qty}</td><td>${esc(it.p.tk||'?')}</td><td class="mono${a.parts.length?'':' err'}"><b>${esc(trHeatTxt(a,true)||'–')}</b></td><td class="small">${esc([...new Set(a.parts.map(x=>x.o.l.cert))].join(' / '))}</td><td class="small">${esc([...new Set(a.parts.map(x=>x.o.l.mrir))].join(' / '))}</td><td><select data-man="${esc(it.key)}">${lotOpts(it,T.manual[it.key]||'')}</select></td><td class="small${!a.parts.length||/khác|Thiếu|nhỏ hơn|chưa có|không còn|hết tấm/.test(nt)?' warn':''}">${esc(nt)}</td></tr>`}).join('')}</tbody></table>`:'<div class="muted" style="padding:8px">Chưa có BOM: chọn file Weld Map ở mục 1.</div>';
+  $('itInfo').textContent=A.items.length?`${nOk}/${A.items.length} item có heat no${Object.keys(T.manual).length?' · '+Object.keys(T.manual).length+' chọn tay':''}`:'';$('manNote').innerHTML=A.items.length?(T.manOld?`<div class="warn small">${T.manOld} heat chọn tay từ lần trước được giữ lại, xem có đúng bản vẽ này không. <button class="sm" data-manok="1">Đúng</button></div>`:'')+(T.manLost?`<div class="warn small">${T.manLost} heat bạn từng chọn tay cho bản vẽ này không còn trong MR đang dùng, tool chia lại tự động. Xem lại ở bảng dưới. <button class="sm" data-manok="1">Đã xem</button></div>`:''):'';
   // 6. xuất
   const rr=S.welds.length?trWeldRows(T.reqSheet?+T.reqSheet:null,A):[];
   const LK=rr.filter(r=>Object.values(r.lack).some(Boolean));$('lkCard').style.display=LK.length?'':'none';$('lkInfo').textContent=LK.length?`${LK.filter(reqLack).length} mối còn thiếu`:'';
@@ -1323,19 +1572,21 @@ function render(){const T=trEnsure();const A=trAlloc();const NI=A.nest;
   ['s1','s2','s3'].forEach((id,i)=>$(id).classList.toggle('ok',[!!HT.wm,!!N,!!S.mr.length][i]))}
 
 function init(){restore();trEnsure();
-  $('wmKj').onclick=()=>kjPick('weld-map');$('wmFile').onclick=async()=>{const f=await pickFile('.json');if(f)loadText('weld-map',await f.text(),f.name)};
-  $('plKj').onclick=()=>kjPick('steel-cutting');$('plFile').onclick=async()=>{const f=await pickFile('.json');if(f)loadText('steel-cutting',await f.text(),f.name)};
+  $('wmKj').onclick=()=>kjPick('weld-map');$('wmFile').onclick=async()=>{const f=await pickFile('.json');if(f){HT.next={file:f.name};loadText('weld-map',await f.text(),f.name)}};
+  $('plKj').onclick=()=>kjPick('steel-cutting');$('plFile').onclick=async()=>{const f=await pickFile('.json');if(f){HT.next={mode:'hand',file:f.name};loadText('steel-cutting',await f.text(),f.name)}};
   $('plUse').onchange=e=>{trEnsure().useNest=e.target.checked;refreshAll()};
-  $('plClr').onclick=async()=>{if(!(await confirmBox('Bỏ Cutting Plate','Bỏ file Cutting Plate và kết quả nesting? Item sẽ chia heat theo khối lượng MR.','Bỏ',true)))return;HT.plate=null;HT.plates=null;trEnsure().nest=null;refreshAll()};
+  $('plClr').onclick=async()=>{if(!(await confirmBox('Bỏ Cutting Plate','Bỏ file Cutting Plate và kết quả nesting? Item sẽ chia heat theo khối lượng MR.','Bỏ',true)))return;HT.plate=null;HT.plates=null;const T=trEnsure(),D=nsDw();T.nest=null;T.nestNote=null;T.nestSrc={mode:'off',dw:D};if(T.nestPick)delete T.nestPick[D];refreshAll();nsBar()};
+  $('nsBar').addEventListener('click',async e=>{const d=e.target.dataset||{},T=trEnsure();if(d.nsok){T.nestNote=null;save();nsBar()}if(d.nsre){T.nestSrc=null;T.nest=null;HT.plate=null;NS.newer=null;nsAuto()}if(d.nsuse){const r=NS.c.concat(NS.far).find(x=>x.k===d.nsuse);if(r)MRN.q=(MRN.q||Promise.resolve()).then(async()=>{await nsUse(r,r.job,'hand');nsBar()}).catch(x=>toast(x.message||String(x),'err',8000))}});
   $('plNest').addEventListener('click',e=>{if(e.target.id==='nRun'){nestSettingsFromUI();runNest()}});
   $('plNest').addEventListener('change',()=>nestSettingsFromUI());
   $('mrXlsx').onclick=async()=>{const i=document.createElement('input');i.type='file';i.multiple=true;i.accept='.xlsx,.xlsm,.pdf,.txt,.tsv,.csv';i.onchange=async()=>{const fs=[...i.files];if(!fs.length)return;prog(.3,'Đang đọc MR…');try{await mrImportFiles(fs)}finally{prog(0,'')}};i.click()};
   $('mrPaste').onclick=mrPasteDialog;
   $('mrKj').onclick=()=>mrKhoPick().catch(e=>{prog(0,'');toast(e.message||String(e),'err',8000)});
-  $('mrClr').onclick=async()=>{if(!S.mr.length)return;if(!(await confirmBox('Xóa MR',`Xóa toàn bộ <b>${S.mr.length}</b> lô MR?`,'Xóa',true)))return;S.mr=[];trEnsure().manual={};refreshAll()};
-  $('mrTbl').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.mdel;if(d==null)return;S.mr.splice(+d,1);refreshAll()});
-  $('wmDwg').addEventListener('change',e=>{const k=e.target.dataset.dw,m=e.target.dataset.wmk;if(k){S.drawing[k]=e.target.value.trim();if(k==='no')delete S.drawing._noGuess}if(m)S.weldMap[m]=e.target.value.trim();refreshAll()});
-  $('infoF').addEventListener('change',e=>{const k=e.target.dataset.tr;if(!k)return;trEnsure()[k]=e.target.value.trim();refreshAll()});
+  $('mrClr').onclick=async()=>{if(!S.mr.length)return;if(!(await confirmBox('Xóa MR',`Xóa toàn bộ <b>${S.mr.length}</b> lô MR?`,'Xóa',true)))return;S.mr=[];Object.assign(trEnsure(),{manual:{},mrKho:null,mrNote:null,mrDel:[]});refreshAll()};
+  $('mrTbl').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.mdel;if(d==null)return;const l=S.mr[+d];if(l&&l.src==='kho'&&!l.gone){const T=trEnsure();T.mrDel=(T.mrDel||[]).concat(mrLotKey(l))}S.mr.splice(+d,1);refreshAll()});
+  $('wmDwg').addEventListener('change',e=>{const k=e.target.dataset.dw,m=e.target.dataset.wmk;if(k){S.drawing[k]=e.target.value.trim();if(k==='no'){delete S.drawing._noGuess;setTimeout(()=>{mrAuto();nsAuto()},0)}}if(m)S.weldMap[m]=e.target.value.trim();refreshAll()});
+  $('infoF').addEventListener('change',e=>{const k=e.target.dataset.tr;if(!k)return;trEnsure()[k]=e.target.value.trim();refreshAll();if(k==='jobNo'&&!S.mr.length)mrAuto()});
+  $('mrBar').addEventListener('click',async e=>{const d=e.target.dataset||{};if(d.mrok){S.trace.mrNote=null;save();mrBar()}if(d.mrgo){Object.values(mrBy()).forEach(u=>u.over='');mrAuto()}if(d.mrswok){S.trace.mrSw=null;save();mrBar()}if(d.mrjok){S.trace.jobOk=HT.wmFile+'|'+mrKhoJobs().join();save();mrBar();nsAuto()}if(d.mrsw)MRN.q=(MRN.q||Promise.resolve()).then(()=>mrTake(d.mrsw)).catch(x=>toast(x.message||String(x),'err',8000))});
   $('mode').onchange=e=>{trEnsure().mode=e.target.value;refreshAll()};
   $('plU').onchange=e=>{trEnsure().plUse=Math.min(100,Math.max(1,trNum(e.target.value)||100));refreshAll()};
   $('lenU').onchange=e=>{trEnsure().lenUse=Math.min(100,Math.max(1,trNum(e.target.value)||100));refreshAll()};
@@ -1343,11 +1594,13 @@ function init(){restore();trEnsure();
   $('fw').onchange=e=>{trEnsure().fwSides=Math.max(1,parseInt(e.target.value,10)||2);refreshAll()};
   $('bw').onchange=e=>{trEnsure().bwSides=Math.max(1,parseInt(e.target.value,10)||1);refreshAll()};
   $('jn').onchange=e=>{trEnsure().jointNum=e.target.checked;refreshAll()};
-  $('itTbl').addEventListener('change',e=>{const k=e.target.dataset.man;if(k==null)return;const T=trEnsure();if(e.target.value)T.manual[k]=e.target.value;else delete T.manual[k];refreshAll()});
+  $('itTbl').addEventListener('change',e=>{const k=e.target.dataset.man;if(k==null)return;const T=trEnsure();if(e.target.value)T.manual[k]=e.target.value;else delete T.manual[k];mrDropGone();refreshAll()});
   $('lkTbl').addEventListener('change',e=>{const d=e.target.dataset;if(!d.lk)return;const T=trEnsure();T.wx=T.wx||{};const k=reqNoOf()+'|'+d.w,o=T.wx[k]||(T.wx[k]={}),v=e.target.value.trim();if(v)o[d.lk]=v;else delete o[d.lk];if(!Object.keys(o).length)delete T.wx[k];refreshAll()});
-  $('manClr').onclick=()=>{trEnsure().manual={};refreshAll()};
-  $('bReq').onclick=exportReqFuVs;$('bTrace').onclick=exportTrace;
-  render()}
+  $('manNote').onclick=e=>{if(e.target.dataset.manok){const T=trEnsure();T.manOld=0;T.manLost=0;refreshAll()}};
+  $('manClr').onclick=()=>{trEnsure().manOld=0;trEnsure().manual={};mrDropGone();refreshAll()};
+  $('bReq').onclick=async()=>{if(await srcGate())exportReqFuVs()};$('bTrace').onclick=async()=>{if(await srcGate())exportTrace()};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-(HT.look||0)>20000){HT.look=Date.now();mrAuto();nsAuto()}});HT.look=Date.now();
+  render();mrAuto();nsAuto()}
 window.addEventListener('DOMContentLoaded',()=>{try{init()}catch(e){console.error(e);toast('Lỗi khởi động: '+e.message,'err',9000)}});
 </script>
 <script>window.__BVC_TOOL='heat-trace'</script>

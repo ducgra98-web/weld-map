@@ -3833,7 +3833,7 @@ VIEWS.nest = function () {
   <div class="card"><div class="row">Stock sizes (W×L, one per line)<textarea id="stk" rows="3" style="width:160px">${S.stock.map(s => s.join('x')).join('\n')}</textarea>
   Kerf <input type="number" id="kerf" value="${S.kerf}" step="0.5"> Spacing <input type="number" id="spc" value="${S.spacing}"> Edge margin <input type="number" id="edg" value="${S.edge}">
   <label><input type="checkbox" id="rot" ${S.allowRotate ? 'checked' : ''}> allow 90° rotation</label>
-  <label><input type="checkbox" id="napp"> approved plates only</label><button class="pri" onclick="UI.runNest()">Run nesting</button>${N ? '<button onclick="EXP.nestDXF()">DXF</button><button onclick="EXP.nestPDF()">PDF</button>' : ''}</div>
+  <label><input type="checkbox" id="napp" ${S.nestApp ? 'checked' : ''}> approved plates only</label><button class="pri" onclick="UI.runNest()">Run nesting</button>${N ? '<button onclick="EXP.nestDXF()">DXF</button><button onclick="EXP.nestPDF()">PDF</button>' : ''}</div>
   <details><summary class="small">Grain direction — plates that must not be rotated (${allPlates().filter(p => p.noRotate).length} set)</summary><div style="columns:6;font-size:12px;margin-top:6px">${allPlates().map(p => `<label style="display:block"><input type="checkbox" ${p.noRotate ? 'checked' : ''} onchange="UI.noRot('${p.item}',this.checked)"> ${esc(p.item)}</label>`).join('')}</div></details>
   <p class="small mute">Manual adjustment: change stock sizes, spacing, rotation or grain flags and re-run. Interactive drag-placement is not provided.</p></div>
   <div id="nestout">${N ? nestHTML(N) : ''}</div>`;
@@ -3842,7 +3842,8 @@ UI.noRot = (item, v) => { const p = allPlates().find(x => x.item === item); p.no
 UI.runNest = function () {
   const S = ST.S; S.stock = $('#stk').value.split(/\n+/).map(l => l.split(/[x×*, ]+/).map(Number)).filter(a => a.length === 2 && a[0] > 0 && a[1] > 0);
   S.kerf = +$('#kerf').value; S.spacing = +$('#spc').value; S.edge = +$('#edg').value; S.allowRotate = $('#rot').checked;
-  const ps = unitPlates().filter(p => !$('#napp').checked || p.status === 'APPROVED');
+  S.nestApp = !!$('#napp').checked; // lưu cùng dự án: Heat Trace dùng lại đúng lựa chọn này
+  const ps = unitPlates().filter(p => !S.nestApp || p.status === 'APPROVED');
   ST.nest = SPC.nest(ps, S); VIEWS.nest();
 };
 function nestHTML(N) {
@@ -4369,7 +4370,20 @@ Object.keys(VIEWS).forEach(k => { const f = VIEWS[k]; VIEWS[k] = function () { c
 
 /* ======================= persistence (IndexedDB) ======================= */
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open('steel-plate-tool', 1); r.onupgradeneeded = () => r.result.createObjectStore('projects'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
-function snapshot(withFiles) { return { v: 2, name: ST.name, files: ST.files, pages: withFiles ? ST.pages : ST.pages.map(p => { const q = Object.assign({}, p); delete q._lines; delete q._linesN; delete q._objW; q.segsDropped = (p.segs || []).length || p.segsDropped || 0; q.segs = []; return q; }), plates: ST.plates, dxfPlates: ST.dxfPlates, S: ST.S, log: ST.log.slice(-200), approver: ST.approver, bytes: withFiles ? FILEBYTES : undefined, savedAt: new Date().toISOString() }; }
+/* Kết quả nesting ghi kèm file dự án để Heat Trace lấy heat theo từng tấm, từng cây mà không phải xuất file riêng.
+   Tính lại lúc lưu từ đúng danh sách và cài đặt đang có (khổ tấm, kerf, Unit, chỉ tấm đã duyệt, dài cây theo MR). */
+function nestOut() {
+  try {
+    const S = ST.S, u = UNI.get(), cnt = L => { const m = new Map(); L.forEach(o => { const k = [o.item, o.sheet, o.drawingNo].join('\u0001'), r = m.get(k); if (r) r.n++; else m.set(k, Object.assign({ n: 1 }, o)); }); return [...m.values()]; };
+    const N = SPC.nest(unitPlates().filter(p => !S.nestApp || p.status === 'APPROVED'), S), er = [];
+    const plates = N.filter(g => { if (g.error) er.push({ key: g.key, error: g.error, parts: g.parts }); return !g.error; }).map(g => { if (g.oversize.length) er.push({ key: g.key, error: 'quá khổ tấm', parts: g.oversize }); return { key: g.key, material: g.material || '', thk: g.thk, stockW: g.stockW, stockH: g.stockH, util: g.util, oversize: g.oversize, sheets: g.sheets.map((sh, i) => ({ no: i + 1, items: cnt(sh.map(q => ({ item: q.p.item, sheet: q.p.sheet || '', drawingNo: q.p.drawingNo || '', L: q.p.calc.L, W: q.p.calc.W }))) })) }; });
+    let profiles = [];
+    if (ST.A && window.PRF) { const R = prfRows(), by = new Map(R.map(r => [r.item, r])); PRF.plan(R, PRFS()).forEach(g => { if (g.error) { er.push({ key: g.key, error: g.error, parts: g.rows.map(r => r.item) }); return; } profiles.push({ key: g.key, size: g.desc, desc: g.desc, material: g.material || '', stockL: g.stockL, util: g.util, bars: g.bars.map((b, i) => ({ no: i + 1, L: b.L, items: cnt(b.cuts.map(c => { const r = by.get(c.item) || {}; return { item: c.item, sheet: r.sheet || '', drawingNo: r.drawingNo || '', len: c.len }; })) })) }); }); }
+    if (!plates.length && !profiles.length) return undefined;
+    return { format: 'SPC-NESTING-WELDMAP', v: 2, exported: new Date().toISOString(), settings: { kerf: S.kerf, spacing: S.spacing, edge: S.edge, approvedOnly: !!S.nestApp }, unit: u ? { n: u.n, k: UNI.k(), txt: UNI.txt() } : undefined, plates, profiles, errors: er };
+  } catch (e) { console.warn('nestOut', e); return undefined; }
+}
+function snapshot(withFiles) { return { v: 2, name: ST.name, files: ST.files, pages: withFiles ? ST.pages : ST.pages.map(p => { const q = Object.assign({}, p); delete q._lines; delete q._linesN; delete q._objW; q.segsDropped = (p.segs || []).length || p.segsDropped || 0; q.segs = []; return q; }), plates: ST.plates, dxfPlates: ST.dxfPlates, S: ST.S, log: ST.log.slice(-200), approver: ST.approver, nest: nestOut(), bytes: withFiles ? FILEBYTES : undefined, savedAt: new Date().toISOString() }; }
 UI.saveProject = async function () {
   const nm = await dlg('Project name (saved in this browser)', true, ST.name); if (!nm) return; ST.name = nm;
   try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('projects', 'readwrite'); tx.objectStore('projects').put(snapshot(true), nm); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); toast('Saved locally in this browser: ' + nm); renderNav(); }
