@@ -7,7 +7,7 @@
    bottom-left of the page box). One primitive generator is used for the
    screen overlay (SVG) and the exported PDF (pdf-lib), so both align.
    ========================================================================== */
-const APP_VERSION='2.56.0';
+const APP_VERSION='2.56.1';
 const EMBED_PDF_B64='';
 const PROPOSED=[];
 const EMBED_NAME='JEN-AEC-TP-DFS-0001_0_RADIATOR COOLER BASE DRAWING AM60-7HA.03.pdf';
@@ -112,9 +112,9 @@ function autosave(){try{const o={...S,savedAt:new Date().toISOString()};let j=JS
 function b64ToBytes(b64){const bin=atob(b64);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
 function bytesToB64(u8){let s='';const CH=0x8000;for(let i=0;i<u8.length;i+=CH)s+=String.fromCharCode.apply(null,u8.subarray(i,i+CH));return btoa(s)}
 let workerReady=false;
-function setupPdfJs(){
+function setupPdfJs(){/* đưa byte gốc: chuỗi atob() làm hỏng ký tự >= 0x80 trong pdf.js, font nhúng không nạp được, chữ thành ô vuông */
   if(!window.pdfjsLib)return false;if(workerReady)return true;
-  try{const url=URL.createObjectURL(new Blob([atob(window.__PDF_WORKER_B64__||'')],{type:'text/javascript'}));pdfjsLib.GlobalWorkerOptions.workerSrc=url;workerReady=true}catch(e){console.error(e);return false}
+  try{const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(window.__PDF_WORKER_B64__||''),c=>c.charCodeAt(0))],{type:'text/javascript'}));pdfjsLib.GlobalWorkerOptions.workerSrc=url;workerReady=true}catch(e){console.error(e);return false}
   return true;
 }
 async function loadPdfBytes(bytes,fileName){
