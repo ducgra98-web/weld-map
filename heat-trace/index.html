@@ -1159,89 +1159,46 @@ function mrCurJobs(G){const cp=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]
     if(keys.size)return {from:from.filter(([k,v])=>[...keys].some(x=>mrJobKeysIn(v).includes(x)||cp(v).includes(cp(x)))),keys};
     if(tier===tiers[0]&&from.length)MRK.unmatched=from}
   return {from:[],keys:new Set()}}
-async function kjReadBuf(f){
-  if(f.local&&f.data&&!f.remote&&!f.newer)return await f.data.arrayBuffer();
-  const c=kjCfg();if(!c)throw new Error('File này nằm trên Kho Job chung, nhưng Kho Job chung đang tắt trên máy này');
-  const path=f.path||('jobs/'+f.job+'/'+f.tool+'/'+f.id+'.'+(f.ext||'xlsx'));let r;
-  if(c.token)r=await fetch((c.api||'https://api.github.com')+'/repos/'+c.repo+'/contents/'+path.split('/').map(encodeURIComponent).join('/'),{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw+json'}});
-  else r=await fetch((c.raw||'https://raw.githubusercontent.com')+'/'+c.repo+'/HEAD/'+path+'?t='+Date.now(),{cache:'no-store'});
-  if(!r.ok)throw new Error('Không tải được '+f.name+' ('+r.status+')');return await r.arrayBuffer()}
 async function mrKhoPick(){
   const w=ask('📊 Lấy MR từ Kho Job','<div class="muted">Đang đọc Kho Job…</div>',[{label:'Mở file Excel từ máy…',value:'local'},{label:'Đóng',value:null}],true);
   const dlg=document.querySelector('.modal:last-child'),box=dlg.querySelector('.db');
   await mrScan();const b=MRN.best,fs=(b?[b]:[]).concat(MRN.others);mrBar();
   box.innerHTML=(MRN.msg?`<div class="warn small">${esc(MRN.msg)}</div>`:'')+(fs.length
-    ?`<div class="small muted" style="margin-bottom:6px">Xếp theo ngày của báo cáo, mới nhất ở trên. Công cụ đọc sheet <b>Main input</b>, lấy các dòng nhập kho có Heat No, chia theo cột <b>JOB NO</b>, rồi hỏi lấy Job nào.</div><div class="kj-job"><b>📊 MR</b><div>${fs.map((x,i)=>`<button class="kj-f" data-k="${esc(x.k)}">${esc(x.name)} · <b>${x.rd?'ngày '+mrnD(x.rd):'không rõ ngày'}</b>${i?'':' <span class="tag">Mới nhất</span>'}<span class="muted small"> · lưu ${x.saved?new Date(x.saved).toLocaleString('vi-VN'):'?'}${x.f.size?' · '+(x.f.size>1048576?(x.f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(x.f.size/1024))+' KB'):''}${x.f.local?'':' · ☁'}</span></button>`).join('')}</div></div>`
+    ?`<div class="small muted" style="margin-bottom:6px">Xếp theo ngày của báo cáo, mới nhất ở trên. Công cụ đọc sheet <b>Main input</b>, lấy các dòng nhập kho có Heat No, chia theo cột <b>JOB NO</b>, rồi hỏi lấy Job nào.</div><div class="kj-job"><b>📊 MR</b><div>${fs.map((x,i)=>`<button class="kj-f" data-k="${esc(x.k)}">${esc(x.name)} · <b>${x.rd?'ngày '+mrnD(x.rd):'không rõ ngày'}</b>${i?'':' <span class="tag">Mới nhất</span>'}<span class="muted small"> · lưu ${x.saved?new Date(x.saved).toLocaleString('vi-VN'):'?'}${x.f?(x.f.size?' · '+(x.f.size>1048576?(x.f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(x.f.size/1024))+' KB'):'')+(x.f.local?'':' · ☁'):' · nhớ trên máy này'}</span></button>`).join('')}</div></div>`
     :'<div class="muted">Kho Job chưa có báo cáo tồn kho. Ở trang chủ, bấm <b>📊 MR</b> để lưu file Excel từ máy vào Kho Job, hoặc bấm <b>Mở file Excel từ máy…</b> bên dưới.</div>')
     +(MRN.skipped.length?`<div class="small muted" style="margin-top:6px">Không phải báo cáo tồn kho (không có sheet Main input): ${MRN.skipped.map(f=>`<b>${esc(f.name)}</b>`).join(', ')}. Biên bản MRIR lẻ thì dùng nút <b>Nhập MR / MRIR</b>.</div>`:'');
   box.onclick=async e=>{const t=e.target.closest('.kj-f');if(!t)return;const x=fs.find(q=>q.k===t.dataset.k);box.querySelectorAll('.kj-f').forEach(q=>q.disabled=true);t.textContent='Đang tải '+x.name+'…';
     try{const r=await mrnOpen(x);dlg.__close(null);await mrKhoChoose(r.G,r,r.sheet)}
     catch(err){prog(0,'');toast(err.message||String(err),'err',8000);box.querySelectorAll('.kj-f').forEach(q=>q.disabled=false)}};
   const v=await w;
-  if(v==='local'){const f=await pickFile('.xlsx,.xlsm');if(f)await mrFromBuf(await f.arrayBuffer(),{name:f.name,saved:f.lastModified,k:'local|'+f.name+'|'+f.size+'|'+f.lastModified,src:'máy'})}}
+  if(v==='local'){const f=await pickFile('.xlsx,.xlsm');if(f)await mrFromBuf(await f.arrayBuffer(),{name:f.name,saved:f.lastModified,src:'máy'})}}
+/* file mở từ máy: vẫn cho lấy dù cũ; nếu mới hơn thì phần dùng chung nhớ lại cho cả Steel Cutting và Phiếu xuất */
 async function mrFromBuf(buf,src){prog(.3,'Đang đọc sheet Main input…');await new Promise(r=>setTimeout(r,30));let r;
-  try{r=await mrRead(buf,src);if(!r){const M=mrMainFind(await xlsxReadAll(buf));if(M)r={...src,rd:mrNameDate(src.name)||mrMainDay(M),rdBy:mrNameDate(src.name)?'tên file':'dòng nhập / xuất mới nhất',G:mrMainLots(M),sheet:M.sheet}}}
-  catch(e){prog(0,'');throw new Error('Không đọc được file Excel '+src.name+(/\.xls$/i.test(src.name)?' (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx hoặc .xlsm)':' ('+(e.message||e)+')'))}
+  try{const D=await DocMR.read(buf,src.name);
+    if(D&&D.hdr>=0){r=mrFrom({...D,...src,k:src.src+'|'+src.name+'|'+buf.byteLength});await mrScan({name:src.name,buf,src:src.src})}
+    if(!r){const M=mrMainFind(await xlsxReadAll(buf));if(M)r={...src,k:src.src+'|'+src.name+'|'+buf.byteLength,rd:DocMR.nameDate(src.name),rdBy:DocMR.nameDate(src.name)?'tên file':'',G:mrMainLots(M),sheet:M.sheet}}}
+  catch(e){prog(0,'');throw new Error('Không đọc được file Excel '+src.name+(e.xls?' (file .xls cũ: mở bằng Excel rồi lưu lại dạng .xlsx hoặc .xlsm)':' ('+(e.message||e)+')'))}
   prog(0,'');if(!r)return ask('Lấy MR từ Kho Job',`<p>File <b>${esc(src.name)}</b> không có sheet <b>Main input</b> (hoặc sheet có cột <b>Heat No</b> và <b>JOB NO</b>).</p>`);
   return mrKhoChoose(r.G,{...r,src:src.src||''},r.sheet)}
 /* ================= MR MỚI NHẤT (v1.3) =================
-   Luôn dùng báo cáo tồn kho có ngày mới nhất trong Kho Job: so theo ngày của báo cáo (ngày trong tên file, không có thì
-   ngày nhập / xuất mới nhất trong sheet Main input), không theo ngày lưu; cùng ngày thì lấy file lưu sau.
-   Biên bản MRIR lẻ không có sheet Main input nên không được tính là MR.
+   Chọn MR mới nhất, tải và đọc sheet Main input: phần dùng chung chung/doc-mr.js, cùng một MR với Steel Cutting và Phiếu xuất.
    Có MR mới hơn thì lô của từng Job đang dùng được thay bằng lô trong MR mới. Giữ nguyên: lô nhập từ MRIR / dán tay,
    heat đã chọn tay, lô đã xóa, và Job nào không có trong MR mới. */
 const MRN={best:null,skipped:[],others:[],msg:'',busy:false,p:null};
-const MRN_LS='heattrace-mr1';
-const mrnLoad=()=>{try{return JSON.parse(localStorage.getItem(MRN_LS)||'null')||{}}catch(e){return {}}};
-const mrnStore=o=>{try{localStorage.setItem(MRN_LS,JSON.stringify(o))}catch(e){}};
 const mrnD=t=>t?new Date(t).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
-/* ngày của báo cáo ghi ở tên file (…_18-12-26.xlsm); cách đọc giống Steel Cutting */
-const okDay=t=>t>1577836800000&&t<Date.now()+86400000;
-const mrNameDate=function (name) {
-    let best = 0; const s = String(name || ''), add = (y, m, d) => { y = +y; m = +m; d = +d; if (y < 100) y += 2000; const t = new Date(y, m - 1, d); if (m >= 1 && m <= 12 && t.getDate() === d && okDay(+t)) best = Math.max(best, +t); };
-    s.replace(/(?:^|\D)(20\d\d)[-._ ](\d{1,2})[-._ ](\d{1,2})(?!\d)/g, (m, y, mo, d) => add(y, mo, d)); if (best) return best;
-    s.replace(/(?:^|\D)(\d{1,2})[-._ ](\d{1,2})[-._ ](20\d\d|\d\d)(?!\d)/g, (m, d, mo, y) => add(y, mo, d)); if (best) return best;
-    s.replace(/(?:^|\D)(\d\d)(\d\d)(20\d\d)(?!\d)/g, (m, d, mo, y) => add(y, mo, d)); return best;
-  };
-/* ngày nhập / xuất mới nhất trong Main input */
-function mrMainDay(M){const c=(M.rows[M.hdr]||[]).findIndex(x=>/rec.*iss.*date/i.test(mrT(x)));if(c<0)return 0;let d=0;
-  for(let i=M.hdr+1;i<M.rows.length;i++){const n=+((M.rows[i]||[])[c]);if(!(n>=43831&&n<80000))continue;const u=new Date(Math.round((n-25569)*864e5)),t=+new Date(u.getUTCFullYear(),u.getUTCMonth(),u.getUTCDate());if(okDay(t)&&t>d)d=t}return d}
+const mrNameDate=n=>window.DocMR?DocMR.nameDate(n):0;
 const mrNewer=(a,b)=>!b||(a.rd||0)>(b.rd||0)||((a.rd||0)===(b.rd||0)&&(a.saved||0)>(b.saved||0));
-const mrnKey=f=>f.id+'|'+(f.saved||0);
-/* đọc file → {k,name,saved,rd,rdBy,G,sheet}; null = không phải báo cáo tồn kho */
-async function mrRead(buf,src){
-  if(MRK.cache&&MRK.cache.k===src.k)return MRK.cache;
-  const xs=await xlsxReadAll(buf,n=>/main\s*input/i.test(n));const M=mrMainFind(xs);if(!M)return null;
-  const nd=mrNameDate(src.name),day=nd?0:mrMainDay(M);
-  return MRK.cache={k:src.k,name:src.name,saved:src.saved||0,rd:nd||day,rdBy:nd?'tên file':day?'dòng nhập / xuất mới nhất':'',G:mrMainLots(M),sheet:M.sheet}}
-/* danh sách MR trong Kho Job (chỉ đọc). Kho Job chung là kho riêng tư nên đọc danh sách bằng mã truy cập đã lưu trên máy;
-   file đã bị xóa khỏi kho thì bỏ, file có bản mới hơn thì theo bản mới. */
-async function khoAll(){const jobs=new Map(),files=new Map(),msg=[];const d=await kjIdb();
-  if(d){(await kjAll(d,'jobs')).forEach(j=>jobs.set(j.id,j));(await kjAll(d,'files')).forEach(f=>files.set(f.id,{...f,local:true}))}
-  const c=kjCfg();if(c)try{const r=c.token?await fetch((c.api||'https://api.github.com')+'/repos/'+c.repo+'/contents/index.json',{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw+json'}}):await fetch((c.raw||'https://raw.githubusercontent.com')+'/'+c.repo+'/HEAD/index.json?t='+Date.now(),{cache:'no-store'});
-    if(r.ok){const o=await r.json(),cf=o.files||{};Object.values(o.jobs||{}).forEach(j=>{if(!jobs.has(j.id))jobs.set(j.id,j)});
-      [...files.values()].forEach(f=>{if(!(f.data&&!f.remote)&&!cf[f.id])files.delete(f.id)});
-      Object.values(cf).forEach(f=>{const l=files.get(f.id);if(!l||(!l.dirty&&(f.saved||0)>(l.saved||0)))files.set(f.id,{...f});else l.path=l.path||f.path})}
-    else if(r.status!==404||!files.size)msg.push('Kho Job chung trả lỗi '+r.status+'.')}catch(e){msg.push('Không đọc được Kho Job chung trên GitHub ('+(e.message||e)+').')}
-  return {jobs:[...jobs.values()],files:[...files.values()],msg}}
-/* MR và nesting xem Kho Job cùng lúc thì chỉ đọc danh sách một lần */
-let khoP=null,khoT=0;
-const khoOn=()=>/^https?:/.test(location.protocol)||!!window.__KHO_THU;
-function khoList(fresh){if(!khoP||fresh||Date.now()-khoT>8000){khoT=Date.now();khoP=khoAll()}return khoP}
-async function mrList(){const L=await khoList();return {...L,files:L.files.filter(f=>f.tool==='mr')}}
-/* xem Kho Job có MR nào, file nào mới nhất. Chỉ tải file chưa từng đọc. */
-async function mrScan(){
-  if(MRN.p)return MRN.p;
-  return MRN.p=(async()=>{const c=mrnLoad(),bad=c.bad||{},days=c.days||{};MRN.busy=true;MRN.msg='';
-    try{const L=await mrList();MRK.jobs=L.jobs;const fs=L.files.filter(f=>f.tool==='mr');const got=[],skip=[],fail=[];
-      if(L.msg.length)MRN.msg=L.msg.join(' ');
-      for(const f of fs){const k=mrnKey(f);if(bad[k]){skip.push(f);continue}
-        if(!days[k]){let r;try{r=/\.xls$/i.test(f.name||'')?null:await mrRead(MRK.cache&&MRK.cache.k===k?null:await kjReadBuf(f),{name:f.name,saved:f.saved,k})}catch(e){fail.push(f);MRN.msg+=(MRN.msg?' ':'')+'Chưa đọc được '+f.name+' ('+(e.message||e)+').';continue}
-          if(!r){bad[k]=1;skip.push(f);continue}days[k]={rd:r.rd,by:r.rdBy}}
-        got.push({f,k,name:f.name,saved:f.saved||0,rd:days[k].rd,rdBy:days[k].by})}
-      const live=new Set(fs.map(mrnKey));if(!L.msg.length){[bad,days].forEach(o=>Object.keys(o).forEach(k=>{if(!live.has(k))delete o[k]}))}
-      mrnStore({bad,days});got.sort((a,b)=>mrNewer(a,b)?-1:1);
-      MRN.best=got[0]||null;MRN.others=got.slice(1);MRN.skipped=skip;MRN.fail=fail;MRN.none=!fs.length&&!L.msg.length}
+/* bảng dòng chung → các lô có heat, chia theo Job */
+function mrFrom(D){if(MRK.cache&&MRK.cache.k===D.k)return MRK.cache;const M=mrMainFind([{name:D.sheet,rows:DocMR.asText(D.rows)}]);if(!M)return null;
+  return MRK.cache={...DocMR.lite(D),f:null,G:mrMainLots(M),sheet:M.sheet}}
+const khoOn=()=>!!window.DocMR&&(/^https?:/.test(location.protocol)||!!window.__KHO_THU);
+const khoList=fresh=>DocMR.list(fresh);
+/* xem MR nào mới nhất. extra: file mở từ máy {name,buf,src} */
+async function mrScan(extra){
+  if(MRN.p&&!extra)return MRN.p;
+  return MRN.p=(async()=>{MRN.busy=true;MRN.msg='';
+    try{const R=await DocMR.best({extra});MRK.jobs=R.jobs;MRN.msg=R.msg;MRN.best=R.best?DocMR.lite(R.best):null;MRN.others=R.all.filter(m=>m!==R.best).map(DocMR.lite);
+      MRN.skipped=R.skipped;MRN.fail=R.unread;MRN.none=R.none;MRN.gone=R.gone;MRN.away=R.away}
     catch(e){MRN.msg='Chưa đọc được Kho Job: '+(e.message||e)}
     MRN.busy=false;MRN.p=null;return MRN})()}
 /* ---------- MR đang dùng cho từng Job ---------- */
@@ -1273,7 +1230,7 @@ function mrSwap(jobs,r,all){const T=trEnsure(),by=mrBy(),R={k:r.k,file:r.name,rd
 /* tự chạy khi mở tool và khi nạp Weld Map */
 const mrAuto=()=>MRN.q=(MRN.q||Promise.resolve()).then(mrAutoRun).catch(e=>console.error(e));
 async function mrAutoRun(){
-  mrBar();if(!khoOn()){MRN.msg='Tool đang mở từ file trên máy nên không thấy Kho Job.';return mrBar()}
+  mrBar();if(!khoOn()){MRN.msg=window.DocMR?'Tool đang mở từ file trên máy nên không thấy Kho Job.':'Chưa tải được phần đọc MR dùng chung, mở tool từ trang chủ Weld Map.';return mrBar()}
   await mrScan();HT.kho=(await khoList()).files;const b=MRN.best;if(!b)return mrBar();
   try{const by=mrBy();const jobs=mrKhoJobs().filter(j=>{const u=by[j];return u.k!==b.k&&mrNewer(b,u)&&u.over!==b.k&&u.miss!==b.k});
     MRN.noJob=null;const J=wmJob(),KJ=mrKhoJobs(),K=S.trace.mrKho||{};
@@ -1289,7 +1246,7 @@ async function mrAutoRun(){
   mrBar()}
 /* bấm nút: lấy lô của Job k từ MR mới nhất */
 async function mrTake(k){if(!MRN.best)await mrScan();if(!MRN.best)return toast('Kho Job chưa có MR','warn');const r=await mrnOpen(MRN.best);if(r&&mrnFill(r,k)){S.trace.jobOk=HT.wmFile+'|'+k;save()}mrBar();nsAuto()}
-async function mrnOpen(b){prog(.3,'Đang đọc MR '+b.name+'…');await new Promise(r=>setTimeout(r,30));try{return await mrRead(MRK.cache&&MRK.cache.k===b.k?null:await kjReadBuf(b.f),{name:b.name,saved:b.saved,k:b.k})}finally{prog(0,'')}}
+async function mrnOpen(b){prog(.3,'Đang đọc MR '+b.name+'…');await new Promise(r=>setTimeout(r,30));try{const D=MRK.cache&&MRK.cache.k===b.k?null:await DocMR.open(b),r=D?mrFrom(D):MRK.cache&&MRK.cache.k===b.k?MRK.cache:null;if(!r)throw new Error('không thấy cột Heat No, Description, Q.TY, Job No trong sheet Main input');return r}finally{prog(0,'')}}
 /* Job của file Weld Map đang mở. Bằng chứng: tên Job (AL) trong Kho Job chứa file, số AL trong tên file; Job đặt tên theo JEN thì
    tìm AL qua các file ghi cả AL và JEN trong Kho Job. Hai bằng chứng khác nhau thì KHÔNG tự lấy, để người dùng chọn. */
 const alOf=s=>{const m=String(s||'').toUpperCase().match(/(?:^|[^A-Z])AL[\s_.-]*(\d{4,5})(?!\d)/);return m?'AL-'+m[1]:''};
@@ -1320,9 +1277,9 @@ function mrBar(){const el=$('mrBar');if(!el)return;const w=s=>`<div class="warn"
   const dt=u=>u.rd?`<b>ngày ${mrnD(u.rd)}</b>`:'<b>không rõ ngày</b>';
   mrKhoJobs().forEach(j=>{const u=by[j],k=u.file+'|'+u.rd+'|'+(u.k||'');if(!grp.has(k))grp.set(k,{u,jobs:[]});grp.get(k).jobs.push(j)});
   grp.forEach(({u,jobs})=>{const old=b&&b.k!==u.k&&mrNewer(b,u);const top=b&&b.k===u.k&&!(MRN.fail||[]).length;
-    o.push(`<div>📊 MR đang dùng: <b>${esc(u.file)}</b> · <span title="Ngày báo cáo lấy theo ${esc(u.rdBy||'?')}">${dt(u)}</span> · Job <b>${esc(jobs.join(', '))}</b>${top?' <span class="tag">mới nhất trong Kho Job</span>':u.src==='máy'?' <span class="muted">(mở từ máy)</span>':''}</div>`);
-    if(old)o.push(w(u.miss===b.k?`MR mới nhất <b>${esc(b.name)}</b> (${mrnD(b.rd)}) không có dòng heat nào của Job ${esc(jobs.join(', '))}, nên vẫn giữ lô từ MR ở trên.`:`Kho Job có MR mới hơn: <b>${esc(b.name)}</b> (${mrnD(b.rd)}). Bạn đã chọn tay MR ở trên. <button class="sm" data-mrgo="1">Dùng MR mới nhất</button>`))});
-  if(!grp.size)o.push(b?`<div>📊 MR mới nhất trong Kho Job: <b>${esc(b.name)}</b> · ${dt(b)}. ${S.mr.length?'Danh sách đang dùng lô nhập tay / MRIR.':S.bom.length?(J.key||J.err?'':'Chưa biết Job của file Weld Map này (tên Job, tên file đều không có số AL).'):'Mở file Weld Map trong Kho Job thì tool tự lấy lô của Job đó.'} Hoặc bấm <b>Lấy MR từ Kho Job</b> để chọn Job.</div>`:MRN.busy?'<div class="muted">Đang xem Kho Job có MR nào mới…</div>':MRN.none?w('Kho Job chưa có file MR.'):'');
+    o.push(`<div>📊 MR đang dùng: <b>${esc(u.file)}</b> · <span title="Ngày báo cáo lấy theo ${esc(u.rdBy||'?')}">${dt(u)}</span> · Job <b>${esc(jobs.join(', '))}</b>${top?` <span class="tag">mới nhất${b.f?' trong Kho Job':''}</span>`+(b.f?'':u.src==='Kho Job'?' <span class="muted">(không còn trong Kho Job, dùng bản đã nhớ trên máy)</span>':` <span class="muted">(${esc(u.src==='máy'?'mở từ máy':u.src)})</span>`):u.src!=='Kho Job'&&u.src?` <span class="muted">(${esc(u.src==='máy'?'mở từ máy':u.src)})</span>`:''}</div>`);
+    if(old)o.push(w(u.miss===b.k?`MR mới nhất <b>${esc(b.name)}</b> (${mrnD(b.rd)}) không có dòng heat nào của Job ${esc(jobs.join(', '))}, nên vẫn giữ lô từ MR ở trên.`:`Có MR mới hơn: <b>${esc(b.name)}</b> (${mrnD(b.rd)}). Bạn đã chọn tay MR ở trên. <button class="sm" data-mrgo="1">Dùng MR mới nhất</button>`))});
+  if(!grp.size)o.push(b?`<div>📊 MR mới nhất${b.f?' trong Kho Job':''}: <b>${esc(b.name)}</b> · ${dt(b)}. ${S.mr.length?'Danh sách đang dùng lô nhập tay / MRIR.':S.bom.length?(J.key||J.err?'':'Chưa biết Job của file Weld Map này (tên Job, tên file đều không có số AL).'):'Mở file Weld Map trong Kho Job thì tool tự lấy lô của Job đó.'} Hoặc bấm <b>Lấy MR từ Kho Job</b> để chọn Job.</div>`:MRN.busy?'<div class="muted">Đang xem Kho Job có MR nào mới…</div>':MRN.none?w('Kho Job chưa có file MR.'):'');
   MRN.bad='';const red=(x,b)=>{MRN.bad=(MRN.bad?MRN.bad+'<br>':'')+x;o.push(`<div class="err">⚠ ${x} ${b||''}</div>`)},btn=(k,t)=>`<button class="sm" data-mrsw="${esc(k)}">${t||'Lấy lô của Job '+esc(k)}</button>`;
   if(S.bom.length){
     if(J.err&&jobOkd())o.push(`<div class="muted">Bạn đã chọn Job <b>${esc(KJ.join(', '))}</b> cho file này.</div>`);
@@ -1337,6 +1294,7 @@ function mrBar(){const el=$('mrBar');if(!el)return;const w=s=>`<div class="warn"
     if(N.jobs.length)o.push(`<div style="background:var(--sel);border-radius:5px;padding:5px 8px;margin-top:4px">Đã tự chuyển Job <b>${esc(N.jobs.join(', '))}</b> từ MR ${esc(fr)} sang <b>ngày ${mrnD(N.rd)}</b>: ${N.add} lô mới, ${N.del} lô không còn, ${N.qty} lô đổi số lượng${N.picks?`, giữ ${N.picks} heat đã chọn tay`:''}${N.dels?`, ${N.dels} lô bạn đã xóa vẫn bỏ`:''}.${N.items&&N.items.length?` Item đổi heat: ${esc(N.items.slice(0,15).join(', '))}${N.items.length>15?` và ${N.items.length-15} item khác`:''}.`:''} <button class="sm" data-mrok="1">Đã xem</button></div>`)}
   const gone=S.mr.filter(l=>l.gone);if(gone.length){const its=Object.entries(S.trace.manual).filter(([k,id])=>gone.some(l=>l.id===id)).map(([k,id])=>`${k.split('|')[0]} (heat ${gone.find(l=>l.id===id).heat})`);if(its.length)o.push(w(`Heat bạn đã chọn tay không còn trong MR mới, tool vẫn giữ để bạn xem lại: item <b>${esc(its.join(', '))}</b>.`))}
   if(MRN.skipped.length)o.push(`<div class="muted">Bỏ qua ${MRN.skipped.map(f=>`<b>${esc(f.name)}</b>`).join(', ')} trong Kho Job vì không phải báo cáo tồn kho (không có sheet Main input).</div>`);
+  if(MRN.away)o.push(w('MR mới nhất ở trên không nằm trong Kho Job. <button class="sm" data-mrback="1">Dùng MR trong Kho Job</button>'));
   if(MRN.msg)o.push(w(esc(MRN.msg)));el.innerHTML=o.join('')}
 /* ================= NESTING TỰ NHẬN TỪ KHO JOB (v1.3) =================
    Nạp Weld Map xong thì tìm file Steel Cutting của đúng Job trong Kho Job, đúng số bản vẽ và có tấm khớp BOM.
@@ -1375,7 +1333,7 @@ async function nsRead(f){const k=f.id+'|'+(f.saved||0);if(NS.cache.has(k))return
 const nsPlates=o=>(o.plates||[]).concat(o.dxfPlates||[]).filter(p=>p&&p.calc&&p.calc.L&&p.calc.W);
 const nsAuto=()=>MRN.q=(MRN.q||Promise.resolve()).then(nsRun).catch(e=>{console.error(e);NS.busy=false;NS.msg='Chưa đọc được file nesting trong Kho Job ('+(e.message||e)+').';nsBar()});
 async function nsRun(){NS.msg='';if(NS.dropFor!==nsDw())NS.drop='';NS.c=[];NS.far=[];NS.scan=null;if(!S.bom.length||!khoOn())return nsBar();
-  NS.busy=true;nsBar();const L=await khoList();HT.kho=L.files;MRK.jobs=L.jobs;const T=trEnsure(),D=nsDw(),J=wmJob(),jn=new Map(L.jobs.map(j=>[j.id,j.name]));if(L.msg.length)NS.msg=L.msg.join(' ');
+  NS.busy=true;nsBar();const L=await khoList();HT.kho=L.files;MRK.jobs=L.jobs;const T=trEnsure(),D=nsDw(),J=wmJob(),jn=new Map(L.jobs.map(j=>[j.id,j.name]));if(L.err)NS.msg=L.err+'.';
   const all=L.files.filter(f=>f.tool==='steel-cutting').sort((a,b)=>(b.saved||0)-(a.saved||0)),mine=f=>(HT.kjJobId&&f.job===HT.kjJobId)||(J.key&&(alOf(jn.get(f.job))||alOf(f.name))===J.key);
   const look=async fs=>{const out=[];for(const f of fs){let r;try{r=await nsRead(f)}catch(e){NS.msg+=(NS.msg?' ':'')+'Chưa đọc được '+f.name+' ('+(e.message||e)+').';continue}const c=nsCover(r.pl);out.push({...r,...c,job:jn.get(f.job)||''})}return out};
   const A=await look(all.filter(mine));NS.scan=A;const ok=A.filter(r=>r.n>0);NS.c=ok;
@@ -1595,7 +1553,7 @@ function init(){restore();trEnsure();
   $('mrTbl').addEventListener('click',e=>{const d=e.target.dataset&&e.target.dataset.mdel;if(d==null)return;const l=S.mr[+d];if(l&&l.src==='kho'&&!l.gone){const T=trEnsure();T.mrDel=(T.mrDel||[]).concat(mrLotKey(l))}S.mr.splice(+d,1);refreshAll()});
   $('wmDwg').addEventListener('change',e=>{const k=e.target.dataset.dw,m=e.target.dataset.wmk;if(k){S.drawing[k]=e.target.value.trim();if(k==='no'){delete S.drawing._noGuess;setTimeout(()=>{mrAuto();nsAuto()},0)}}if(m)S.weldMap[m]=e.target.value.trim();refreshAll()});
   $('infoF').addEventListener('change',e=>{const k=e.target.dataset.tr;if(!k)return;trEnsure()[k]=e.target.value.trim();refreshAll();if(k==='jobNo'&&!S.mr.length)mrAuto()});
-  $('mrBar').addEventListener('click',async e=>{const d=e.target.dataset||{};if(d.mrok){S.trace.mrNote=null;save();mrBar()}if(d.mrgo){Object.values(mrBy()).forEach(u=>u.over='');mrAuto()}if(d.mrswok){S.trace.mrSw=null;save();mrBar()}if(d.mrjok){S.trace.jobOk=HT.wmFile+'|'+mrKhoJobs().join();save();mrBar();nsAuto()}if(d.mrsw)MRN.q=(MRN.q||Promise.resolve()).then(()=>mrTake(d.mrsw)).catch(x=>toast(x.message||String(x),'err',8000))});
+  $('mrBar').addEventListener('click',async e=>{const d=e.target.dataset||{};if(d.mrok){S.trace.mrNote=null;save();mrBar()}if(d.mrgo){Object.values(mrBy()).forEach(u=>u.over='');mrAuto()}if(d.mrback){await DocMR.forget();MRK.cache=null;await mrScan();const js=mrKhoJobs();if(MRN.best&&js.length){const R=mrSwap(js,await mrnOpen(MRN.best));S.trace.mrNote=R;refreshAll()}mrBar()}if(d.mrswok){S.trace.mrSw=null;save();mrBar()}if(d.mrjok){S.trace.jobOk=HT.wmFile+'|'+mrKhoJobs().join();save();mrBar();nsAuto()}if(d.mrsw)MRN.q=(MRN.q||Promise.resolve()).then(()=>mrTake(d.mrsw)).catch(x=>toast(x.message||String(x),'err',8000))});
   $('mode').onchange=e=>{trEnsure().mode=e.target.value;refreshAll()};
   $('plU').onchange=e=>{trEnsure().plUse=Math.min(100,Math.max(1,trNum(e.target.value)||100));refreshAll()};
   $('lenU').onchange=e=>{trEnsure().lenUse=Math.min(100,Math.max(1,trNum(e.target.value)||100));refreshAll()};
@@ -1613,6 +1571,7 @@ function init(){restore();trEnsure();
 window.addEventListener('DOMContentLoaded',()=>{try{init()}catch(e){console.error(e);toast('Lỗi khởi động: '+e.message,'err',9000)}});
 </script>
 <script>window.__BVC_TOOL='heat-trace'</script>
+<script src="../chung/doc-mr.js?v=MRV"></script>
 <script src="../chung/doc-ban-ve.js?v=15647c7f"></script>
 <script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
 </body></html>
