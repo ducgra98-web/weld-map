@@ -9,7 +9,7 @@ async function aSheetDel(s){s=+s;const ws=sortWelds(S.welds.filter(w=>w.sheet===
   if(x&&s===nPages()){ /* khung thêm ở cuối: xóa hẳn */
     if(!await confirmBox('Xóa khung thêm',`Xóa hẳn <b>tờ ${s}</b> (${esc(x.name||('Khung thêm – mẫu tờ '+x.tpl))})?<br>Nét CAD, bảng Weld Map và khung tên của tờ này cũng bị xóa. Có thể Ctrl+Z.`,'Xóa',true))return;
     if(typeof cadModel!=='undefined'&&cadModel&&typeof cadModelFlush==='function')cadModelFlush();
-    pushUndo();S.extraSheets=(S.extraSheets||[]).filter(e=>+e.s!==s);if(S.cad)delete S.cad[s];if(S.tables)delete S.tables[s];if(S.titleBlocks)delete S.titleBlocks[s];
+    pushUndoAll('sheet',s);S.extraSheets=(S.extraSheets||[]).filter(e=>+e.s!==s);if(S.cad)delete S.cad[s];if(S.tables)delete S.tables[s];if(S.titleBlocks)delete S.titleBlocks[s];
     S.delSheets=(S.delSheets||[]).map(Number).filter(v=>v!==s);
     if(typeof cadModel!=='undefined'&&cadModel&&typeof cadModelBuild==='function'){await cadModelBuild();vp1=cadModel.vp;layoutPage()}
     if(curSheet===s||curSheet>nPages())await gotoSheet(liveSheets()[0]||1,true);
