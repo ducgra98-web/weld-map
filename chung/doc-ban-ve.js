@@ -116,15 +116,20 @@
   const tx = (st, mode, fn) => db().then(d => new Promise((ok, no) => { const t = d.transaction(st, mode), q = fn(t.objectStore(st)); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }));
   const all = st => tx(st, 'readonly', s => s.getAll()).then(x => x || []).catch(() => []);
   const one = (st, k) => tx(st, 'readonly', s => s.get(k)).catch(() => null);
+  /* Bản vẽ spool GE của Piping WM mỗi lần nạp vài chục tệp nên để riêng nhóm (grp), không đẩy bản vẽ của công cụ khác ra khỏi kho. */
+  const GRP = { n: 400, b: 400 * 1048576 }; let swT = null;
+  async function sweep() {
+    const L = (await all('pdf')).sort((a, b) => b.at - a.at), c = {};
+    for (const r of L) { const g = r.grp || '', o = c[g] = c[g] || { n: 0, b: 0 }; o.b += r.size || 0; if (o.n++ && (o.n > (g ? GRP.n : KEEP) || o.b > (g ? GRP.b : MAXB))) await forget(r.hash); }
+  }
   /** Nhớ một bản vẽ vừa nạp: để công cụ khác mở lại mà không phải chọn tệp. */
   async function remember(buf, name, info) {
     const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf), hash = await sha(u), old = await one('pdf', hash);
     const rec = Object.assign({ hash, name, rev: revOf(name), dwg: dwgOf(name), job: localStorage.getItem('fabtools-curjob') || '', by: {} }, old || {}, { at: Date.now(), size: u.length }); if (name) rec.name = name;
+    if (info && info.grp && !old) rec.grp = info.grp; else if (rec.grp && info && info.tool && info.tool !== rec.grp) delete rec.grp;
     if (info && info.job) rec.job = info.job; if (info && info.tool) rec.by = Object.assign({}, rec.by, { [info.tool]: Date.now() }); if (!rec.data) rec.data = new Blob([u], { type: 'application/pdf' });
     await tx('pdf', 'readwrite', s => s.put(rec));
-    const L = (await all('pdf')).sort((a, b) => b.at - a.at); let sum = 0;
-    for (let i = 0; i < L.length; i++) { sum += L[i].size || 0; if (i && (i >= KEEP || sum > MAXB)) { await tx('pdf', 'readwrite', s => s.delete(L[i].hash)); await tx('bom', 'readwrite', s => s.delete(L[i].hash)); } }
-    return rec;
+    if (rec.grp) { clearTimeout(swT); swT = setTimeout(() => sweep().catch(() => { }), 1500); } else await sweep(); return rec;
   }
   async function forget(hash) { await tx('pdf', 'readwrite', s => s.delete(hash)); await tx('bom', 'readwrite', s => s.delete(hash)); }
   /** Bảng vật tư của một bản vẽ: đọc một lần, lần sau lấy lại. Lõi đọc AFC đổi thì đọc lại. */

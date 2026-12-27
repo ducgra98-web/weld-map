@@ -1413,7 +1413,7 @@ async function mrKhoChoose(G,src,sheet){
   refreshAll();toast(`Đã lấy ${lots.length} lô, ${heats} heat no của Job ${v.keys.join(', ')} từ ${src.name}${unk?` · ${unk} lô chưa nhận ra quy cách (phụ kiện, bu lông…)`:''}`,'ok',8000)}
 </script>
 <script>/* ================= HEAT TRACE – giao diện ================= */
-const HT_VERSION='1.3.1';
+const HT_VERSION='1.4.0';
 let S={drawing:{no:'',rev:'',title:'',pages:1},weldMap:{},bom:[],welds:[],profiles:[],pipes:[],delSheets:[],extraSheets:[],mr:[],trace:null};
 const HT={wm:null,wmSrc:'',plate:null,plateSrc:'',nestErr:[]};
 const $=id=>document.getElementById(id);
@@ -1571,7 +1571,7 @@ function init(){restore();trEnsure();
 window.addEventListener('DOMContentLoaded',()=>{try{init()}catch(e){console.error(e);toast('Lỗi khởi động: '+e.message,'err',9000)}});
 </script>
 <script>window.__BVC_TOOL='heat-trace'</script>
-<script src="../chung/doc-mr.js?v=MRV"></script>
-<script src="../chung/doc-ban-ve.js?v=15647c7f"></script>
-<script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
+<script src="../chung/doc-mr.js?v=ac807cf6"></script>
+<script src="../chung/doc-ban-ve.js?v=288dfb10"></script>
+<script src="../chung/ban-ve-chung.js?v=b3d2eb1e"></script>
 </body></html>

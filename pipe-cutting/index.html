@@ -401,7 +401,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 </head>
 <body>
 <header>
-  <div class="brand">▦ PIPE CUTTING TOOL<small>v1.1.1 · HTML</small></div>
+  <div class="brand">▦ PIPE CUTTING TOOL<small>v1.2.0 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>AFC PIPING ISO</b> → ĐẦU RA: <b>EXCEL CUTTING (THEO TEMPLATE) + CUTTING PLAN</b></div>
   <div class="act">
     <button id="hSave">Lưu dự án</button><button id="hOpen">Mở dự án</button><button id="hHelp">Hướng dẫn</button>
@@ -796,7 +796,7 @@ function bomPipeCheck(dr){
 async function importPdf(file){
   const lib=await loadPdfjs();
   const buf=new Uint8Array(await file.arrayBuffer());
-  FILEBYTES[file.name]=buf.slice(0);
+  FILEBYTES[file.name]=buf.slice(0); if(window.BanVeChung) BanVeChung.keep(file.name,buf.slice(0));
   const doc=await lib.getDocument({data:buf}).promise;
   DOCS[file.name]=doc;
   const revM=file.name.match(/rev\.?\s*([0-9A-Z]+)/i);
@@ -2825,7 +2825,7 @@ $('#inProj').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; i
     if(S.drawings.some(d=>d.pieces.length)&&!await ask('Mở dự án',`Mở <b>${esc(f.name)}</b>?<br>Bản vẽ trùng số sẽ được thay bằng dữ liệu trong file dự án; bản vẽ khác được giữ lại.`,'Mở')) return;
     loadProject(obj); eSheets=null;
     let nb=0,nw=0; for(const d of S.drawings){ if(applyBuiltin(d)) nb++; if(WM_BUILTIN[d.number]&&(!d.wm||(!d.wm.edited&&!d.wm.checked&&d.wm.src!=='builtin'))){ wmApply(d,[]); nw++; } }
-    autosave(); log('OK',`Đã mở dự án ${f.name}: ${S.drawings.length} bản vẽ, ${allRows().length} đoạn`+(nb||nw?` · bổ sung dữ liệu đã kiểm tra: ${nb} bản vẽ cut, ${nw} bản vẽ WM`:'')); go(SEC); }
+    autosave(); log('OK',`Đã mở dự án ${f.name}: ${S.drawings.length} bản vẽ, ${allRows().length} đoạn`+(nb||nw?` · bổ sung dữ liệu đã kiểm tra: ${nb} bản vẽ cut, ${nw} bản vẽ WM`:'')); go(SEC); if(window.BanVeChung) BanVeChung.offer(); }
   catch(x){ log('ERROR','Không mở được dự án: '+x.message); ask('Mở dự án','Không mở được file: '+esc(x.message)); } };
 $('#hHelp').onclick=()=>$('#mHelp').hidden=false; $('#helpX').onclick=()=>$('#mHelp').hidden=true;
 async function clearAll(){
@@ -3114,6 +3114,8 @@ footer{background:#20252e}
 
 <script src="../chung/khung-mau.js?v=bcc94c43"></script>
 <script>window.__JOB_TOOL={id:'pipe-cutting',name:'Pipe Cutting',openPdf:function(b,n){var i=document.getElementById('inAfc'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){document.getElementById('hSave').click()},open:function(){document.getElementById('hOpen').click()},ready:function(){return !!document.getElementById('hOpen')}};</script>
+<script src="../chung/doc-ban-ve.js?v=288dfb10"></script>
+<script src="../chung/ban-ve-chung.js?v=b3d2eb1e"></script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.

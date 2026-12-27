@@ -254,7 +254,7 @@
 
 </script><!--/fabui-->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PIPING WM AM 1.5.0-beta</title>
+<title>PIPING WM AM 1.5.1-beta</title>
 <meta name="claude:search" content="Công cụ tạo Weld Map (WM) cho spool đường ống từ bản vẽ ISO / AFC dạng PDF và file MTO Excel. Người dùng nạp bản vẽ, tool tự đặt số mối hàn, piecemark, tên spool, tính cut length, rồi xuất WM PDF, DXF và Excel. Giao diện nhiều bước với khung xem bản vẽ và chỉnh sửa kiểu CAD.">
 <style>/* theme taken from the user's Weld Map Generator (JEN-AEC-TP v2.47): light + dark */
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;--pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--head:#0f1d33;--auto:#e8590c}
@@ -432,7 +432,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 </head>
 <body class="dark">
 <header>
-  <div class="brand">PIPING WM AM <small>v1.5.0-beta · HTML · AL-5627 · CAD</small></div>
+  <div class="brand">PIPING WM AM <small>v1.5.1-beta · HTML · AL-5627 · CAD</small></div>
   <span class="mode" id="hdrInfo">Chưa có dữ liệu</span>
   <div class="act">
     <button id="hUndo" title="Hoàn tác (Ctrl+Z)">↶</button><button id="hRedo" title="Làm lại (Ctrl+Y)">↷</button>
@@ -4160,7 +4160,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (S.pending) applySession(S.pending);
     } catch (err) { busy(false); console.error(err); log('ERROR', 'Đọc sheet lỗi: ' + err.message); modal('<b>Không đọc được sheet:</b> ' + esc(err.message)); }
   }
-  function parseModel() { S.model = PA.MTO.parse(S.rows); log('INFO', `Sheet ${S.sheetName}: ${S.model.spools.length} spool, ${S.model.supports.length} support`); }
+  function parseModel() { S.model = PA.MTO.parse(S.rows); log('INFO', `Sheet ${S.sheetName}: ${S.model.spools.length} spool, ${S.model.supports.length} support`); if (window.BanVeChung) BanVeChung.offer(); }
   function fillLoc(pref) {
     const am = $('selAm').value; const locs = [...new Set([...S.model.spools, ...S.model.supports].filter(s => s.am === am).map(s => s.location))];
     $('selLoc').innerHTML = locs.map(l => `<option>${esc(l)}</option>`).join(''); $('selLoc').disabled = false;
@@ -4201,6 +4201,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const tp = await pdfTextPages(f.bytes);
         const parsed = PA.Drawing.parseDrawing(f.name, tp);
         S.drawings.set(f.name, { name: f.name, bytes: f.bytes, parsed, dims: tp.map(p => dimCount(p.items)) });
+        if (window.BanVeChung) BanVeChung.keep(f.name, f.bytes.slice(0));
         S.pdfDocs.delete(f.name); S.cadPages.delete(f.name); S.cadBox.delete(f.name);
       } catch (err) { log('ERROR', f.name + ': ' + err.message); }
     }
@@ -4209,6 +4210,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     log('INFO', 'Bản vẽ: ' + S.drawings.size);
     if (S.ran) runAll(true); else renderSec();
   }
+  /* bản vẽ dùng chung (chung/ban-ve-chung.js): tên file có thuộc MTO đang mở không, đã nạp chưa */
+  { const own = n => !!S.model && [...S.model.spools, ...S.model.supports].some(u => n.startsWith(u.key + '_') || (u.kind === 'SUPPORT' && n.startsWith(u.key + '-')));
+    window.PWM_BV = { fit: own, need: n => own(n) && !S.drawings.has(n), add: addDrawings }; }
   $('inDwg').onchange = e => addDrawings([...e.target.files]);
   $('inDwgDir').onchange = e => addDrawings([...e.target.files]);
   $('inSpec').onchange = async e => {
@@ -5821,7 +5825,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const fonts = { reg: await out.embedFont(PDFLib.StandardFonts.Helvetica), bold: await out.embedFont(PDFLib.StandardFonts.HelveticaBold) };
       const P = proj(); let n = 0, skipped = [];
       for (const { u, st } of list) { n++; busy(true, `Đang tạo WM PDF ${n}/${list.length}: ${u.key}`); if (n % 4 === 0) await tick(); if (!st.view) skipped.push(u.key + (st.src ? ' (' + st.src.name + ' tờ ' + st.src.page + ')' : '')); PA.WM.addPdfPage(PDFLib, out, u, st, P, fonts, sheetNoOf(u, st)); }
-      out.setTitle('Weld map ' + fileBase()); out.setCreator('Piping WM Tool 1.5.0-beta'); out.setProducer('pdf-lib');
+      out.setTitle('Weld map ' + fileBase()); out.setCreator('Piping WM Tool 1.5.1-beta'); out.setProducer('pdf-lib');
       const bytes = await out.save();
       const name = UL.length === 1 ? PA.WM.wmNo(UL[0], P) + '.pdf' : (P.job || 'JOB') + '-WM-' + (P.am || 'AM') + '.pdf';
       download(name, new Blob([bytes], { type: 'application/pdf' }));
@@ -5911,7 +5915,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     try {
       const out = await PDFLib.PDFDocument.create(); const fonts = { reg: await out.embedFont(PDFLib.StandardFonts.Helvetica), bold: await out.embedFont(PDFLib.StandardFonts.HelveticaBold) };
       sh.sheets.forEach(s => { const pg = out.addPage([sh.W, sh.H]); PA.CAD.toPdf(PDFLib, pg, s.all, fonts.reg, { bold: fonts.bold }); });
-      out.setTitle('Pipe cutting plan ' + fileBase()); out.setCreator('Piping WM Tool 1.5.0-beta'); out.setProducer('pdf-lib');
+      out.setTitle('Pipe cutting plan ' + fileBase()); out.setCreator('Piping WM Tool 1.5.1-beta'); out.setProducer('pdf-lib');
       const bytes = await out.save(), P = proj(), name = (P.job || 'JOB') + '-' + (P.am || 'AM') + '_Cutting_Plan.pdf';
       download(name, new Blob([bytes], { type: 'application/pdf' })); log('INFO', `Cutting plan PDF: ${sh.sheets.length} tờ → ${name}`); toast('Đã xuất ' + name, 'ok');
     } catch (err) { console.error(err); modal('Lỗi tạo PDF cutting plan: ' + esc(err.message)); }
@@ -5944,7 +5948,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function saveProject() {
     if (!S.ran) return;
     const wm = {}; Object.entries(S.wm).forEach(([id, st]) => { const c = Object.assign({}, st); if (c.view) { c.view = Object.assign({}, c.view); if (!c.view.edited) delete c.view.ents; } delete c.afcFrame; delete c.afcTried; wm[id] = c; });
-    const j = { format: 'piping-wm-session', version: '1.5.0-beta', saved: new Date().toISOString(), mto: S.mto && S.mto.name, sheet: S.sheetName, am: $('selAm').value, location: $('selLoc').value, settings: settings(), bend: $('oBend').checked, cut: $('oCut').checked, viewPref: $('oView').value, frameSrc: $('oFrame').value, cutOpt: S.cutOpt, lib: S.lib, spec: PA.Codes.currentOverrides(), edits: S.edits, frame: S.frame, frameCut: S.frameCut, xedits: S.xedits, wm };
+    const j = { format: 'piping-wm-session', version: '1.5.1-beta', saved: new Date().toISOString(), mto: S.mto && S.mto.name, sheet: S.sheetName, am: $('selAm').value, location: $('selLoc').value, settings: settings(), bend: $('oBend').checked, cut: $('oCut').checked, viewPref: $('oView').value, frameSrc: $('oFrame').value, cutOpt: S.cutOpt, lib: S.lib, spec: PA.Codes.currentOverrides(), edits: S.edits, frame: S.frame, frameCut: S.frameCut, xedits: S.xedits, wm };
     download(fileBase() + '_WM_project.json', JSON.stringify(j), 'application/json'); log('INFO', 'Đã lưu dự án');
   }
   $('btnSave').onclick = saveProject; $('btnSave2').onclick = saveProject;
@@ -6107,6 +6111,8 @@ LƯU Ý: vị trí tự điền là ƯỚC TÍNH từ bản vẽ – luôn kiể
 
 </script>
 <script>window.__JOB_TOOL={id:'piping-wm',name:'PIPING WM AM',save:function(){var b=document.getElementById('btnSave');if(b.disabled)throw new Error('chưa có dự án để lưu. Nạp MTO + bản vẽ rồi bấm ▶ Tính toán trước');b.click()},open:function(){document.getElementById('inJson').click()},ready:function(){return !!(document.getElementById('btnSave')&&document.getElementById('inJson'))}};</script>
+<script src="../chung/doc-ban-ve.js?v=288dfb10"></script>
+<script src="../chung/ban-ve-chung.js?v=b3d2eb1e"></script>
 <script id="fabJobs">
 /* ===== Kho Job dùng chung cho các công cụ (lưu trong trình duyệt, IndexedDB) =====
    Mỗi Job là một "thư mục"; trong đó chứa file dự án .json của từng công cụ.

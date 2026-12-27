@@ -15,7 +15,9 @@ Quy tắc chung: `git fetch` trước khi sửa và trước khi push; không fo
 
 ## 2. Đã xong và còn mở
 
-Đang chạy trên trang (`main`): Bóc 3D 1.9, Weld Map 2.60, Heat Trace 1.3.1.
+Đang chạy trên trang (`main`): Bóc 3D 1.9, Weld Map 2.60, Heat Trace 1.4.0.
+
+Từ Heat Trace 1.4.0, việc chọn và đọc MR nằm ở `chung/doc-mr.js` (Heat Trace, Steel Cutting, Phiếu xuất dùng chung), sửa ở đó, không sửa riêng từng tool.
 
 - Cùng cặp profile và cùng kiểu mối (FW, BW, FW&BW) là một số W trên cả bản vẽ, không tách theo tờ. Mối lên khung của bản vẽ khác cũng xét theo đúng profile của thanh khung. Khác vật liệu (thép đen với inox) thì khác W. Chỉ ba chỗ gom rộng hơn: thép góc V50 đến V75 chung một W; tôn mỏng tới 3,2 mm gom theo bề dày; thép góc mỏng tới 3,2 mm hàn lên khung gom theo thép góc đó.
 - W ghi sẵn trong STP cũng gom như vậy. Số W chung lấy số nhỏ nhất trong các W gom vào; W gốc vẫn ghi ở từng POS (sheet POS của Excel, `BAO_CAO/POS_TUNG_MOI.csv`, ghi chú của mối hàn). Đây là chỗ khác với bản 1.7.
