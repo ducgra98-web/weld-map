@@ -327,6 +327,23 @@ table.t td.num,table.t th.num{text-align:right}.tw{overflow:auto;max-height:calc
 .bar{height:14px;background:#4f86c6;border-radius:2px}.lbl{font-size:11px;color:var(--mute)}
 .hole-row input{width:72px}
 </style>
+<style id="dienThoai">
+/* Điện thoại (màn hình hẹp dưới 700 px). Máy tính không dùng các dòng này. */
+@media screen and (max-width:700px){
+header{gap:6px 8px!important;padding:6px 10px!important;flex-wrap:wrap!important}header .mode,header .mode0,.brand small,.brand0 small{display:none!important}header .act{margin-left:0!important;flex:0 1 auto!important;flex-wrap:wrap!important}header button{padding:3px 9px!important;min-height:32px!important}
+#app{flex-direction:column!important}
+#side{flex:none!important;flex-direction:row!important;width:auto!important;max-width:100%;padding:0!important;overflow-x:auto!important;overflow-y:hidden!important;border-right:0!important;border-bottom:1px solid var(--line)}
+#side a{flex:none!important;flex-direction:row!important;align-items:center;gap:6px!important;padding:11px 12px!important;font-size:13px!important;white-space:nowrap;border-left:0!important;border-bottom:3px solid transparent}
+#side a.on,#side a.active{border-bottom-color:var(--pri)!important}
+#side a::before{content:none!important}#side a::first-letter{font-size:inherit!important}#side a>span:first-child{display:inline!important;font-size:13px!important}
+#side .flow,#side .foot,#side .grp,#side #navTg{display:none!important}
+#nav{display:flex!important;flex:none}#main{flex:1 1 0!important;min-height:0;width:100%}.grid2,.grid3,.three{grid-template-columns:minmax(0,1fr)!important}.three{height:auto!important}.three>*{min-height:50vh}#log,#flog{max-height:38px!important;height:38px!important}
+}
+</style>
+<script id="dienThoaiJs">
+/* Điện thoại: đổi bước thì kéo thanh các bước tới bước đang mở. Màn hình rộng không làm gì. */
+document.addEventListener('click', function () { if (innerWidth > 700) return; setTimeout(function () { var a = document.querySelector('nav .on,nav .active'), n = a && a.closest('nav'); if (n) n.scrollLeft += a.getBoundingClientRect().left - (n.clientWidth - a.offsetWidth) / 2; }, 60); });
+</script>
 </head>
 <body>
 <header class="hd0">
@@ -4474,8 +4491,8 @@ table.t tr:hover td{background:#20252e}
 </style>
 
 <script>window.__JOB_TOOL={id:'steel-cutting',name:'Steel Plate Cutting',openPdf:function(b,n){return handleFiles([new File([b],n,{type:'application/pdf'})])},save:function(){return UI.exportProjectFile()},open:function(f){return UI.importProjectFile(f)},ready:function(){return typeof UI!=='undefined'&&!!UI.importProjectFile}};</script>
-<script src="../chung/khung-mau.js?v=c64fe575"></script>
-<script src="../chung/doc-ban-ve.js?v=06cf322e"></script>
+<script src="../chung/khung-mau.js?v=bcc94c43"></script>
+<script src="../chung/doc-ban-ve.js?v=15647c7f"></script>
 <script src="../chung/ban-ve-chung.js?v=2104eb77"></script>
 <script src="../chung/nhan-stp.js?v=ccc4dfb6"></script>
 <script id="fabJobs">
