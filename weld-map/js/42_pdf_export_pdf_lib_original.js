@@ -191,7 +191,7 @@ async function clearAll(){
   const v=await ask('Xóa tất cả',`Xóa <b>toàn bộ ${S.welds.length} mối hàn</b> (${totPts(S.welds)} điểm)?
    <p style="margin:10px 0 4px"><label class="chk" style="color:var(--ink)"><input type="checkbox" id="clrSet"> Đưa cả cài đặt ký hiệu, bảng vật liệu, thông tin Weld Map về mặc định</label></p>
    <p class="muted small" style="margin:0">Có thể hoàn tác (Ctrl+Z). File PDF bản vẽ không bị ảnh hưởng.</p>`,[{label:'Xóa tất cả',cls:'dngf',value:b=>({all:b.querySelector('#clrSet').checked})},{label:'Huỷ',value:null}]);
-  if(!v)return;pushUndo();
+  if(!v)return;if(v.all)pushUndoAll('cfg');else pushUndo();
   if(v.all){const keep=S.drawing,kc=S.cad;S=newProject();S.drawing=keep;S.cad=kc}else S.welds=[];
   selUid=null;refreshAll();toast('Đã xóa tất cả mối hàn','ok');
 }
@@ -498,7 +498,7 @@ loadProjectText=async function(txt,silent,name){
   if((nE||nW)&&!silent){const go=await ask('Kiểm tra file dự án trước khi mở',reportHtml(R,name)+`<div class="box wrb" style="margin-top:8px">File gốc <b>không bị ghi đè</b>: nếu mở, lần <b>Lưu dự án</b> đầu tiên sẽ hỏi lưu thành file mới.</div>`,
       [{label:nE?'Vẫn mở (đã biết lỗi)':'Mở',cls:nE?'dngf':'pri',value:true},{label:'Huỷ',value:null}],true);
     if(!go){lastOpenReport={ok:false,R,name,cancel:true};log('Huỷ mở dự án'+(name?' '+name:'')+' sau khi kiểm tra');return}}
-  pushUndo();S=normalizeProject(o);selUid=null;
+  await cadLeaveAll();pushUndoAll('open');S=normalizeProject(o);selUid=null;
   if(o.pdfBase64){try{await loadPdfBytes(b64ToBytes(o.pdfBase64),S.drawing.fileName||'project drawing')}catch(e){R.push({lvl:'ERR',m:'Không đọc được PDF kèm theo: '+e.message})}}
   if(o.view&&o.view.sheet&&pdfDoc)await gotoSheet(o.view.sheet,true);
   projCheckSheets(R);

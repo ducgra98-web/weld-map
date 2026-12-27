@@ -294,6 +294,16 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 .wmk{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:10px}.wmk button{min-width:138px;font-weight:600}.wmk button.on,.wmk button.on:disabled{background:#3f7fd1;border-color:#3f7fd1;color:#fff}
 [hidden]{display:none!important}
 </style>
+<style id="dienThoai">
+/* Điện thoại (màn hình hẹp dưới 700 px). Máy tính không dùng các dòng này. */
+@media screen and (max-width:700px){
+header{gap:6px 8px;padding:6px 10px}header .pill,header .muted{display:none}nav #nav{flex:none!important}nav button{flex:none;padding:11px 12px}nav button .lb{flex:none}
+}
+</style>
+<script id="dienThoaiJs">
+/* Điện thoại: đổi bước thì kéo thanh các bước tới bước đang mở. Màn hình rộng không làm gì. */
+document.addEventListener('click', function () { if (innerWidth > 700) return; setTimeout(function () { var a = document.querySelector('nav .on,nav .active'), n = a && a.closest('nav'); if (n) n.scrollLeft += a.getBoundingClientRect().left - (n.clientWidth - a.offsetWidth) / 2; }, 60); });
+</script>
 </head>
 <body>
 <header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▦ BÓC 3D</h1> <span class="muted small">v1.9 · STEP ra Cutting, Weld Map và Grating · HTML</span></div><span class="pill">ĐẦU VÀO: <b>AFC (PDF) + STP</b> → ĐẦU RA: <b>WELD MAP · CUTTING · GRATING</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>

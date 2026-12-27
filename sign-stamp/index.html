@@ -330,6 +330,13 @@ footer{flex:none;background:var(--panel);border-top:1px solid var(--line);paddin
 #dlg table{width:100%;border-collapse:collapse;font-size:12.5px}#dlg th,#dlg td{text-align:left;padding:4px 6px;border-bottom:1px solid #2d3440}#dlg th{background:#262c37;color:#a9b4c6}
 #dlg ol,#dlg ul{margin:4px 0;padding-left:20px}#dlg li{margin:3px 0}
 </style>
+<style id="dienThoai">
+/* Điện thoại (màn hình hẹp dưới 700 px). Máy tính không dùng các dòng này. */
+@media screen and (max-width:700px){
+header{gap:6px 8px!important;padding:6px 10px!important;flex-wrap:wrap!important}header .mode,header .mode0,.brand small,.brand0 small{display:none!important}header .act{margin-left:0!important;flex:0 1 auto!important;flex-wrap:wrap!important}header button{padding:3px 9px!important;min-height:32px!important}
+.wrap{flex-direction:column;overflow:auto!important}.wrap>main{order:-1;flex:none!important;height:70vh;width:100%}#left,#right{flex:none!important;width:auto!important;border:0;border-top:1px solid var(--line);overflow:visible}#thumbs{flex-basis:96px}#thumbs .tb b{font-size:0!important}#thumbs.w2{flex-basis:190px}
+}
+</style>
 <script>/* pdf.js 3.11.174 - Mozilla - Apache License 2.0 */
 /**
  * @licstart The following is the entire license notice for the

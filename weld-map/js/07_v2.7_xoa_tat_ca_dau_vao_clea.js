@@ -34,17 +34,18 @@ async function clearInputsApply(sel){
   if(sel.bom)S.bom=[];
   if(sel.welds){S.welds=[];S.titleBlocks={};S.tables={};S.cad={};S.delSheets=[];S.extraSheets=[];if(typeof cadUndoSt!=='undefined'){cadUndoSt=[];cadRedoSt=[]}}
   if(sel.cfg){S.settings=base.settings;S.materials=base.materials;S.wpsDb=base.wpsDb.concat((S.wpsDb||[]).filter(d=>d.user));S.cadCfg=base.cadCfg}
-  if(sel.pdf){if(renderTask){try{renderTask.cancel()}catch(e){}renderTask=null}
-    try{pdfDoc&&pdfDoc.destroy()}catch(e){}pdfDoc=null;pdfBytes=null;pageCount=0;pageSizes={};vp1=null;curSheet=1;firstFit=true;fPages=null;
-    if(!sel.info){S.drawing.fileName='';S.drawing.pages=0}
-    const c=$('pdfCanvas');c.width=0;c.height=0;c.style.width=c.style.height='0px';$('pageHost').style.width=$('pageHost').style.height='0px';
-    const sv=$('overlay');while(sv.firstChild)sv.removeChild(sv.firstChild);$('vEmpty').style.display='';window.__lastRender=null}
+  if(sel.pdf){pdfUnload();if(!sel.info){S.drawing.fileName='';S.drawing.pages=0}}
   selUid=null;undoStack=[];redoStack=[];
   refreshAll();if(sel.pdf||sel.welds)drawOverlay();
   const what=CLR_GROUPS.filter(g=>sel[g[0]]).map(g=>g[1]).join('; ');
   log('Đã xóa đầu vào: '+what,'OK');toast('Đã xóa tất cả đầu vào. Khôi phục được ở bước A.','ok',6000);
   if(sel.pdf)showSec('sA');return true;
 }
+/* bỏ PDF đang mở, đưa vùng xem về trống */
+function pdfUnload(){if(renderTask){try{renderTask.cancel()}catch(e){}renderTask=null}
+  try{pdfDoc&&pdfDoc.destroy()}catch(e){}pdfDoc=null;pdfBytes=null;pageCount=0;pageSizes={};vp1=null;curSheet=1;firstFit=true;fPages=null;
+  const c=$('pdfCanvas');c.width=0;c.height=0;c.style.width=c.style.height='0px';$('pageHost').style.width=$('pageHost').style.height='0px';
+  const sv=$('overlay');while(sv.firstChild)sv.removeChild(sv.firstChild);$('vEmpty').style.display='';window.__lastRender=null}
 async function restoreInputs(){
   if(!inBackup)return toast('Không có dữ liệu để khôi phục');const B=inBackup;
   if((pdfDoc||S.welds.length)&&!await confirmBox('Khôi phục dữ liệu vừa xóa',`Thay dữ liệu hiện tại bằng dữ liệu đã xóa lúc ${inBackup.at.toLocaleTimeString()}? Những gì bạn làm sau khi xóa sẽ mất nếu chưa lưu.`,'Khôi phục'))return;

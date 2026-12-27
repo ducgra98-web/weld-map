@@ -99,11 +99,36 @@ function ask(title,html,buttons,wide){
 function confirmBox(title,msg,okLabel='OK',danger){return ask(title,msg,[{label:okLabel,value:true,cls:danger?'dngf':'pri'},{label:'Huỷ',value:null}]).then(v=>v===true)}
 
 /* ---------------- undo / autosave ---------------- */
-function snapshot(){return JSON.stringify({sizeRule:S.sizeRule,profiles:S.profiles,pipes:S.pipes,weldTyp:S.weldTyp,delSheets:S.delSheets||[],extraSheets:S.extraSheets||[],welds:S.welds,titleBlocks:S.titleBlocks,tables:S.tables,settings:S.settings,materials:S.materials,wpsDb:S.wpsDb,bom:S.bom,weldMap:S.weldMap,drawing:S.drawing})}
+function snapshot(){return JSON.stringify({sizeRule:S.sizeRule,profiles:S.profiles,pipes:S.pipes,weldTyp:S.weldTyp,delSheets:S.delSheets||[],extraSheets:S.extraSheets||[],welds:S.welds,titleBlocks:S.titleBlocks,tables:S.tables,settings:S.settings,materials:S.materials,wpsDb:S.wpsDb,bom:S.bom,weldMap:S.weldMap,drawing:S.drawing,dotTypes:S.dotTypes||null})}
 function pushUndo(){undoStack.push(snapshot());if(undoStack.length>150)undoStack.shift();redoStack=[];markDirty()}
 function restoreSnap(s){Object.assign(S,JSON.parse(s));if(pdfDoc&&!liveSheets().includes(curSheet))setTimeout(()=>gotoSheet(liveSheets()[0]||1,true),0);if(!getW(selUid))selUid=null;refreshAll()}
-function undo(){if(cadMode&&curSec==='sC')return cadUndo();if(!undoStack.length)return toast('Không còn gì để hoàn tác');redoStack.push(snapshot());restoreSnap(undoStack.pop());toast('Đã hoàn tác')}
-function redo(){if(cadMode&&curSec==='sC')return cadRedo();if(!redoStack.length)return toast('Không còn gì để làm lại');undoStack.push(snapshot());restoreSnap(redoStack.pop());toast('Đã làm lại')}
+/* Bước hoàn tác đầy đủ: snapshot() không giữ CAD, tỷ lệ CAD, khung vì nặng hoặc không sửa qua hoàn tác. Ba thao tác sau thay cả những phần đó nên lưu riêng:
+   'open'  mở dự án khác: cả S cũ, PDF, tờ đang xem, file đang nối với nút Lưu
+   'cfg'   xóa tất cả kèm cài đặt: S cũ, giữ CAD hiện tại
+   'sheet' xóa hẳn khung thêm n: nét CAD của tờ n */
+let undoBusy=false;
+function undoPack(k,n){const e={k,n,s:snapshot()};
+  if(k==='sheet')e.cad=S.cad&&S.cad[n];else e.S=S;
+  if(k==='open')Object.assign(e,{pdf:pdfBytes,sheet:curSheet,handle:projHandle,incPdf:projIncPdf,saved:asSaved,report:lastOpenReport});
+  return e}
+function pushUndoAll(k,n){undoStack.push(undoPack(k,n));if(undoStack.length>150)undoStack.shift();
+  if(k==='open'){const L=undoStack.map((e,i)=>e.k==='open'?i:-1).filter(i=>i>=0);if(L.length>3)undoStack.splice(0,L[L.length-3])} /* mỗi bước giữ một PDF: tối đa 3 lần mở */
+  redoStack=[];markDirty()}
+async function cadLeaveAll(){try{if(typeof cadFullOn==='function'&&cadFullOn())await cadFull(false)}catch(e){console.error(e)}if(cadMode)await cadToggle(false)}
+async function undoUnpack(e){
+  if(e.k==='sheet'){S.cad=S.cad||{};if(e.cad)S.cad[e.n]=e.cad;else delete S.cad[e.n];restoreSnap(e.s);
+    if(cadModel){await cadModelBuild();vp1=cadModel.vp;layoutPage();cadRefresh()}return}
+  if(e.k==='cfg'){const c=S.cad;S=e.S;S.cad=c;return restoreSnap(e.s)}
+  S=e.S;selUid=null;projHandle=e.handle;projIncPdf=e.incPdf;asSaved=e.saved;lastOpenReport=e.report;projBadge();
+  if(pdfBytes!==e.pdf){if(e.pdf)await loadPdfBytes(e.pdf,S.drawing.fileName);else pdfUnload()}
+  restoreSnap(e.s);if(pdfDoc)await gotoSheet(e.sheet,true)}
+async function undoAll(from,to,msg){undoBusy=true;
+  try{const e=from[from.length-1];if(e.k==='open')await cadLeaveAll();else if(cadModel)cadModelFlush();
+    to.push(undoPack(e.k,e.n));from.pop();await undoUnpack(e);refreshAll();toast(msg)}
+  finally{undoBusy=false}}
+function undoStep(from,to,msg){if(undoBusy)return;if(typeof from[from.length-1]!=='string')return undoAll(from,to,msg);to.push(snapshot());restoreSnap(from.pop());toast(msg)}
+function undo(){if(cadMode&&curSec==='sC')return cadUndo();if(!undoStack.length)return toast('Không còn gì để hoàn tác');return undoStep(undoStack,redoStack,'Đã hoàn tác')}
+function redo(){if(cadMode&&curSec==='sC')return cadRedo();if(!redoStack.length)return toast('Không còn gì để làm lại');return undoStep(redoStack,undoStack,'Đã làm lại')}
 function markDirty(){clearTimeout(markDirty.t);markDirty.t=setTimeout(autosave,800)}
 const AS_KEY='jenWeldMap2.autosave';
 function autosave(){try{const o={...S,savedAt:new Date().toISOString()};let j=JSON.stringify(o);if(j.length>4e6)j=JSON.stringify({...o,cad:{},cadOmitted:true});localStorage.setItem(AS_KEY,j)}catch(e){}}

@@ -441,6 +441,23 @@ body.dark .mask{background:#000a}
 body.dark .card .jthumb{background:#fff;border-color:#3a4658}
 
 </style>
+<style id="dienThoai">
+/* Điện thoại (màn hình hẹp dưới 700 px). Máy tính không dùng các dòng này. */
+@media screen and (max-width:700px){
+header{gap:6px 8px!important;padding:6px 10px!important;flex-wrap:wrap!important}header .mode,header .mode0,.brand small,.brand0 small{display:none!important}header .act{margin-left:0!important;flex:0 1 auto!important;flex-wrap:wrap!important}header button{padding:3px 9px!important;min-height:32px!important}
+.wrap{flex-direction:column!important}
+nav#nav{flex:none!important;flex-direction:row!important;width:auto!important;max-width:100%;padding:0!important;overflow-x:auto!important;overflow-y:hidden!important;border-right:0!important;border-bottom:1px solid var(--line)}
+nav#nav a{flex:none!important;flex-direction:row!important;align-items:center;gap:6px!important;padding:11px 12px!important;font-size:13px!important;white-space:nowrap;border-left:0!important;border-bottom:3px solid transparent}
+nav#nav a.on,nav#nav a.active{border-bottom-color:var(--pri)!important}
+nav#nav a::before{content:none!important}nav#nav a::first-letter{font-size:inherit!important}nav#nav a>span:first-child{display:inline!important;font-size:13px!important}
+nav#nav .flow,nav#nav .foot,nav#nav .grp,nav#nav #navTg{display:none!important}
+.split{grid-template-columns:minmax(0,1fr)!important}#log,#flog{max-height:38px!important;height:38px!important}
+}
+</style>
+<script id="dienThoaiJs">
+/* Điện thoại: đổi bước thì kéo thanh các bước tới bước đang mở. Màn hình rộng không làm gì. */
+document.addEventListener('click', function () { if (innerWidth > 700) return; setTimeout(function () { var a = document.querySelector('nav .on,nav .active'), n = a && a.closest('nav'); if (n) n.scrollLeft += a.getBoundingClientRect().left - (n.clientWidth - a.offsetWidth) / 2; }, 60); });
+</script>
 </head>
 <body class="dark">
 <header class="hd">

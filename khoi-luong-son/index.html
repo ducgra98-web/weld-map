@@ -295,6 +295,16 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 [hidden]{display:none!important}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}@media(max-width:1000px){.g3{grid-template-columns:1fr}}.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}.ni{width:72px;background:#171b22;border:1px solid #353d4a;border-radius:6px;padding:4px 8px}html[data-fab-theme=light] .ni{background:#fff;border-color:#c5ccd6}.tw.pn{padding:0;margin-bottom:10px}.tw.free{max-height:none}#sIt{max-height:calc(100vh - 190px)}th.n{text-align:right}.tb{margin-bottom:10px}#tab h3{font-size:13.5px;margin:14px 0 6px}#tab .kpi{margin-bottom:10px}#sC{width:100%;border-radius:6px;cursor:grab;touch-action:none;display:block;margin-bottom:8px}#sIt select{min-height:28px;padding:3px 6px;max-width:250px}.hs{display:grid;gap:4px}.hs label{display:grid;grid-template-columns:40px 1fr;align-items:center}.busy main{cursor:progress}
 </style>
+<style id="dienThoai">
+/* Điện thoại (màn hình hẹp dưới 700 px). Máy tính không dùng các dòng này. */
+@media screen and (max-width:700px){
+header{gap:6px 8px;padding:6px 10px}header .pill,header .muted{display:none}nav #nav{flex:none!important}nav button{flex:none;padding:11px 12px}nav button .lb{flex:none}
+}
+</style>
+<script id="dienThoaiJs">
+/* Điện thoại: đổi bước thì kéo thanh các bước tới bước đang mở. Màn hình rộng không làm gì. */
+document.addEventListener('click', function () { if (innerWidth > 700) return; setTimeout(function () { var a = document.querySelector('nav .on,nav .active'), n = a && a.closest('nav'); if (n) n.scrollLeft += a.getBoundingClientRect().left - (n.clientWidth - a.offsetWidth) / 2; }, 60); });
+</script>
 </head>
 <body>
 <header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▤ KHỐI LƯỢNG, SƠN</h1> <span class="muted small">v1.0 · HTML</span></div><span class="pill">ĐẦU VÀO: <b>STP + AFC + SPEC SƠN</b> → ĐẦU RA: <b>KG · M² SƠN · LÍT SƠN · MÉT CẮT · EXCEL</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>
@@ -325,7 +335,7 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 <script src="../boc-3d/loi-mau.js?v=7d487c4f"></script>
 <script src="hinh.js?v=34a51fe0"></script>
 <script src="loi-luong.js?v=15970136"></script>
-<script src="loi-son.js?v=7580d534"></script>
+<script src="loi-son.js?v=0eab07dc"></script>
 <script src="loi-o.js?v=990d5fb2"></script>
 <script src="loi-tke.js?v=20a86b52"></script>
 <script src="loi-bang.js?v=ee5448de"></script>
