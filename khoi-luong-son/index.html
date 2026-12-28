@@ -254,7 +254,7 @@
 })();
 
 </script>
-<title>Khối lượng, sơn v1.0</title>
+<title>Khối lượng, sơn v1.1</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -294,6 +294,7 @@ dialog.big{width:min(1180px,96vw);max-width:none;background:#20252e;color:inheri
 .wmk{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:10px}.wmk button{min-width:138px;font-weight:600}.wmk button.on,.wmk button.on:disabled{background:#3f7fd1;border-color:#3f7fd1;color:#fff}
 [hidden]{display:none!important}
 .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}@media(max-width:1000px){.g3{grid-template-columns:1fr}}.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}.ni{width:72px;background:#171b22;border:1px solid #353d4a;border-radius:6px;padding:4px 8px}html[data-fab-theme=light] .ni{background:#fff;border-color:#c5ccd6}.tw.pn{padding:0;margin-bottom:10px}.tw.free{max-height:none}#sIt{max-height:calc(100vh - 190px)}th.n{text-align:right}.tb{margin-bottom:10px}#tab h3{font-size:13.5px;margin:14px 0 6px}#tab .kpi{margin-bottom:10px}#sC{width:100%;border-radius:6px;cursor:grab;touch-action:none;display:block;margin-bottom:8px}#sIt select{min-height:28px;padding:3px 6px;max-width:250px}.hs{display:grid;gap:4px}.hs label{display:grid;grid-template-columns:40px 1fr;align-items:center}.busy main{cursor:progress}
+.co{text-decoration:underline;text-underline-offset:3px;text-decoration-color:#4a90e2}.pn #sL2,#sL2 td{vertical-align:middle}.tl{background:transparent;border:1px solid transparent;border-radius:6px;color:inherit;font:inherit;font-weight:600;padding:2px 6px;margin-left:-7px;min-height:0;width:150px}.tl:hover,.tl:focus{border-color:#4a90e2}.lk{background:none;border:0;color:#7fb2f0;padding:3px 6px;min-height:0;cursor:pointer}.ph{padding-left:20px}tr.tg td{border-top:2px solid #4a90e2}.dau{margin-bottom:8px;flex-wrap:wrap}.sgs{display:inline-flex;flex-wrap:wrap;gap:4px}.sg{padding:5px 10px;min-height:0}.sg.on{background:#2f6db5;border-color:#4a90e2;color:#fff}
 </style>
 <style id="dienThoai">
 /* Điện thoại (màn hình hẹp dưới 700 px). Máy tính không dùng các dòng này. */
@@ -307,7 +308,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 </script>
 </head>
 <body>
-<header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▤ KHỐI LƯỢNG, SƠN</h1> <span class="muted small">v1.0 · HTML</span></div><span class="pill">ĐẦU VÀO: <b>STP + AFC + SPEC SƠN</b> → ĐẦU RA: <b>KG · M² SƠN · LÍT SƠN · MÉT CẮT · EXCEL</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>
+<header><a class="home" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">▤ KHỐI LƯỢNG, SƠN</h1> <span class="muted small">v1.1 · HTML</span></div><span class="pill">ĐẦU VÀO: <b>STP + AFC + SPEC SƠN</b> → ĐẦU RA: <b>KG · M² SƠN · LÍT SƠN · MÉT CẮT · EXCEL</b></span><div class="act"><button id="bClr" disabled>🗑 Xóa tất cả</button></div></header>
 <div class="wrap0">
 <nav aria-label="Các bước"><div id="nav" style="display:flex;flex-direction:inherit"></div><div class="flow"><b>Luồng:</b> thêm STP, AFC, spec sơn → bấm Chạy → xem lưu ý ở bước B, chọn lại hệ sơn ở bước C nếu cần → tải Excel. File chỉ đọc trên máy này.</div></nav>
 <main id="main">
@@ -324,7 +325,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 </main></div>
 <footer><div class="bar" id="prog" hidden><i id="barI"></i></div><span id="progT">Sẵn sàng</span></footer>
 <input type="file" id="fStp" accept=".step,.stp" hidden><input type="file" id="fAfc" multiple accept=".pdf" hidden><input type="file" id="fSon" multiple accept=".pdf,.xlsx,.xlsm" hidden>
-<script src="../chung/doc-ban-ve.js?v=288dfb10"></script>
+<script src="../chung/doc-ban-ve.js?v=205a78e4"></script>
 <script src="../chung/luu-3d.js?v=0b251d46"></script>
 <script src="../boc-3d/earcut.js?v=6bd15241"></script>
 <script src="../boc-3d/loi-step.js?v=83260cad"></script>
@@ -333,12 +334,13 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 <script src="../boc-3d/loi-muc.js?v=58d41c16"></script>
 <script src="../boc-3d/loi-afc.js?v=2446f33e"></script>
 <script src="../boc-3d/loi-mau.js?v=7d487c4f"></script>
-<script src="hinh.js?v=34a51fe0"></script>
+<script src="hinh.js?v=0899b152"></script>
 <script src="loi-luong.js?v=15970136"></script>
 <script src="loi-son.js?v=0eab07dc"></script>
+<script src="loi-loai.js?v=272801b8"></script>
 <script src="loi-o.js?v=990d5fb2"></script>
 <script src="loi-tke.js?v=20a86b52"></script>
-<script src="loi-bang.js?v=ee5448de"></script>
-<script src="trang.js?v=adae3973"></script>
+<script src="loi-bang.js?v=91ddd291"></script>
+<script src="trang.js?v=07501ef3"></script>
 </body>
 </html>
