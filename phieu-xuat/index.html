@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Phiếu xuất vật tư v1.10.0</title>
+<title>Phiếu xuất vật tư v1.11.0</title>
 <style>
 :root{color-scheme:light;--bg:#eef1f5;--panel:#fff;--ink:#17202e;--muted:#667085;--line:#d6dce5;--pri:#163f73;--acc:#0e7a6a;
 --pass:#1b7f3b;--warn:#a86200;--err:#b3261e;--need:#6a3fb5;--pend:#7a8294;--head:#0f1d33;--rel:#0b5cab}
@@ -145,7 +145,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 <body>
 <header class="no-print">
   <a id="hHome" href="../" title="Về trang chủ (Bộ công cụ + Kho Job)">⌂ Trang chủ</a>
-  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.10.0 · HTML</small></div>
+  <div class="brand">▦ PHIẾU XUẤT VẬT TƯ<small>v1.11.0 · HTML</small></div>
   <div class="mode">ĐẦU VÀO: <b>MR KHO JOB (EXCEL · SHEET MAIN INPUT) + FILE NESTING PDF</b> → ĐẦU RA: <b>PHIẾU XUẤT VẬT TƯ MRIV (PDF A4 + EXCEL)</b></div>
   <div class="act">
     <button id="hSave" title="Lưu phiếu đang lập vào lịch sử">Lưu phiếu</button>
@@ -617,6 +617,16 @@ function rememberMap(){Object.assign(savedMap,{v:3,k4:true,sheet:MR.sheet,header
 const cell=(r,k)=>{const i=MR.map[k];if(i==null)return '';const v=r[i];return v==null?'':v};
 const str=v=>typeof v==='number'?fmtN(v):String(v).replace(/\s+/g,' ').trim();
 const mrirShort=s=>{const m=String(s||'').toUpperCase().match(/([A-Z]{1,4})[\s_-]*(\d{2,5})\s*$/);return m?m[1]+'-'+m[2]:String(s||'').trim()};
+/* v1.11: AEPA gửi kèm các phiếu đã ký sau MR này. Trừ vào tồn đang mở, file MR không đổi. Chỉ trừ khi đang mở đúng MR đó, đúng mã, đúng khổ, và MR chưa ghi số phiếu đó. Danh sách nhớ trên máy này để lần mở tool không qua AEPA vẫn trừ. */
+const ISK='pxk_issued';
+function lessIssued(){
+  const I=LINK.issued||load(ISK,null);if(!I||!Array.isArray(I.L)||!I.L.length||I.mr!==MR.name)return 0;let n=0;
+  const k=s=>String(s||'').toUpperCase().replace(/\s+/g,''),sz=d=>{const m=/(\d+(?:[.,]\d+)?)\s*(?:mm)?\s*[xX×*]\s*(\d+(?:[.,]\d+)?)\s*[xX×*]\s*(\d+(?:[.,]\d+)?)/.exec(String(d||''));if(!m)return null;const v=[1,2,3].map(i=>+m[i].replace(',','.'));return [v[0],Math.min(v[1],v[2]),Math.max(v[1],v[2])]};
+  const has=new Set();if(I.L.some(x=>x.no))MR.rows.forEach(r=>r&&r.forEach(v=>{if(typeof v==='string'&&/\d\s*$/.test(v)&&v.length<40)has.add(norm(v))}));
+  I.L.forEach(x=>{if(x.no&&has.has(norm(x.no)))return;x.lines.forEach(l=>{const z=sz(l.desc);let need=l.qty;
+    MR.stock.filter(o=>k(o.item)===k(l.item)&&+o.qty>0&&(!z||(y=>!y||Math.abs(y[0]-z[0])<.01&&Math.abs(y[1]-z[1])<=10&&Math.abs(y[2]-z[2])<=Math.max(10,z[2]*.005))(sz(o.desc)))).sort((a,b)=>(norm(b.heat)===norm(l.heat))-(norm(a.heat)===norm(l.heat))).forEach(o=>{
+      const q=Math.min(+o.qty,need);if(q<=0)return;if(o.mrq==null)o.mrq=+o.qty;o.qty=+(+o.qty-q).toFixed(3);(o.out=o.out||[]).push((x.no||x.job||'phiếu ký')+': '+fmtN(q));need-=q;n+=q})})});
+  return n}
 function buildStock(){
   MR.stock=[];MR.noMat=0;MR.jobs=new Map();
   const hdrNorm=new Set((MR.rows[MR.header]||[]).map(norm));
@@ -636,13 +646,14 @@ function buildStock(){
     try{o.mt=mtClassify(desc0||desc,str(cell(r,'type')),str(cell(r,'s1')),str(cell(r,'s2')),str(cell(r,'s3')),grade)}catch(e){o.mt={g:'other',sub:''}}
     MR.stock.push(o);if(jk)MR.jobs.set(jk,(MR.jobs.get(jk)||0)+1);
   }
+  MR.less=lessIssued();
   const sel=$('#mrJob'),cur=sel.value||$('#f_job').value.trim()||MR.jobHint;
   const keys=[...MR.jobs.keys()].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
   sel.innerHTML=`<option value="">— tất cả (${MR.stock.length}) —</option>`+keys.map(k=>`<option value="${esc(k)}">${esc(k)} (${MR.jobs.get(k)})</option>`).join('');
   const want=keys.find(k=>jobEq(k,cur));sel.value=want||'';
   if(want&&!D.lines.length&&!jobEq($('#f_job').value,want)){$('#f_job').value=want;saveDraft()}
   else if(!keys.length&&MR.jobHint&&!$('#f_job').value){$('#f_job').value=MR.jobHint;saveDraft()}
-  MR.sum=`${MR.stock.length} dòng có vật tư`+(keys.length?` · ${keys.length} Job`:'')+(MR.noMat?` · bỏ ${MR.noMat} dòng cột ${MR.map.has!=null?colName(MR.map.has):'AB'} trống`:'');
+  MR.sum=`${MR.stock.length} dòng có vật tư`+(keys.length?` · ${keys.length} Job`:'')+(MR.noMat?` · bỏ ${MR.noMat} dòng cột ${MR.map.has!=null?colName(MR.map.has):'AB'} trống`:'')+(MR.less?` · đã trừ ${fmtN(MR.less)} tấm theo phiếu ký`:'');
   if(MRN.cur)mrShow();else $('#mrInfo').innerHTML=`<b>${esc(MR.name)}</b> (${esc(MR.src)}) · sheet “${esc(MR.sheet)}” · ${MR.sum}`;
   if(!D.histId)syncLines();
   renderStock();
@@ -784,7 +795,7 @@ function renderStock(){
   const show=list.slice(0,1000);const hcol=MR.map.has!=null?colName(MR.map.has):'';
   const qcol=MR.map.qty!=null?colName(MR.map.qty):'';
   $('#stockTbl').innerHTML=`<thead><tr><th>Lấy</th><th class="r">SL xuất</th>${hasJob?'<th>Job</th>':''}<th>Mô tả vật tư</th>${mcols.map(c=>`<th>${esc(c[1])}</th>`).join('')}<th>Mã hạng mục</th><th>Heat / Tag No</th><th>ĐVT</th><th class="r">Tồn${qcol?' ('+qcol+')':''}</th>${hcol&&hcol!==qcol?`<th>Cột ${hcol}</th>`:''}<th class="r">Đã xuất bằng công cụ</th><th>MRIR</th><th>Chú thích</th><th class="r">Dòng</th></tr></thead><tbody>`+
-   show.map(o=>{const iss=issuedByTool(o,o.job||$('#f_job').value);return `<tr class="${inSlip.has(skey(o))?'added':''}"><td><button class="sm pri addbtn" data-i="${o.i}" title="Đưa vào phiếu">+</button></td><td class="r"><input class="n" id="sq${o.i}" value="1"></td>${hasJob?`<td>${esc(o.job)}</td>`:''}<td class="wrapc">${esc(o.desc)}</td>${mcols.map(c=>c[0]==='grpN'?`<td><span class="mtt ${o.mt?o.mt.g:''}">${esc(mtVal(o.mt,'grpN'))}</span></td>`:`<td class="mtc">${esc(mtVal(o.mt,c[0]))}</td>`).join('')}<td class="mono">${esc(o.item)}</td><td class="mono">${esc(o.heat)}</td><td>${esc(o.unit)}</td><td class="r">${fmtN(o.qty)}</td>${hcol&&hcol!==qcol?`<td>${esc(o.has)}</td>`:''}<td class="r">${iss?fmtN(iss):''}</td><td class="small">${esc(o.mrir)}</td><td class="small">${esc(o.remark)}</td><td class="r muted small">${o.row}</td></tr>`}).join('')+
+   show.map(o=>{const iss=issuedByTool(o,o.job||$('#f_job').value);return `<tr class="${inSlip.has(skey(o))?'added':''}"><td><button class="sm pri addbtn" data-i="${o.i}" title="Đưa vào phiếu">+</button></td><td class="r"><input class="n" id="sq${o.i}" value="1"></td>${hasJob?`<td>${esc(o.job)}</td>`:''}<td class="wrapc">${esc(o.desc)}</td>${mcols.map(c=>c[0]==='grpN'?`<td><span class="mtt ${o.mt?o.mt.g:''}">${esc(mtVal(o.mt,'grpN'))}</span></td>`:`<td class="mtc">${esc(mtVal(o.mt,c[0]))}</td>`).join('')}<td class="mono">${esc(o.item)}</td><td class="mono">${esc(o.heat)}</td><td>${esc(o.unit)}</td><td class="r">${fmtN(o.qty)}${o.mrq!=null?`<div class="small muted" title="${esc(o.out.join(', '))}">MR ghi ${fmtN(o.mrq)}, đã xuất ${fmtN(+(o.mrq-o.qty).toFixed(3))}</div>`:''}</td>${hcol&&hcol!==qcol?`<td>${esc(o.has)}</td>`:''}<td class="r">${iss?fmtN(iss):''}</td><td class="small">${esc(o.mrir)}</td><td class="small">${esc(o.remark)}</td><td class="r muted small">${o.row}</td></tr>`}).join('')+
    (list.length>show.length?`<tr><td colspan="${13+mcols.length}" class="muted">… còn ${list.length-show.length} dòng, gõ thêm từ khóa để lọc.</td></tr>`:'')+
    (!list.length?`<tr><td colspan="${13+mcols.length}" class="muted" style="padding:20px">Không có dòng nào khớp.${MTF.g?' Thử bỏ bớt ô chọn Loại / Size / SCH.':''}${job?' Thử chọn Job “tất cả”.':''}</td></tr>`:'')+'</tbody>';
   $$('#stockTbl .addbtn').forEach(b=>b.onclick=()=>{
@@ -1241,6 +1252,7 @@ async function nestOpen(files){
 }
 /* v1.10: phiếu xuất lại từ AEPA. Chỉ gồm các tấm còn thiếu của một mail nesting, nên không đọc lại PDF và không tự bỏ tấm nhỏ. */
 const cleanWant=w=>(Array.isArray(w)?w:[]).slice(0,60).map(x=>{x=x||{};const n=v=>{v=+v;return v>0&&v<1e5?v:0};return {file:cleanStr(x.file,180),job:cleanStr(x.job,40),grade:cleanStr(x.grade,60),desc:cleanStr(x.desc,200),thk:n(x.thk),w:n(x.w),l:n(x.l),qty:n(x.qty)||1}}).filter(x=>x.thk||x.desc);
+const cleanIssued=mr=>({mr:cleanStr(mr&&mr.name,180),L:(mr&&Array.isArray(mr.issued)?mr.issued:[]).slice(0,80).map(x=>{x=x||{};return {no:cleanStr(x.no,60),job:cleanStr(x.job,40),lines:(Array.isArray(x.lines)?x.lines:[]).slice(0,60).map(l=>{l=l||{};const q=+l.qty;return {item:cleanStr(l.item,60),desc:cleanStr(l.desc,200),heat:cleanStr(l.heat,60),qty:q>0&&q<1e5?q:0}}).filter(l=>l.item&&l.qty)}})});
 function nestWant(want){
   const ok=want.filter(x=>x.thk&&x.w&&x.l),no=want.filter(x=>!ok.includes(x));
   if(no.length)toast('Tấm chưa rõ khổ, bạn tự chọn ở bước A: '+no.map(x=>x.desc||'PL'+x.thk).join('; '),'warn',9000);
@@ -1340,7 +1352,7 @@ async function slipPdf(d){
       if(i)pdf.addPage('a4','portrait');
       let w=210,h=210*c.height/c.width;if(h>297){h=297;w=297*c.width/c.height}
       pdf.addImage(c.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,0,w,h,undefined,'FAST')}
-    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.10.0'});
+    pdf.setProperties({title:'Phiếu xuất '+(d.no||''),subject:d.job||'',creator:'Phiếu xuất vật tư v1.11.0'});
     return pdf.output('arraybuffer');
   }finally{host.remove()}
 }
@@ -1413,7 +1425,7 @@ async function aimailLoad(d,origin){
   linkSave();try{window.opener.postMessage({type:'pxk-got',token:LINK.token},origin)}catch(e){}
   const files=(Array.isArray(d.files)?d.files:[]).filter(x=>x&&x.data instanceof ArrayBuffer&&x.data.byteLength>0).slice(0,40)
     .map(x=>{const buf=x.data;return {name:cleanStr(x.name,180).replace(/[\\/]/g,'_')||'nesting.pdf',type:'application/pdf',size:buf.byteLength,arrayBuffer:()=>Promise.resolve(buf.slice(0))}});
-  LINK.files=files;LINK.want=cleanWant(d.want);
+  LINK.files=files;LINK.want=cleanWant(d.want);LINK.issued=cleanIssued(d.mr);save(ISK,LINK.issued);
   linkBar('',flowTxt()+(LINK.want.length?` · xuất lại ${LINK.want.length} dòng tấm còn thiếu`:files.length?` · ${files.length} PDF nesting`:'')+(d.mr&&d.mr.data?' · MR '+esc(cleanStr(d.mr.name,120)):''));
   const p=pendGet(LINK.flow.flowId);
   if(p){go('C');
