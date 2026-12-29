@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const B = window.BanVe, T = window.__JOB_TOOL || { id: window.__BVC_TOOL || '' }, ID = T.id; if (!B || !ID || !window.indexedDB) return;
-  const NAME = { 'weld-map': 'Weld Map', 'steel-cutting': 'Steel Plate Cutting', grating: 'Grating', 'heat-trace': 'Heat Trace', 'so-rev': 'Đối chiếu REV', 'pipe-cutting': 'Pipe Cutting', 'piping-wm': 'PIPING WM', 'lifting-plan': 'Lifting Plan' };
+  const NAME = { 'weld-map': 'Weld Map', 'steel-cutting': 'Steel Plate Cutting', grating: 'Grating', 'heat-trace': 'Heat Trace', 'so-rev': 'Đối chiếu REV', 'pipe-cutting': 'Pipe Cutting', 'piping-wm': 'PIPING WM', 'lifting-plan': 'Lifting Plan', 'bolt-structure': 'Bolt Tightening Structure' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   /* PDF không phải bản vẽ (nesting, WPS, MRIR, phiếu) thì không nhớ */
   const isDwg = n => /\.pdf$/i.test(n || '') && !/^\s*PL\s?\d|nest|\bWPS\b|\bPQR\b|MRIR|MRIV|phi[eế]u|_signed/i.test(String(n).replace(/_/g, ' '));
@@ -17,6 +17,7 @@
   const AD = {
     'weld-map': { inputs: ['inPdf'], empty: () => tryf(() => !pdfDoc), use: openPdf },
     'steel-cutting': { inputs: ['fin'], empty: () => tryf(() => !ST.pages.length && !ST.plates.length), use: openPdf },
+    'bolt-structure': { inputs: ['fPdf'], empty: () => tryf(() => BTST.trong()), use: openPdf },
     grating: { inputs: ['inPdf'], empty: () => !document.querySelector('#tbl tbody tr'), use: openPdf },
     'heat-trace': { inputs: [], empty: () => tryf(() => !S.bom.length), use: useBom, verb: 'Lấy bảng vật tư' },
     /* need: những bản trong kho mà dự án đang mở còn thiếu PDF gốc; fit: bản vẽ hợp với công cụ; kho: xem cả PDF trong Kho Job */
