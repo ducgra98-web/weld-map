@@ -254,7 +254,7 @@
 })();
 
 </script>
-<title>Bolt Tightening Structure v1.0.1</title>
+<title>Bolt Tightening Structure v1.0.2</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -321,7 +321,7 @@ dialog.hop{width:min(620px,94vw);background:#20252e;color:inherit;border:1px sol
 </style>
 </head>
 <body>
-<header><a class="home" id="fjxHome" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">🔩 BOLT TIGHTENING STRUCTURE</h1> <span class="muted small">v1.0.1 · HTML</span></div><span class="pill">ĐẦU VÀO: <b>AFC PDF</b> → ĐẦU RA: <b>BÁO CÁO SIẾT BU LÔNG WORD</b></span><div class="act"><span class="small" id="tenDA"></span><span id="sao" class="small"></span><button id="bMo" title="Mở file dự án đã lưu">📂 Mở dự án</button><button id="bLuu" title="Ctrl+S">💾 Lưu dự án</button><button id="bMoi">🗋 Báo cáo mới</button><button id="bHD">? Hướng dẫn</button></div></header>
+<header><a class="home" id="fjxHome" href="../" title="Về trang chủ">⌂ Trang chủ</a><div><h1 style="display:inline">🔩 BOLT TIGHTENING STRUCTURE</h1> <span class="muted small">v1.0.2 · HTML</span></div><span class="pill">ĐẦU VÀO: <b>AFC PDF</b> → ĐẦU RA: <b>BÁO CÁO SIẾT BU LÔNG WORD</b></span><div class="act"><span class="small" id="tenDA"></span><span id="sao" class="small"></span><button id="bMo" title="Mở file dự án đã lưu">📂 Mở dự án</button><button id="bLuu" title="Ctrl+S">💾 Lưu dự án</button><button id="bMoi">🗋 Báo cáo mới</button><button id="bHD">? Hướng dẫn</button></div></header>
 <div class="wrap0">
 <nav aria-label="Các bước"><div id="nav" style="display:flex;flex-direction:inherit"></div><div class="flow"><b>Luồng:</b> nạp AFC → soát mối → chọn lực, dụng cụ → thông tin, ảnh → xuất Word. Bản vẽ đọc ngay trên máy này, không gửi đi đâu.</div></nav>
 <main id="main">
@@ -329,7 +329,7 @@ dialog.hop{width:min(620px,94vw);background:#20252e;color:inherit;border:1px sol
 <section id="pA"><div class="pn"><div class="drop" id="dBV" tabindex="0" role="button" aria-label="Thêm bản vẽ AFC"><b>+ Thêm bản vẽ AFC (PDF)</b><div class="muted small">Tool tự tìm bảng bu lông trong mọi tờ, kể cả bảng chỉ là nét vẽ. Thêm được nhiều bản vẽ.</div></div><button class="lnk" data-bvc="job">📐 Bản vẽ đã nạp ở tool khác</button><ul class="fl" id="dsBV"></ul></div><div id="kqA" style="margin-top:10px"></div></section>
 <section id="pB" hidden><div class="row" style="margin-bottom:10px"><button class="pri" id="bThem">+ Thêm mối</button><label class="row small"><input type="checkbox" data-o="gop"> Gộp các chỗ giống nhau (cùng cỡ, dài, vật liệu) thành một tờ</label><span class="grow"></span><button id="bDo">Dò lại từ bản vẽ</button></div><div class="bc2"><div class="tb" id="bangB"></div><div class="pn" id="ctB"></div></div></section>
 <section id="pC" hidden>
-<div class="tb"><h3>1. Lực yêu cầu theo Table 1 (Nm)</h3><p class="muted small" style="margin:0 0 8px">Bảng lấy từ tool Bolt Tightening: 100% là giá trị trên của khoảng, 30% và 70% tính từ đó. Vật liệu hoặc cỡ không có trong bảng thì để trống cho bạn chọn.</p><div id="bangL"></div><button id="bMau" style="margin-top:10px">Chọn như hai báo cáo mẫu</button><span id="nutMau" class="small wr2" style="margin-left:10px">Còn nhóm chưa có lực.</span></div>
+<div class="tb"><h3>1. Lực yêu cầu theo Table 1 (Nm)</h3><p class="muted small" style="margin:0 0 8px">Bảng lấy từ tool Bolt Tightening: 100% là giá trị trên của khoảng, 30% và 70% tính từ đó. Bảng không ghi F3125 Gr 490, tool dùng cột A193 B7 như báo cáo mẫu JEN2022, bạn đổi được ở cột thứ ba. Vật liệu hoặc cỡ khác không có trong bảng thì để trống cho bạn chọn.</p><div id="bangL"></div><button id="bMau" style="margin-top:10px">Chọn như hai báo cáo mẫu</button><span id="nutMau" class="small wr2" style="margin-left:10px">Còn nhóm chưa có lực.</span></div>
 <div class="tb"><details id="dcBox"><summary><b>2. Dụng cụ siết</b> <span class="muted small" id="soT"></span></summary><div id="bangT" style="margin-top:8px"></div></details><div class="row" style="margin-top:8px"><button id="bDC">Lấy từ Bolt Tightening</button><button id="bDCm">+ Thêm dụng cụ</button></div></div>
 <div class="tb"><h3>3. Siết từng mối</h3><div class="row" style="margin-bottom:10px"><label class="row small">Ngày siết chung <input type="date" id="ngC"></label></div>
 <div class="row small" style="margin-bottom:10px;border-top:1px solid #353d4a;padding-top:10px"><b>Điền cho mối đã tích:</b><label class="row">Dụng cụ <select id="apT"></select></label><label class="row">Loại <select id="apW"><option value="">giữ nguyên</option><option value="w">Torque wrench</option><option value="m">Multi torque</option><option value="2">Cả hai</option></select></label><label class="row">Ngày riêng <input type="date" id="apD"></label><button class="acc sm" id="bAp">Điền</button><span class="grow"></span><button id="bTT">Xác nhận lực thực tế đạt yêu cầu…</button></div><div id="bangS"></div></div></section>
@@ -350,8 +350,8 @@ dialog.hop{width:min(620px,94vw);background:#20252e;color:inherit;border:1px sol
 <script src="loi-bulong.js?v=40b4bf2c"></script>
 <script src="loi-word.js?v=b5512cb7"></script>
 <script src="mau-word.js?v=ce6c3f94"></script>
-<script src="loi-moi.js?v=c3ac96c4"></script>
-<script src="trang.js?v=0db2048b"></script>
+<script src="loi-moi.js?v=e025ac2e"></script>
+<script src="trang.js?v=9f01330a"></script>
 <script>window.__JOB_TOOL={id:'bolt-structure',name:'Bolt Tightening Structure',openPdf:function(b,n){return BTST.napPdf(b,n)},save:function(){return BTST.luu({moi:true})},open:function(){return BTST.moDA()},ready:function(){return !!(window.BTST&&BTST.moDA)},hint:'File lưu kèm bản vẽ, mối siết, dụng cụ và ảnh. Sau khi lưu hoặc mở từ Job, bấm Lưu dự án hoặc Ctrl+S sẽ ghi đè thẳng vào file trong Job.'};</script>
 <script src="../chung/ban-ve-chung.js?v=9c2b4b1b"></script>
 <script id="fabJobs">

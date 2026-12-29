@@ -5,19 +5,23 @@
   /* Table 1 của tool Bolt Tightening: khoảng Nm, 100% lấy giá trị trên */
   const COLS = { GR8: 'SAE J429 Gr.8 / A354 BD', B7: 'ASTM A193 Gr.B7', B8M: 'ASTM A193 Gr.B8M' };
   const ROWS = [['1/4"', .25, [6.8, 8.1], [6.8, 8.1], [5.4, 6.8]], ['5/16"', .3125, [12.2, 14.9], [12.2, 14.9], [10.8, 13.6]], ['3/8"', .375, [23, 28.5], [19, 23], [14.9, 19]], ['1/2"', .5, [71, 76], [58, 61], [49, 50]], ['5/8"', .625, [133, 142], [110, 115], [92, 94]], ['3/4"', .75, [218, 241], [182, 195], [151, 159]], ['7/8"', .875, [342, 376], [283, 304], [236, 247]], ['1"', 1, [496, 552], [410, 446], [340, 362]], ['1-1/8"', 1.125, [721, 822], [594, 664], [491, 538]], ['1-1/4"', 1.25, [948, 1090], [777, 881], [640, 715]], ['1-3/8"', 1.375, [1288, 1494], [1055, 1208], [868, 979]], ['1-1/2"', 1.5, [1629, 1898], [1332, 1535], [1094, 1245]]].map(r => ({ name: r[0], d: r[1], GR8: r[2], B7: r[3], B8M: r[4] }));
-  const colOf = m => { m = String(m || '').toUpperCase(); return /\bB8M\b/.test(m) ? 'B8M' : /A354|\bBD\b|J429\s*GR(ADE)?\.?\s*8/.test(m) ? 'GR8' : /A193/.test(m) && /\bB7\b|\bB16\b/.test(m) || /\bB7\b/.test(m) ? 'B7' : ''; };
+  /* Table 1 không ghi F3125 Gr 490; người dùng chọn cột B7 cho loại này (29/12/2026), như báo cáo mẫu JEN2022 */
+  const la490 = m => /F3125/i.test(m || '') && /(^|\D)490(\D|$)/.test(m || '');
+  const colOf = m => { m = String(m || '').toUpperCase(); return /\bB8M\b/.test(m) ? 'B8M' : /A354|\bBD\b|J429\s*GR(ADE)?\.?\s*8/.test(m) ? 'GR8' : /A193/.test(m) && /\bB7\b|\bB16\b/.test(m) || /\bB7\b/.test(m) || la490(m) ? 'B7' : ''; };
   const rowOf = s => { const z = window.BuLong.sizeOf(s || ''); if (!z || !z.inch) return ''; const r = ROWS.find(r => Math.abs(r.d - z.inch) < .002); return r ? r.name : ''; };
   const val = (c, r) => { const x = ROWS.find(q => q.name === r); return x && x[c] ? x[c][1] : ''; };
   const rd = v => v === '' || v == null || isNaN(v) ? '' : v >= 5 ? Math.round(v) : Math.round(v * 10) / 10;
   const keyOf = j => T(j.bmat).toUpperCase() + '|' + T(j.bsize);
-  /** Lực yêu cầu của một nhóm vật liệu + cỡ: {col,row,v100,src}. src: 'bang' tự tra khớp cả vật liệu lẫn cỡ, 'chon' người dùng chọn, 'tay' gõ số */
+  /** Lực yêu cầu của một nhóm vật liệu + cỡ: {col,row,v100,src}. src: 'bang' tự tra khớp cả vật liệu lẫn cỡ, 'chon' người dùng chọn, 'quy' cột B7 đã chọn cho F3125 Gr 490, 'tay' gõ số */
   function torque(P, key) {
     const m = (P.luc || {})[key] || {}, [mat, size] = key.split('|'), ac = colOf(mat), ar = rowOf(size), col = m.col !== undefined ? m.col : ac, row = m.row !== undefined ? m.row : ar, tay = m.tay !== undefined && m.tay !== '' ? +m.tay : '';
-    const v = tay !== '' ? tay : val(col, row); return { col, row, ac, ar, v100: v, r100: rd(v), r70: rd(v === '' ? '' : v * .7), r30: rd(v === '' ? '' : v * .3), src: tay !== '' ? 'tay' : v === '' ? '' : m.col !== undefined || m.row !== undefined ? m.mau ? 'mau' : 'chon' : 'bang', gan: v !== '' && tay === '' && (row !== ar) };
+    const v = tay !== '' ? tay : val(col, row); return { col, row, ac, ar, v100: v, r100: rd(v), r70: rd(v === '' ? '' : v * .7), r30: rd(v === '' ? '' : v * .3), src: tay !== '' ? 'tay' : v === '' ? '' : m.col !== undefined || m.row !== undefined ? m.mau ? 'mau' : 'chon' : la490(mat) && colOf(mat.replace(/490/g, '')) !== 'B7' ? 'quy' : 'bang', gan: v !== '' && tay === '' && (row !== ar) };
   }
   function applyTorque(P) { P.joints.forEach(j => { if (j.khoaLuc) return; const t = torque(P, keyOf(j)); j.r30 = t.r30; j.r70 = t.r70; j.r100 = t.r100; }); }
-  /* cách hai báo cáo mẫu đã chọn: F3125 Gr 490 dùng cột B7; M16 lấy dòng 5/8", M20 lấy dòng 3/4", 9/16" lấy dòng 1/2" */
-  function nhuMau(P) { let n = 0; P.luc = P.luc || {}; new Set(P.joints.map(keyOf)).forEach(k => { const [mat, size] = k.split('|'), t = torque(P, k); if (t.v100 !== '') return; const col = t.ac || (/F3125/.test(mat) && /490/.test(mat) ? 'B7' : /A325/.test(mat) ? 'GR8' : ''), row = t.ar || ({ M16: '5/8"', M20: '3/4"', '9/16"': '1/2"' })[size] || ''; if (col && row) { P.luc[k] = { col, row, mau: 1 }; n++; } }); applyTorque(P); return n; }
+  /* mở dự án cũ: chỉ điền mối chưa có lực yêu cầu, không đổi số đã có */
+  function buLuc(P) { let n = 0; P.joints.forEach(j => { if (j.khoaLuc || j.r100 !== '') return; const t = torque(P, keyOf(j)); if (t.r100 === '') return; j.r30 = t.r30; j.r70 = t.r70; j.r100 = t.r100; n++; }); return n; }
+  /* cách hai báo cáo mẫu đã chọn cho cỡ không có trong bảng: M16 lấy dòng 5/8", M20 lấy dòng 3/4", 9/16" lấy dòng 1/2" */
+  function nhuMau(P) { let n = 0; P.luc = P.luc || {}; new Set(P.joints.map(keyOf)).forEach(k => { const [mat, size] = k.split('|'), t = torque(P, k); if (t.v100 !== '') return; const col = t.ac || (/A325/.test(mat) ? 'GR8' : ''), row = t.ar || ({ M16: '5/8"', M20: '3/4"', '9/16"': '1/2"' })[size] || ''; if (col && row) { P.luc[k] = { col, row, mau: 1 }; n++; } }); applyTorque(P); return n; }
 
   /** Từ kết quả đọc bản vẽ tạo danh sách mối */
   function build(A, doc, P) {
@@ -58,5 +62,5 @@
     if (!P.photos.length) add('canh', null, 'Chưa có ảnh siết bu lông (bước E).'); if (!P.opt.ren) add('canh', null, 'Chưa xác nhận câu về ren sạch và thò ít nhất 3 ren (bước D), báo cáo sẽ không có câu này.'); if (!P.opt.boi) add('canh', null, 'Chưa xác nhận đã bôi ' + (P.opt.chatBoi || 'mỡ') + ' (bước D), báo cáo sẽ không có câu này.');
     return L;
   }
-  window.MoiSiet = { COLS, ROWS, colOf, rowOf, torque, applyTorque, nhuMau, keyOf, build, retext, toolOf, setTool, hop, check, rd, uid, ver: '1.0' };
+  window.MoiSiet = { COLS, ROWS, colOf, rowOf, torque, applyTorque, buLuc, nhuMau, keyOf, build, retext, toolOf, setTool, hop, check, rd, uid, ver: '1.0' };
 })();
