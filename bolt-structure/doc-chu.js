@@ -68,10 +68,10 @@
     return out;
   }
 
-  /** Đọc một trang pdf.js: {w,h,texts:[{s,x,y,w,h,rot,net}],segs:[[x1,y1,x2,y2]]}; gốc góc trên trái, đơn vị pt */
+  /** Đọc một trang pdf.js: {w,h,texts:[{s,x,y,w,h,rot,net}],segs:[[x1,y1,x2,y2]], xien: nét nghiêng (đường dẫn)}; gốc góc trên trái, đơn vị pt */
   async function readPage(page, O) {
     O = O || window.pdfjsLib.OPS; const vp = page.getViewport({ scale: 1 }), ol = await page.getOperatorList(), tc = await page.getTextContent();
-    const strokes = [], segs = []; let m = vp.transform; const st = [], seg = (p, q) => { const dx = Math.abs(p[0] - q[0]), dy = Math.abs(p[1] - q[1]); if ((dx < 0.35 || dy < 0.35) && dx + dy > 5) segs.push([p[0], p[1], q[0], q[1]]); };
+    const strokes = [], segs = [], xien = []; let m = vp.transform; const st = [], seg = (p, q) => { const dx = Math.abs(p[0] - q[0]), dy = Math.abs(p[1] - q[1]); if ((dx < 0.35 || dy < 0.35) && dx + dy > 5) segs.push([p[0], p[1], q[0], q[1]]); else if (dx * dx + dy * dy > 100) xien.push([p[0], p[1], q[0], q[1]]); };
     for (let i = 0; i < ol.fnArray.length; i++) {
       const fn = ol.fnArray[i], a = ol.argsArray[i];
       if (fn === O.save) st.push(m); else if (fn === O.restore) m = st.pop() || m; else if (fn === O.transform) m = MUL(m, a);
@@ -101,7 +101,7 @@
     gop(V.runs).filter(R => R.g.length > 1).forEach(R => texts.push({ s: FIX(R.s), x: R.base + 9 * R.b, y: -R.x0, w: R.x1 - R.x0, h: 21 * R.b, rot: -90, net: 1 }));
     /* nét chưa nhận ra, bỏ gạch ngang đứng riêng và dấu inch vì không làm sai số */
     const sot = rest.filter((s, i) => !V.used[i] && !(s.length === 4 && Math.abs(s[1] - s[3]) < 0.2) && !(s.length === 16 && BYK['8'].some(t => t.c === "'" && fit(t, s)))).map(s => { let x = 0, y = 0; for (let i = 0; i < s.length; i += 2) { x += s[i]; y += s[i + 1]; } return [x / (s.length / 2), y / (s.length / 2)]; });
-    return { w: vp.width, h: vp.height, texts, segs, sot, net: H.runs.length, chu: T.length, soNet: strokes.length };
+    return { w: vp.width, h: vp.height, texts, segs, xien, sot, net: H.runs.length, chu: T.length, soNet: strokes.length };
   }
   /* ghép các mẩu chữ liền nhau trên cùng một dòng */
   function joinItems(T) {

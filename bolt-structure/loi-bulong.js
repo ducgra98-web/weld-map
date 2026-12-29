@@ -1,4 +1,4 @@
-/* Dò mối bu lông kết cấu trong bản vẽ AFC (v1.0).
+/* Dò mối bu lông kết cấu trong bản vẽ AFC (v1.1).
    Đầu vào: các trang đã đọc bằng DocChu. Đầu ra: từng bộ bu lông (bu lông + đai ốc + long đen) theo bảng MTO, kèm tờ và khung gốc để soát.
    Chỉ lấy những gì bản vẽ ghi. Chỗ suy ra (tên mối, gasket) được đánh dấu "gợi ý". */
 (function () {
@@ -71,25 +71,67 @@
     });
   }
 
-  /* ---------- gộp các bộ giống nhau, tìm tên mối và gasket gần bóng số ---------- */
+  /* ---------- gộp các bộ giống nhau, tìm tên mối, gasket và số vị trí từ hình ---------- */
   const near = (P, item) => P.texts.filter(t => !t.rot && tidy(t.s).replace(/\s/g, '') === item.replace(/\s/g, ''));
-  const RIENG = /^(ITEM|SECTION|DETAIL|VIEW|FRONT|REAR|LEFT|RIGHT|PLAN|TOP VIEW|MATERIAL|SCALE|NOTE|FOR |REFER|TANK|IDEAS|REV|THIRD|AS SHOWN|TYP)|DELETED|SECTION$|T\.O\.S|REFER|LOCATION|A\d VIEW|ENERGY|ENGINEER|DESCRIPTION|\bTHK\b|SCALE|SIDES|CHAMFER|\bHOLE|BEND PLATE|^CL OF|ENTRY|SUPPORTS\s*$/i;
-  /* tên hình: chữ to hơn chữ thường, hoặc ngay dưới có dòng SCALE */
-  function titles(P) { const A = [], B = P.texts.filter(t => !t.rot && !(t.y > P.h * 0.8 && t.x > P.w * 0.6)).sort((a, b) => a.y - b.y || a.x - b.x);
-    B.forEach(t => { const o = A.find(o => o.net === t.net && Math.abs(o.y - t.y) < 1 && Math.abs(o.h - t.h) < 1 && t.x - o.x - o.w > 0 && t.x - o.x - o.w < 1.5 * t.h); if (o) { o.s += ' ' + t.s; o.w = t.x + t.w - o.x; } else A.push(Object.assign({}, t)); });
-    const hs = A.map(t => t.h).sort((a, b) => a - b), med = hs[hs.length >> 1] || 6, sc = A.filter(t => /SCALE/i.test(t.s));
-    return A.filter(t => /[A-Z]{4}/.test(t.s) && !RIENG.test(T(t.s)) && (t.h > med * 1.25 || sc.some(c => c.y > t.y + 3 && c.y - t.y < 24 && Math.abs(c.x + c.w / 2 - t.x - t.w / 2) < Math.max(40, t.w / 2)))); }
-  const tenOk = n => /^(PS-?\d|[A-Z]{2,})/.test(n) && n.length > 3 && !/^(ELEVATION|DETAILS?|PLATE|PIPE)$|\bPLATE\b|\bPIPE$|SECTION/i.test(n);
-  const clean = s => T(s.replace(/^ELEVATION\s+/i, '').replace(/\bSUPPORT\b.*$|\bDETAILS?\b.*$|\(.*$/i, '').replace(/[-–:]\s*$/, ''));
-  const dist = (a, b) => Math.hypot((a.x + a.w / 2 - b.x - b.w / 2) * 0.8, a.y - b.y);
+  const KHUNG = /^(MATERIAL|SCALE|NOTE|FOR |REFER|IDEAS|REV\b|THIRD|AS SHOWN|TYP|ISSUED)|DELETED|T\.O\.S|REFER|ENERGY|ENGINEER|DESCRIPTION|\bTHK\b|SCALE|SIDES|CHAMFER|\bHOLE|BEND PLATE|^CL OF|LOCATION|REMOVED|INCLUDING|\bBOLTS?\b|\bNUTS?\b/i;
+  /* hình cắt, hình trích, hình một item: không phải tên thiết bị */
+  const CHUNG = /SECTION|^(\d+[A-Z]?\s+)?DETAIL[\s-]*\d*[A-Z]?$|^ITEM\b|\bITEM\b|^-\s*\d+ DETAIL|VIEW|^(FRONT|REAR|LEFT|RIGHT|PLAN|TANK)\b|ENTRY/i;
+  /* một số lỗi gõ thường gặp trên bản vẽ */
+  const chinh = s => s.replace(/\bEL[EI]M[EI]N[AE]TOR\b/gi, 'ELIMINATOR').replace(/\bEXCHANGE?R\b/gi, 'EXCHANGER');
+  const clean = s => T(chinh(s).replace(/^\d+[A-Z]?\s+(?=[A-Z]{3})/, '').replace(/^(ELEVATION|DETAILS? OF)\s+/i, '').replace(/(SADDLE SUPPORT)S?\b.*$/i, '$1').replace(/(?<!SADDLE )\bSUPPORTS?\b.*$|\bDETAILS?\b.*$|\(.*$/i, '').replace(/[-–:]\s*$/, ''));
+  const tenOk = n => /^(PS-?\d|[A-Z]{2,})/.test(n) && n.length > 3 && !/^(ELEVATION|PLATE|PIPE)$|\bPLATE\b|\bPIPE$/i.test(n);
+  /* mọi tên hình của trang: chữ to hơn chữ thường, hoặc ngay dưới có dòng SCALE. ten: tên thiết bị; không có ten là hình cắt, hình trích */
+  function titles(P) {
+    if (P.hinhs) return P.hinhs; const A = [], L = P.texts.filter(t => !t.rot && !(t.y > P.h * 0.8 && t.x > P.w * 0.6)).sort((a, b) => a.y - b.y || a.x - b.x);
+    L.forEach(t => { const o = A.find(o => o.net === t.net && Math.abs(o.y - t.y) < 1.6 && Math.abs(o.h - t.h) < 2.2 && t.x - o.x - o.w > -1 && t.x - o.x - o.w < 1.6 * Math.max(t.h, o.h)); if (o) { o.s += ' ' + t.s; o.w = t.x + t.w - o.x; o.h = Math.max(o.h, t.h); } else A.push(Object.assign({}, t)); });
+    const hs = A.map(t => t.h).sort((a, b) => a - b), med = hs[hs.length >> 1] || 6, sc = A.filter(t => /SCALE/i.test(t.s)), bang = P.rows && P.rows.length ? Math.min(...P.rows.map(r => r.box[0])) : 1e9;
+    P.hinhs = A.filter(t => /[A-Z]{4}/.test(t.s) && !KHUNG.test(T(t.s)) && (t.h > med * 1.25 || sc.some(c => c.y > t.y + 3 && c.y - t.y < 24 && Math.abs(c.x + c.w / 2 - t.x - t.w / 2) < Math.max(40, t.w / 2)))).map(t => {
+      const s = T(t.s), n = CHUNG.test(s) ? '' : clean(s), o = { s, x: t.x, y: t.y, w: t.w, h: t.h, ten: tenOk(n) ? n : '', item: /^ITEM|^-\s*\d+ DETAIL/i.test(s) }; if (o.ten && sc.length && !sc.some(c => c.y > t.y + 3 && c.y - t.y < 26 && Math.abs(c.x + c.w / 2 - t.x - t.w / 2) < Math.max(60, t.w / 2 + 20))) { o.tho = o.ten; o.ten = ''; } /* tên hình luôn có dòng SCALE ngay dưới */
+      /* ký hiệu của hình cắt, hình trích: số trong vòng tròn bên trái, hoặc nằm ngay trong tên */
+      if (!o.ten && !o.item) { const m = /^(\d{1,2}[A-Z]?\d?|[A-Z]{1,2}\d?)\s+(SECTION|DETAIL)/.exec(s) || /DETAIL[\s-]*(\d+[A-Z]?)$/.exec(s), c = m ? null : P.texts.find(q => !q.rot && /^(\d{1,2}[A-Z]?\d?|[A-Z]{1,2}\d?)$/.test(q.s) && q.x < t.x && t.x - q.x < 50 && Math.abs(q.y - t.y) < 9); o.kh = m ? m[1] : c ? c.s : ''; }
+      /* dòng ghi số chỗ lắp ngay dưới tên: (AT 2 LOCATIONS), (AC PUMP 2 LOCATION & DC PUMP 1 LOCATION) */
+      if (o.ten) { const d = A.filter(q => q.y > t.y + 3 && q.y - t.y < 52 && Math.abs(q.x + q.w / 2 - t.x - t.w / 2) < Math.max(50, t.w / 2) && /\d+\s*LOCATION/i.test(q.s))[0]; if (d) o.cho = (d.s.match(/(\d+)\s*LOCATION/gi) || []).reduce((a, x) => a + parseInt(x, 10), 0); const k = /-\s*([A-Z]*)\d?\s*1\s*&\s*\1\d?\s*2\s*$|-\s*1\s*&\s*2\s*$|-\s*L?[O0]1\s*&\s*L?[O0]2\s*$/i.test(s); if (k) o.cho = o.cho || 2; }
+      return o; }).filter(o => o.x < bang - 5);
+    return P.hinhs;
+  }
+  /* đầu mũi tên của đường dẫn từ bóng số tới hình; không thấy thì lấy chính bóng số */
+  function mui(P, b) {
+    const x0 = b.x - 10, x1 = b.x + b.w + 10; let k = { x0, y0: b.y - b.h - 4, x1, y1: b.y + 6 };
+    for (let n = 0; n < 5; n++) { const t = P.texts.find(t => !t.rot && t.y < k.y0 + 6 && t.y > k.y0 - 11 && t.x < k.x1 + 4 && t.x + t.w > k.x0 - 4 && t.w < 170); if (!t || t.y - t.h >= k.y0) break; k = { x0: Math.min(k.x0, t.x - 4), y0: t.y - t.h - 1, x1: Math.max(k.x1, t.x + t.w + 4), y1: k.y1 }; }
+    const g = (x, y, e) => x > k.x0 - e && x < k.x1 + e && y > k.y0 - e && y < k.y1 + e; let best = null;
+    (P.xien || []).forEach(s => [[0, 2], [2, 0]].forEach(([i, j]) => { if (!g(s[i], s[i + 1], 9) || g(s[j], s[j + 1], 4)) return; const d = Math.hypot(s[0] - s[2], s[1] - s[3]); if (d < 14 || d > 330) return; /* gốc nét phải nằm ở mép khối chữ */ const m = Math.min(Math.abs(s[i] - k.x0), Math.abs(s[i] - k.x1)), diem = m * 2 + Math.abs(s[i + 1] - b.y) * .4 - Math.min(d, 60) * .1; if (m < 14 && (!best || diem < best.diem)) best = { x: s[j], y: s[j + 1], diem }; }));
+    return best || { x: b.x + b.w / 2, y: b.y, thieu: 1 };
+  }
+  /* hình chứa một điểm: tên hình luôn nằm dưới hình, gần theo chiều ngang */
+  const hinhCua = (P, q) => titles(P).map(t => { const dx = Math.abs(t.x + t.w / 2 - q.x), dy = t.y - q.y; return [dx * .85 + (dy > -4 ? dy * .6 : 220 - dy * 1.2), t]; }).sort((a, b) => a[0] - b[0]).filter(a => a[0] < 420).map(a => a[1])[0] || null;
+  /* hình cắt, hình trích thuộc về hình có vẽ ký hiệu đó; không lần ra thì dùng tên duy nhất của tờ */
+  function goc(P, t, sau) {
+    if (!t) return null; if (t.ten) return t; const N = titles(P).filter(q => q.ten), rieng = [...new Set(titles(P).map(q => q.ten || q.tho).filter(Boolean))];
+    if (t.kh && (sau || 0) < 3) for (const q of P.texts.filter(q => q.s === t.kh && !(Math.abs(q.y - t.y) < 12 && t.x - q.x < 60 && t.x - q.x > -5))) { const h = hinhCua(P, { x: q.x + q.w / 2, y: q.y }); if (h && h !== t) { const g = h.ten ? h : goc(P, h, (sau || 0) + 1); if (g) return g; } }
+    return rieng.length === 1 && !(t.item && P.texts.some(q => /PLAN\s+VIEW/i.test(q.s))) ? N[0] : null;
+  }
+  /* tờ ghi "FOR MTO REFER SHEET NO: 3": bảng của tờ này nằm ở tờ 3 */
+  function mtoRef(P) { if (P.ref !== undefined) return P.ref; const L = P.texts.filter(t => !t.rot), i = L.find(t => /FOR\s+MTO/i.test(t.s)); P.ref = null; if (i) { const s = L.filter(t => Math.abs(t.x - i.x) < 30 && t.y >= i.y && t.y - i.y < 14).map(t => t.s.replace(/OF\s*\d+/i, '').replace(/FOR GENERAL.*$/i, '')).join(' '), n = (s.match(/\d+/g) || []).map(Number); if (n.length) P.ref = /TO|-\s*\d+\s*$/i.test(s.replace(/MTO/i, '')) ? [Math.min(...n), Math.max(...n)] : n.length > 1 ? [Math.min(...n), Math.max(...n)] : [n[0], n[0]]; } return P.ref; }
   function context(pages, set, gask) {
-    const N = [], G = new Map(), it = set.item.replace(/\*$/, ''), src = []; if (!it || !/\d/.test(it)) return { names: [], gaskets: [], pages: [] };
+    const N = [], G = new Map(), it = set.item.replace(/\*$/, ''), src = [], dem = [], so = /^\d+$/.test(it); if (!it || !/\d/.test(it)) return { names: [], gaskets: [], pages: [], vitri: '' };
+    const nhom = pages.filter(P => { const r = mtoRef(P); return P.page === set.page || (r && r[0] <= set.page && r[1] >= set.page); }); let co = 0, thieu = 0;
     for (const P of pages) {
-      if (P.mto && P.mto.has(it) && P.page !== set.page) continue; const B = near(P, it).concat(near(P, it + '*')).filter(b => !(P.page === set.page && set.rows.some(r => b.x > r.box[0] - 1 && b.x < r.box[2] && b.y > r.itemY - 1 && b.y < r.box[3] + 160))); if (!B.length) continue; src.push(P.page);
-      const W = titles(P), gs = []; gask.forEach(g => near(P, g.item).forEach(b => gs.push({ g, x: b.x, y: b.y, w: b.w })));
-      for (const b of B) { const t = W.map(w => [dist(w, b), w]).sort((p, q) => p[0] - q[0])[0]; if (t && t[0] < 420) { const n = clean(t[1].s); if (tenOk(n) && !N.includes(n)) N.push(n); } gs.map(g => [dist(g, b), g.g]).sort((p, q) => p[0] - q[0]).slice(0, 1).forEach(([d, g]) => { if (d < 330) G.set(g.text, (G.get(g.text) || 0) + 1); }); }
+      if (P.mto && P.mto.has(it) && P.page !== set.page) continue; if (so && !nhom.includes(P)) continue; /* item chỉ là số: các tờ khác đánh số riêng, và số đó có thể là kích thước */
+      const Bs = near(P, it).concat(near(P, it + '*')).filter(b => !(P.page === set.page && set.rows.some(r => b.x > r.box[0] - 1 && b.x < r.box[2] && b.y > r.itemY - 1 && b.y < r.box[3] + 160))); if (!Bs.length) continue; src.push(P.page);
+      const Bd = Bs.filter((b, i) => !Bs.slice(0, i).some(c => Math.abs(c.x - b.x) < 6 && Math.abs(c.y - b.y) < 6)), gs = []; gask.forEach(g => { if (/^\d+$/.test(g.item) && !nhom.includes(P)) return; near(P, g.item).forEach(b => { const q = mui(P, b); gs.push({ g, q, h: goc(P, hinhCua(P, q)) }); }); });
+      for (const b of Bd) {
+        co++; const q = mui(P, b), h = hinhCua(P, q), t = goc(P, h); if (t && !N.some(n => n.ten === t.ten)) N.push({ ten: t.ten, P }); if (!t) thieu++;
+        /* số lỗ ghi trên chú thích, chỉ dùng khi chú thích nằm ngay ở hình của thiết bị */
+        const c = P.texts.filter(x => !x.rot && x.y < b.y && b.y - x.y < 42 && x.x < b.x + b.w + 30 && x.x + x.w > b.x - 60).map(x => /^(\d{1,3})\s*[xX]\s*(?=[(Ø\d])/.exec(tidy(x.s))).filter(Boolean)[0]; dem.push({ ten: t ? t.ten : '', n: c && h && h.ten ? +c[1] : 0 });
+        const cung = gs.filter(g => t ? g.h && g.h.ten === t.ten : true).map(g => [Math.hypot(g.q.x - q.x, g.q.y - q.y), g.g]).sort((a, b) => a[0] - b[0])[0]; if (cung && cung[0] < 480) G.set(cung[1].text, (G.get(cung[1].text) || 0) + 1);
+      }
     }
-    return { names: N, gaskets: [...G.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]), pages: src };
+    if (!N.length) { const L = nhom.filter(P => P.page !== set.page || !P.ref || nhom.length === 1), R = [...new Set(L.flatMap(P => titles(P).map(t => t.ten || t.tho).filter(Boolean)))]; if (R.length === 1 && nhom.length <= 3) N.push({ ten: R[0], P: L.find(P => titles(P).some(t => t.ten === R[0])) || L[0] }); }
+    /* số vị trí: tổng số bu lông chia số lỗ mỗi chỗ; không tính được thì theo số thiết bị ghi ở tên hình */
+    const ten = N.map(n => n.ten); let vitri = ''; const ds = dem.filter(d => d.n), n0 = ds.length ? ds[0].n : 0;
+    if (ds.length && !thieu && ds.length === dem.length && ds.every(d => d.n === n0) && set.qty && set.qty % n0 === 0) vitri = set.qty / n0;
+    else if (ten.length && !thieu) { let s = 0; for (const n of N) { const H = titles(n.P).filter(t => t.ten === n.ten), k = H.map(h => h.cho).filter(Boolean)[0] || (H.length > 1 ? H.length : 0); if (!k) { s = 0; break; } s += k; } if (s) vitri = s; }
+    return { names: ten, gaskets: [...G.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]), pages: src, vitri };
   }
   const gasketText = r => { const th = /(\d+(?:\.\d+)?)\s*(?:MM)?\s*(?:THK\.?)?\s*GASKET/i.exec(r.desc), m = T(r.mat).replace(/[_ ]?Duro.*$/i, '').replace(/\*+$/, ''); return T(m + (th ? ' ' + th[1] + 'mm' : '')); };
   function analyze(pages) {
@@ -105,5 +147,5 @@
   }
   /* khóa để gộp: cùng cỡ, dài, vật liệu, loại đầu, có hay không từng loại long đen, gasket */
   const joinKey = s => [s.kind, s.size, s.tpi, s.len ? s.len.mm : '', s.head, s.mat, s.nut ? s.nut.mat : 0, s.flat ? 1 : 0, s.spring ? 1 : 0, s.taper ? 1 : 0].join('|').toUpperCase().replace(/\s/g, '');
-  window.BuLong = { analyze, joinKey, sizeOf, lenOf, tidy, kindOf, gasketText, ver: '1.0' };
+  window.BuLong = { analyze, joinKey, sizeOf, lenOf, tidy, kindOf, gasketText, ver: '1.1' };
 })();
