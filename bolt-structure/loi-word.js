@@ -15,7 +15,7 @@
       boltnut: [s.main && T(sz + ' ' + head + ' ' + lop(s.mat, f)), s.nut && T(sz + ' NUT ' + lop(s.nut.mat, f))].filter(Boolean).join(', '),
       size: sz + (L ? 'X' + L.toUpperCase() : '')
     };
-    const w = [[s.spring, 'SPRING WASHER'], [s.flat, 'FLAT WASHER'], [s.taper, 'TAPER WASHER']].filter(a => a[0]).map(a => T(moi(a[0], n) + ' ' + a[1])).join(' ');
+    const wl = [[s.spring, 'SPRING WASHER'], [s.flat, 'FLAT WASHER'], [s.taper, 'TAPER WASHER']].filter(a => a[0]), le = wl.some(a => n && a[0].qty % n), w = wl.map(a => T((le ? a[0].qty : moi(a[0], n)) + ' ' + a[1])).join(le ? ', ' : ' ') + (le ? ' (TOTAL)' : ''); /* không chia đều cho mỗi bu lông thì ghi tổng số */
     return { washer: w ? 'C/W ' + w + (f ? ' (' + f + ')' : '') : '', boltnut: T((s.main ? head + ' ' + T(s.mat) : '') + (s.nut ? ' WITH NUT ' + T(s.nut.mat) : '')), size: T(sz + (s.tpi ? ' ' + s.tpi + 'UNC' : '') + (L ? ' x ' + L : '')) };
   }
   const sizeLine = (j, mau) => mau === 'B' ? T(j.size) + (j.qty !== '' && j.qty != null ? ' '.repeat(81) + 'Qty.: ' + j.qty + ' Ea' : '') : T(j.size) + (j.qty !== '' && j.qty != null ? ' - ' + j.qty + ' EA' : '');
