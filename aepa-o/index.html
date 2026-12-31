@@ -34,7 +34,7 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
 </style>
 </head>
 <body>
-<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.4.0 · chỉ đọc</small></div></header>
+<header><a href="../" title="Về trang chủ">⌂ Trang chủ</a><div class="brand">📂 ĐỌC Ổ O: CHO AEPA<small>v1.5.0 · chỉ đọc</small></div></header>
 <main>
   <div class="bar" id="linkBar"></div>
   <div class="card">
@@ -45,13 +45,13 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     <div class="row" style="margin-top:0"><h2 class="grow" style="margin:0">Lần đọc này</h2><button class="pri" id="scanBtn" type="button" disabled>Đọc lại</button></div>
     <div class="small muted" id="scanMsg">Chưa đọc.</div>
     <div id="result"></div>
-    <div class="hint"><b>Trang này làm gì:</b> đọc tên thư mục AL, JEN và tên, cỡ, ngày sửa của tệp PDF, DWG, DXF rồi đưa sang tab AEPA để bạn duyệt. Tệp nén chỉ ghi tên khi là bản cắt (CT) hoặc Weld Map (WM). Để so vật tư với MR, trang đọc bảng BOM ngay trên máy và chỉ chuyển danh sách tấm (dày, khổ, mác, số lượng). Khi bạn bấm Xem một bản vẽ trong AEPA, tệp đó chỉ chuyển từ tab này sang tab kia ngay trên máy bạn. Để tự điền tiến độ, đến hạn, khách hàng, trang mở báo cáo tuần, List dự án mới nhất và PO ngay trên máy, chỉ chuyển sang AEPA: số AL, JEN, khách hàng, phần trăm từng bước, ngày giao, số PO. Cột giá tiền không được đọc. Trang không ghi, không sửa, không xóa gì trên ổ O: và không gửi tệp nào đi đâu.</div>
+    <div class="hint"><b>Trang này làm gì:</b> đọc tên thư mục AL, JEN và tên, cỡ, ngày sửa của tệp PDF, DWG, DXF rồi đưa sang tab AEPA để bạn duyệt. Tệp nén chỉ ghi tên khi là bản cắt (CT) hoặc Weld Map (WM). Để so vật tư với MR, trang đọc bảng BOM ngay trên máy và chỉ chuyển danh sách tấm (dày, khổ, mác, số lượng). Khi bạn bấm Xem một bản vẽ trong AEPA, tệp đó chỉ chuyển từ tab này sang tab kia ngay trên máy bạn. Để tự điền tiến độ, đến hạn, khách hàng, trang mở báo cáo tuần, List dự án mới nhất và PO ngay trên máy, chỉ chuyển sang AEPA: số AL, JEN, khách hàng, phần trăm từng bước, ngày giao, số PO. Cột giá tiền không được đọc. Trang không ghi, không sửa, không xóa gì trên ổ O:. Tệp chỉ rời máy khi bạn bấm <b>Chuyển cho Claude</b> trong AEPA: đúng các bản vẽ đã chọn được chép thẳng từ máy bạn vào mục AFC của Kho Job riêng, không qua Google.</div>
   </div>
 </main>
 <div id="toast"></div>
 <script>
 /* Chỉ ĐỌC ổ O: (DC quản lý). Mọi quyền thư mục xin ở chế độ 'read'. Không có lệnh ghi.
-   Trang chỉ TẢI VỀ mã đọc PDF và lõi đọc AFC của Steel Plate Cutting khi cần đọc BOM; không có lệnh nào gửi bản vẽ đi.
+   Trang chỉ TẢI VỀ mã đọc PDF và lõi đọc AFC của Steel Plate Cutting khi cần đọc BOM; chỉ một chỗ đưa bản vẽ đi: keKho, khi người dùng bấm Chuyển cho Claude trong AEPA, chép vào Kho Job riêng bằng chung/luu-3d.js.
    Dùng chung quyền thư mục với trang o-job (IndexedDB 'o-job', khóa root). Mỗi lần đọc lưu cỡ, ngày sửa để lần sau chỉ xem tệp mới. */
 (function () {
   'use strict';
@@ -123,12 +123,24 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
     var m = /(?:^|[#&])aepa=([a-f0-9]{24,64})/.exec(location.hash); if (!m) return bar('off', 'Trang này mở từ AEPA: vào trang Bản vẽ, bấm Từ ổ O:, rồi Đọc ổ O:.');
     LINK.token = m[1]; try { history.replaceState(null, '', location.pathname); } catch (e) { /* bỏ qua */ }
     if (!window.opener) return bar('off', 'Tab này không còn nối với AEPA. Đóng tab rồi mở lại từ AEPA.');
-    bar('', 'Đang nối với AEPA…'); var n = 0, hi = function () { try { window.opener.postMessage({ type: 'ao-hello', token: LINK.token, v: 3 }, '*'); } catch (e) { /* thử lại */ } }; hi();
+    bar('', 'Đang nối với AEPA…'); var n = 0, hi = function () { try { window.opener.postMessage({ type: 'ao-hello', token: LINK.token, v: 4 }, '*'); } catch (e) { /* thử lại */ } }; hi();
     LINK.timer = setInterval(function () { if (LINK.loaded || ++n > 120) return clearInterval(LINK.timer); hi(); }, 1000);
   }
   async function fileAt(path) {
     var parts = String(path || '').split('\\').filter(Boolean), dir = ST.root; if (!dir || !parts.length || parts.some(function (x) { return x === '..' || x === '.'; }) || !DWG.test(path)) throw new Error('đường dẫn không hợp lệ');
     for (var i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]); return (await dir.getFileHandle(parts[parts.length - 1])).getFile();
+  }
+  /* Chép một bản vẽ vào mục AFC của Kho Job, bằng đúng cách Bóc 3D đang lưu AFC: đã có thì không chép lại, trùng tên khác nội dung thì thêm bản (2), không đè. */
+  async function keKho(path, al, jen) {
+    for (var i = 0; i < 240 && !ST.ok; i++) { if (!i) bar('off', 'AEPA đang chờ chép bản vẽ: bấm nút chọn hoặc cho phép xem thư mục ở dưới.'); await new Promise(function (z) { setTimeout(z, 500); }); } if (!ST.ok) throw new Error('chưa có quyền xem thư mục trên ổ O:');
+    var f = null; try { f = await fileAt(path); } catch (e) { f = null; }
+    if (!f) { // tên hay đường dẫn dài bị AEPA cắt bớt: tìm trong danh sách vừa đọc, đúng một tệp mới lấy
+      for (var k = 0; k < 240 && !ST.last; k++) await new Promise(function (z) { setTimeout(z, 500); }); var q = String(path).split('\\'), n = q.pop().toLowerCase(), d0 = q.join('\\').toLowerCase(), hit = (ST.last ? ST.last.files : []).filter(function (x) { var y = x[0].toLowerCase(), i = y.lastIndexOf('\\'); return y.slice(i + 1).indexOf(n) === 0 && (!d0 || y.slice(0, Math.max(0, i)).indexOf(d0) === 0); });
+      if (hit.length !== 1) throw new Error(hit.length ? 'có ' + hit.length + ' tệp gần giống tên này' : 'không thấy tệp trên ổ O:, có thể đã đổi tên hoặc chuyển chỗ'); f = await fileAt(hit[0][0]);
+    }
+    if (!/\.pdf$/i.test(f.name)) throw new Error('Kho Job chỉ nhận PDF');
+    if (!window.KHO3D) await new Promise(function (ok, no) { var t = document.createElement('script'); t.src = '../chung/luu-3d.js'; t.onload = ok; t.onerror = function () { no(new Error('chưa tải được phần lưu Kho Job')); }; document.head.appendChild(t); });
+    return window.KHO3D.luuAfc(new File([await f.arrayBuffer()], f.name, { type: 'application/pdf', lastModified: f.lastModified }), { al: al, jen: jen, im: true, thu: true });
   }
   /* ---- đọc BOM tấm thép ngay trên máy bằng lõi đọc AFC của Steel Plate Cutting (cùng mã với tool) ---- */
   var ENG = null;
@@ -326,6 +338,11 @@ th{background:#f7f8fb;font-size:12px;color:var(--muted)}td.r{text-align:right;wh
       for (var i = 0; i < P.length; i++) { if (old[P[i]]) { nOld++; res.skipped.push(String(P[i]).split('\\').pop() + ' (REV cũ)'); continue; } try { var g = await fileAt(P[i]); if (sum + g.size > 60 * 1048576) { res.skipped.push(g.name); continue; } sum += g.size; got.push({ name: g.name, data: await g.arrayBuffer() }); res.files.push(g.name); } catch (x) { res.skipped.push(String(P[i]).split('\\').pop()); } }
       if (!got.length && nOld === P.length) { /* cả nhóm là REV cũ: không phải lỗi */ } else if (!got.length) res.error = 'Không đọc được bản vẽ nào trên ổ O:.'; else try { res.plates = (await localBom(got)).slice(0, 600); if (!res.plates.length) res.error = 'Không thấy bảng BOM có tấm thép. Bản vẽ có thể là ảnh quét.'; } catch (x2) { res.error = 'Chưa đọc được BOM: ' + String(x2 && x2.message || x2).slice(0, 200); }
       post(res); bar('ok', res.error ? (d.job || '') + ': ' + res.error : '✔ Đã đọc ' + res.plates.length + ' dòng tấm của ' + (d.job || '') + ' và chuyển danh sách sang AEPA' + (nOld ? ', bỏ ' + nOld + ' bản vẽ REV cũ' : '') + '. Bản vẽ vẫn ở máy này.'); return;
+    }
+    if (d.type === 'ao-kho') {
+      var rk = { type: 'ao-kho', id: String(d.id), ok: false, msg: '' }; bar('', 'Đang chép ' + String(d.path || '').split('\\').pop() + ' vào Kho Job…');
+      try { var kq = await keKho(String(d.path || ''), String(d.al || ''), String(d.jen || '')); rk.ok = !!kq.ok && kq.kieu !== 'may-nay'; rk.had = kq.kieu === 'co-san'; rk.kho = String(kq.id || ''); rk.job = String(kq.jobName || ''); rk.msg = String(kq.kieu === 'may-nay' ? kq.err || 'máy này chưa nối Kho Job, mở Trang chủ weld-map rồi nhập mã Kho Job' : kq.msg || ''); } catch (er) { rk.msg = String(er && er.message || er); }
+      bar(rk.ok ? 'ok' : 'off', (rk.ok ? '✔ ' : '') + (rk.msg || 'Đã chép') + '. Quay lại tab AEPA.'); post(rk); return;
     }
     if (d.type === 'ao-info') {
       if (!ST.ok || ST.info) return post({ type: 'ao-data', busy: true, errors: [] }); ST.info = true; bar('', 'Đang đọc báo cáo tuần, List dự án và PO, ngay trên máy này…');
