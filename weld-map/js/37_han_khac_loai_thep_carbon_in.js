@@ -27,6 +27,7 @@ function csssCheck(w,d){const r={status:'NONE',msgs:[]};let tbc=false,bad=false;
         tbc=true;r.msgs.push(P+`nhóm vật liệu ${m} (phía thép carbon) CHƯA XÁC NHẬN.`)})}}
   const isG=/Groove|Butt/.test(w.jointType||''),th=parseThk(w.thk);
   if(isG){if(!th.length){tbc=true;r.msgs.push(P+'chưa nhập chiều dày, không kiểm được phạm vi groove '+rng(d.groove)+' mm.')}
+    else if(!wpsGrooveCo(d)){tbc=true;r.msgs.push(P+'chưa có phạm vi Groove, chưa kiểm được chiều dày.')}
     else th.forEach(t=>{const lo=d.groove[0],hi=d.groove[1];if((lo!=null&&t<lo)||(hi!=null&&t>hi)){bad=true;r.msgs.push(P+`chiều dày ${t} mm ngoài phạm vi groove ${rng(d.groove)} mm.`)}})}
   if(w.jointType==='TBC'||!w.jointType){tbc=true;r.msgs.push(P+'loại mối hàn chưa xác nhận.')}
   const od=parseFloat(w.pipeOD);if(od&&(isG||!wpsOdGrooveOnly(d))){const o=d.odRange||[null,null];if((o[0]!=null&&od<o[0])||(o[1]!=null&&od>o[1])){bad=true;r.msgs.push(P+`OD ống ${od} mm ngoài phạm vi "${d.od}".`)}}

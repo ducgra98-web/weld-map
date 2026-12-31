@@ -153,7 +153,7 @@ function wpsPdfRow(r,page,sec){
   const miss=[];
   if(!d.no||!/WPS-?[A-Z]*\d|^[A-Z]*\d/i.test(d.no.replace(/^.*?(?=WPS)/i,'')))miss.push('WPS No.');
   if(!d.process)miss.push('Process');
-  if(!gr||gr[0]==null)miss.push('Groove min'+(r.groove?` ("${r.groove}" không rõ)`:''));
+  if(!gr||gr[0]==null&&gr[1]==null&&!wpsGrooveCo({grooveTxt:r.groove}))miss.push('Groove'+(r.groove?` ("${r.groove}" không rõ)`:''));
   if(!groups.length)miss.push('Nhóm base metal');
   const opt=[];if(!d.rev)opt.push('Rev');if(!d.pqr)opt.push('PQR');if(!d.std)opt.push('Standard');if(!r.od)opt.push('Pipe OD');else if(!od)opt.push(`Pipe OD ("${r.od}" không rõ)`);if(!d.pos)opt.push('Position');if(!d.aws)opt.push('AWS class');
   d._miss=miss;d._blank=opt;
@@ -170,12 +170,12 @@ function wpsPdfCompare(d){
   const diff=[],n=s=>String(s==null?'':s).replace(/\s+/g,' ').replace(/\s*([&+\/])\s*/g,'$1').trim().toLowerCase();
   const cmp=(lbl,a,b)=>{if(a!==''&&a!=null&&n(a)!==n(b))diff.push(`${lbl}: ${b||'(trống)'} → ${a}`)};
   cmp('Rev',d.rev,ex.rev);cmp('Process',d.process,ex.process);cmp('PQR',d.pqr,ex.pqr);cmp('Standard',d.std,ex.std);
-  if(d.groove[0]!=null&&(d.groove[0]!==ex.groove[0]||d.groove[1]!==ex.groove[1]))diff.push(`Groove: ${rng(ex.groove)} → ${rng(d.groove)}`);
+  if((d.groove[0]!=null||d.groove[1]!=null)&&(d.groove[0]!==(ex.groove||[])[0]||d.groove[1]!==(ex.groove||[])[1]))diff.push(`Groove: ${rng(ex.groove)} → ${rng(d.groove)}`);
   if(d._raw.od&&((d.odRange[0]??null)!==(ex.odRange?ex.odRange[0]:null)||(d.odRange[1]??null)!==(ex.odRange?ex.odRange[1]:null)))diff.push(`Pipe OD: ${ex.od} → ${d.od}`);
   if(d.groups.length&&n(d.groups.join(','))!==n((ex.groups||[]).join(',')))diff.push(`Nhóm: ${(ex.groups||[]).join(', ')} → ${d.groups.join(', ')}`);
   return {ex,diff};
 }
-function wpsPdfStrip(d,fname){const o=clone(d);['_page','_sec','_raw','_miss','_blank'].forEach(k=>delete o[k]);o.src=`PDF: ${fname}, trang ${d._page}`+(d._sec?` (${d._sec})`:'');o.user=true;return o}
+function wpsPdfStrip(d,fname){const o=clone(d);if(d._raw&&d._raw.groove)o.grooveTxt=wpsPdfClean(d._raw.groove).slice(0,60);['_page','_sec','_raw','_miss','_blank'].forEach(k=>delete o[k]);o.src=`PDF: ${fname}, trang ${d._page}`+(d._sec?` (${d._sec})`:'');o.user=true;return o}
 let wpsPdfLast=null;
 function wpsPdfPick(){const inp=document.createElement('input');inp.type='file';inp.accept='.pdf,application/pdf';
   inp.onchange=async()=>{const f=inp.files[0];if(!f)return;try{await wpsPdfLoad(new Uint8Array(await f.arrayBuffer()),f.name)}catch(e){console.error(e);toast('Không đọc được PDF: '+e.message,'err',6000)}};inp.click()}
@@ -205,7 +205,7 @@ async function wpsPdfPreview(res){
     const lab={new:['Mới','ok'],miss:['Mới – thiếu ô bắt buộc (vẫn thêm, tô đỏ)','err'],same:['Đã có (WPS thêm), giống','muted'],upd:['Đã có (WPS thêm), khác','warn'],locksame:['Đã có (WPS gốc), giống','muted'],lockdiff:['Đã có (WPS gốc), khác','warn']};
     const cnt={};rows.forEach(r=>{const k=st(r);cnt[k]=(cnt[k]||0)+1});
     const html=`<div class="hint small">Đọc từ <b>${esc(res.fname)}</b>: ${rows.length} WPS. Chỉ lấy giá trị có trong PDF, ô trống để trống (ô gộp trong bảng không được tự điền). Tick dòng muốn thêm / cập nhật. Dòng thiếu ô bắt buộc vẫn thêm được (ô thiếu tô đỏ trong bảng WPS); bấm <b>Sửa</b> để điền ngay. WPS gốc S01–S07 không bị ghi đè. Công cụ không gán WPS cho mối hàn.</div>
-     <div class="tw" style="max-height:56vh"><table class="mini" id="wpPrev"><thead><tr><th><input type="checkbox" id="wpAll"></th><th>WPS No.</th><th>Tr.</th><th>Rev</th><th>Process</th><th>PQR</th><th>Standard</th><th>Base metal → nhóm</th><th>Groove</th><th>Fillet</th><th>Pipe OD</th><th>Position</th><th>AWS class</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.map(r=>{const k=st(r),d=r.d,dis=k.startsWith('lock')||k==='same';const chk=!dis&&(k==='new'||k==='miss');const ms=x=>d._miss.some(m=>m.startsWith(x))?' style="background:rgba(232,56,79,.28)"':'';
+     <div class="tw" style="max-height:56vh"><table class="mini" id="wpPrev"><thead><tr><th><input type="checkbox" id="wpAll"></th><th>WPS No.</th><th>Tr.</th><th>Rev</th><th>Process</th><th>PQR</th><th>Standard</th><th>Base metal → nhóm</th><th>Groove</th><th>Fillet</th><th>Pipe OD</th><th>Position</th><th>AWS class</th><th>Trạng thái</th><th></th></tr></thead><tbody>${rows.map(r=>{const k=st(r),d=r.d,dis=k.startsWith('lock')||k==='same';const chk=!dis&&(k==='new'||k==='miss'||k==='upd'&&!r.ex.edited&&wpsThem(r.ex,d).length>0);const ms=x=>d._miss.some(m=>m.startsWith(x))?' style="background:rgba(232,56,79,.28)"':'';
       const e=s=>s?esc(s):'<span class="muted">–</span>';
       return `<tr data-i="${r.i}"><td><input type="checkbox" data-wpi="${r.i}" ${chk?'checked':''} ${dis?'disabled':''}></td><td><b>${esc(d.no)}</b></td><td>${d._page}</td><td>${e(d.rev)}</td><td${ms('Process')}>${e(d.process)}</td><td>${e(d.pqr)}</td><td>${e(d.std)}</td><td${ms('Nhóm')}>${e(d.base)}${d.groups.length?` → <b>${esc(d.groups.join(', '))}</b>`:' → <b style="color:var(--err)">thiếu nhóm</b>'}</td><td${ms('Groove')}>${d._raw.groove?esc(d._raw.groove):'<span class="muted">–</span>'}</td><td>${e(d.fillet)}</td><td>${d._raw.od?esc(d._raw.od):'<span class="muted">–</span>'}</td><td>${e(d.pos)}</td><td>${e(d.aws)}</td>
        <td><span class="chip ${lab[k][1]}">${lab[k][0]}</span>${d._miss.length?`<div class="small" style="color:var(--err)">Thiếu: ${esc(d._miss.join(', '))}</div>`:''}${r.diff.length?`<div class="small">${r.diff.map(esc).join('<br>')}</div>`:''}${d._blank.length?`<div class="small muted">Trống: ${esc(d._blank.join(', '))}</div>`:''}</td>
@@ -225,14 +225,14 @@ async function wpsPdfPreview(res){
       r.sel.forEach(i=>{const d=res.rows[i],c=wpsPdfCompare(d),o=wpsPdfStrip(d,res.fname);
         if(c.ex){if(!c.ex.user)return;// cập nhật WPS người dùng: chỉ ghi các ô PDF có giá trị
           ['rev','process','pqr','std','base','fillet','pos','aws','brand','remarks'].forEach(k=>{if(o[k])c.ex[k]=o[k]});
-          if(o.groove[0]!=null)c.ex.groove=o.groove;if(d._raw.od){c.ex.odRange=o.odRange;c.ex.od=o.od}if(o.groups.length)c.ex.groups=o.groups;c.ex.src=o.src;u++}
+          if(o.groove[0]!=null||o.groove[1]!=null)c.ex.groove=o.groove;if(o.grooveTxt)c.ex.grooveTxt=o.grooveTxt;if(d._raw.od){c.ex.odRange=o.odRange;c.ex.od=o.od}if(o.groups.length)c.ex.groups=o.groups;c.ex.src=o.src;u++}
         else{S.wpsDb.push(o);a++}});
       refreshAll();toast(`Đã thêm ${a} WPS`+(u?`, cập nhật ${u}`:'')+' từ PDF. Kiểm tra lại ở bảng WPS.','ok',6000);log(`WPS từ PDF ${res.fname}: thêm ${a}, cập nhật ${u}.`);return}
   }
 }
 async function wpsPdfEditExisting(ex,d,res){
   const o=wpsPdfStrip(d,res.fname),m={};
-  ['rev','process','pqr','std','base','fillet','pos','aws','brand','remarks'].forEach(k=>{if(o[k])m[k]=o[k]});if(o.groove[0]!=null)m.groove=o.groove;if(d._raw.od)m.odRange=o.odRange;if(o.groups.length)m.groups=o.groups;m.src=o.src;
+  ['rev','process','pqr','std','base','fillet','pos','aws','brand','remarks'].forEach(k=>{if(o[k])m[k]=o[k]});if(o.groove[0]!=null||o.groove[1]!=null)m.groove=o.groove;if(o.grooveTxt)m.grooveTxt=o.grooveTxt;if(d._raw.od)m.odRange=o.odRange;if(o.groups.length)m.groups=o.groups;m.src=o.src;
   m._note=wpsPdfNote(d,res);return wpsDialog('edit',ex.no,m);
 }
 Object.assign(window,{wpsPdfPick,wpsPdfLoad,wpsPdfParse,wpsPdfItems,wpsPdfRange,wpsPdfGroups});

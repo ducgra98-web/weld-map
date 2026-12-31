@@ -8,7 +8,7 @@
 const NFC=s=>String(s==null?'':s).normalize('NFC');
 wpsPdfItems=(o=>async function(){const r=await o.apply(this,arguments);r.forEach(t=>{t.s=NFC(t.s)});return r})(wpsPdfItems);
 /* "Mối hàn ngấu hoàn toàn ≥ 600 mm", "CJP: ≥3 mm", "CJP: 3 mm" */
-wpsPdfRange=(o=>function(s){let t=NFC(s).replace(/^.*?(?:hoàn\s*toàn|hàn\s*góc|một\s*phần)\s*(?=[≥≤<>\d]|all|un)/i,'').replace(/^\s*(?:CJP|PJP(?:\s*&\s*FW)?|FW)\s*:\s*/i,'').trim();
+wpsPdfRange=(o=>function(s){let t=NFC(s).replace(/^.*?(?:hoàn\s*toàn|hàn\s*góc|một\s*phần)\s*(?=[≥≤<>\d]|all|un|n\/a|not)/i,'').replace(/^\s*(?:CJP|PJP(?:\s*&\s*FW)?|FW)\s*:\s*/i,'').trim();
   const r=o.call(this,t);if(r&&(r[0]!=null||r[1]!=null))return r;const m=/(?:≥|>=)\s*(\d+(?:[.,]\d+)?)/.exec(t);if(m)return [+m[1].replace(',','.'),null];
   const e=/^(\d+(?:[.,]\d+)?)\s*mm$/i.exec(t);if(e){const v=+e[1].replace(',','.');return [v,v]}return r})(wpsPdfRange);
 /* tách ô hai dòng CJP / PJP & FW */

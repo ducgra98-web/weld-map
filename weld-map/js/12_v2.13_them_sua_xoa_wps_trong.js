@@ -21,7 +21,7 @@ function wpsFormHtml(d,isNew){
    <label>PQR No.</label><input id="wfPqr" value="${v('pqr')}">
    <label>Standard</label><input id="wfStd" list="wfStdL" value="${v('std')}">
    <label>Base material (ghi theo WPS)</label><input id="wfBase" value="${v('base')}" placeholder="vd Gr-No. I/II or equivalent">
-   <label>Groove min (mm) <b style="color:var(--err)">*</b></label><input id="wfGlo" type="number" min="0" step="any" value="${n(d.groove,0)}">
+   <label>Groove min (mm) <b style="color:var(--err)">*</b></label><input id="wfGlo" type="number" min="0" step="any" value="${n(d.groove,0)}" placeholder="trống = WPS không ghi giới hạn dưới">
    <label>Groove max (mm)</label><input id="wfGhi" type="number" min="0" step="any" value="${n(d.groove,1)}" placeholder="trống = không giới hạn">
    <label>Pipe OD min (mm)</label><input id="wfOlo" type="number" min="0" step="any" value="${n(d.odRange,0)}" placeholder="trống = mọi cỡ">
    <label>Pipe OD max (mm)</label><input id="wfOhi" type="number" min="0" step="any" value="${n(d.odRange,1)}" placeholder="trống = không giới hạn">
@@ -51,8 +51,8 @@ function wpsReadForm(b,old){
   if(!proc)return 'Nhập Process.';
   const glo=num('wfGlo'),ghi=num('wfGhi'),olo=num('wfOlo'),ohi=num('wfOhi');
   if([glo,ghi,olo,ohi].some(x=>Number.isNaN(x)))return 'Chiều dày / OD phải là số ≥ 0.';
-  if(glo==null)return 'Nhập Groove min (mm). Groove max để trống nếu không giới hạn.';
-  if(ghi!=null&&ghi<glo)return 'Groove max nhỏ hơn Groove min.';
+  if(glo==null&&ghi==null&&!wpsGrooveCo(old))return 'Nhập Groove min (mm), hoặc Groove max nếu WPS chỉ ghi giới hạn trên.';
+  if(ghi!=null&&glo!=null&&ghi<glo)return 'Groove max nhỏ hơn Groove min.';
   if(olo!=null&&ohi!=null&&ohi<olo)return 'Pipe OD max nhỏ hơn Pipe OD min.';
   const groups=[...b.querySelectorAll('[data-wfg]')].filter(x=>x.checked).map(x=>x.dataset.wfg).concat(g('wfGx').split(',').map(s=>s.trim()).filter(Boolean));
   const gu=[...new Set(groups)];if(!gu.length)return 'Chọn ít nhất một nhóm base metal.';

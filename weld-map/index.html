@@ -281,7 +281,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 </head>
 <body>
 <header>
-  <div class="brand">▦ WELD MAP GENERATOR<small>v2.60 · HTML · JEN-AEC-TP · CAD</small></div>
+  <div class="brand">▦ WELD MAP GENERATOR<small>v2.61 · HTML · JEN-AEC-TP · CAD</small></div>
   <div class="mode">ĐẦU VÀO: <b>BẢN VẼ KẾT CẤU AFC (PDF)</b> → ĐẦU RA: <b>WELD MAP PDF + BẢNG WELD MAP (EXCEL)</b></div>
   <div class="act">
     <span id="rsBadge" class="rs proposed" style="display:none"></span>
@@ -510,11 +510,11 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 
 <script src="js/11_v2.11_w_renumber.js?v=c9b2d828"></script>
 
-<script src="js/12_v2.13_them_sua_xoa_wps_trong.js?v=561a63a2"></script>
+<script src="js/12_v2.13_them_sua_xoa_wps_trong.js?v=740a293f"></script>
 
 <script src="js/13_v2.14_them_khung_template.js?v=aac6927c"></script>
 
-<script src="js/14_v2.20_them_wps_tu_pdf_buoc_b.js?v=cfcf8c0e"></script>
+<script src="js/14_v2.20_them_wps_tu_pdf_buoc_b.js?v=c8772daf"></script>
 
 <script src="js/15_v2.23_bom_from_afc.js?v=6be8f8a3"></script>
 
@@ -581,9 +581,9 @@ main{padding:8px 10px}
 .swatch{width:18px;height:18px;min-height:0;padding:0;border-radius:3px;border:1px solid #888}
 </style>
 <script src="js/25_v2.29_material_bom.js?v=81921bf2"></script>
-<script src="js/26_core_state_render.js?v=69a81e74"></script>
+<script src="js/26_core_state_render.js?v=ea340c81"></script>
 <script src="js/27_weld_map_table_rows_referenc.js?v=3516c753"></script>
-<script src="js/28_navigation.js?v=e4b2e435"></script>
+<script src="js/28_navigation.js?v=723dd58e"></script>
 <script>
 </script>
 <script src="js/29_cad_module_pdf_vector_editab.js?v=0d0dd3b4"></script>
@@ -594,13 +594,13 @@ main{padding:8px 10px}
 
 <script src="js/33_v2.33_bo_phia_dem_dem_moi_ph.js?v=c4c744fa"></script>
 
-<script src="js/34_v2.34_xoa_wps_doc_them_dang.js?v=e4aca813"></script>
+<script src="js/34_v2.34_xoa_wps_doc_them_dang.js?v=597ac14a"></script>
 
 <script src="js/35_v2.35_tu_dong_dien_wps_ghep.js?v=fd14828f"></script>
 
-<script src="js/36_v2.36_wps_thieu_o_bat_buoc_v.js?v=d1e67c17"></script>
+<script src="js/36_v2.36_wps_thieu_o_bat_buoc_v.js?v=f897877c"></script>
 
-<script src="js/37_han_khac_loai_thep_carbon_in.js?v=ff2cc731"></script>
+<script src="js/37_han_khac_loai_thep_carbon_in.js?v=23bebfa7"></script>
 
 <script src="js/38_toi_da_5_wps_cho_1_moi_han_w.js?v=099fe1af"></script>
 
@@ -608,7 +608,7 @@ main{padding:8px 10px}
 
 <script src="js/40_khung_moi_han_moi_muc_co_nut.js?v=531e5a50"></script>
 
-<script src="js/41_canh_bao_do_ngay_tai_o_wps_c.js?v=fc2b4deb"></script>
+<script src="js/41_canh_bao_do_ngay_tai_o_wps_c.js?v=78bd0499"></script>
 
 <script src="js/42_pdf_export_pdf_lib_original.js?v=ddf98887"></script>
 <script src="js/43_v2.29_default_weld_map_frame.js?v=4c05f473"></script>
@@ -621,10 +621,12 @@ main{padding:8px 10px}
 <script src="js/50_v2.50.6_xac_nhan_tat_ca_gon_bang_d.js?v=8858e0b9"></script>
 <script src="js/51_v2.51_ngoac_trung.js?v=80786dcb"></script>
 <script src="js/52_v2.53_wps_nhieu_trong_dong.js?v=b0832a3e"></script>
-<script src="js/53_v2.54_wps_tu_o_o.js?v=221433d0"></script>
-<script src="js/54_v2.56_bo_wps_theo_job.js?v=049dce76"></script>
-<script src="js/55_v2.57_doc_du_wps.js?v=60aa38d9"></script>
+<script src="js/53_v2.54_wps_tu_o_o.js?v=dede21b4"></script>
+<script src="js/54_v2.56_bo_wps_theo_job.js?v=b6397bcf"></script>
+<script src="js/55_v2.57_doc_du_wps.js?v=f2f5d720"></script>
 <script src="js/56_v2.60_gom_w_pos.js?v=671487a4"></script>
+<script src="js/57_v2.61_doc_lai_groove.js?v=c5cf6a43"></script>
+<script src="js/58_v2.61_khung_theo_job.js?v=a4d98f14"></script>
 
 <script>window.__JOB_TOOL={id:'weld-map',name:'Weld Map',openPdf:function(b,n){if(typeof afcOpenNew==='function')return afcOpenNew(b,n);var i=document.getElementById('inPdf'),d=new DataTransfer();d.items.add(new File([b],n,{type:'application/pdf'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))},save:function(){return window.saveProject({saveAs:true})},open:function(){return window.openProject()},ready:function(){return typeof window.openProject==='function'},hint:'Sau khi lưu hoặc mở từ Job, bấm Lưu dự án / Ctrl+S trong Weld Map sẽ ghi đè thẳng vào file trong Job.'};</script>
 <script src="../chung/doc-ban-ve.js?v=288dfb10"></script>

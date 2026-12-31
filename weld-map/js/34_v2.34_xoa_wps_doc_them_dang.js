@@ -43,7 +43,7 @@ wpsPdfParse=(o=>function(items){const res=o.call(this,items);const forms=wpsForm
   if(res.kind==='table'){
     const bad=res.rows.filter(d=>!WPS_NO_OK.test(d.no));let rows=res.rows.filter(d=>WPS_NO_OK.test(d.no));
     /* trùng số WPS (trang form bị đọc như bảng): giữ dòng có nhiều ô nhất */
-    const filled=d=>['rev','process','pqr','std','base','pos','aws'].filter(k=>d[k]).length+(d.groove[0]!=null?1:0);
+    const filled=d=>['rev','process','pqr','std','base','pos','aws'].filter(k=>d[k]).length+(d.groove[0]!=null||d.groove[1]!=null?1:0);
     const best=new Map();rows.forEach(d=>{const b=best.get(d.no);if(!b||filled(d)>filled(b))best.set(d.no,d)});rows=rows.filter(d=>best.get(d.no)===d);
     const dropP=[...new Set(bad.map(d=>d._page))];
     res.warn=res.warn.filter(w=>!/không đọc được số WPS đầy đủ/.test(w));
@@ -61,7 +61,7 @@ wpsPdfParse=(o=>function(items){const res=o.call(this,items);const forms=wpsForm
         if(f.std&&(!d.std||(nf(f.std).includes(nf(d.std))&&nf(f.std)!==nf(d.std)))){d.std=f.std;fill.push('Standard')}else put('std',f.std,'Standard');
         put('rev',f.rev,'Rev');put('pqr',f.pqr,'PQR');put('aws',f.aws,'AWS class');put('brand',f.brand,'Brand');put('pos',f.pos,'Position');
         if(!d.process&&f.proc){d.process=f.proc;fill.push('Process')}
-        const g=wpsPdfRange(f.groove);if(g&&g[0]!=null){if(d.groove[0]==null){d.groove=g;d._raw.groove=f.groove;fill.push('Groove')}else if(g[0]!==d.groove[0]||g[1]!==d.groove[1])conf.push(`Groove: bảng ${rng(d.groove)}, trang ${f.page} ${rng(g)}`)}
+        const g=wpsPdfRange(f.groove);if(g&&(g[0]!=null||g[1]!=null)){if(d.groove[0]==null&&d.groove[1]==null){d.groove=g;d._raw.groove=f.groove;fill.push('Groove')}else if(g[0]!==d.groove[0]||g[1]!==d.groove[1])conf.push(`Groove: bảng ${rng(d.groove)}, trang ${f.page} ${rng(g)}`)}
         if(!d.fillet&&f.fillet){d.fillet=f.fillet;fill.push('Fillet')}
         const od=wpsPdfRange(f.od);if(od&&!d._raw.od){d.odRange=od;d.od=wpsOdText(od);d._raw.od=f.od;fill.push('Pipe OD')}else if(od&&d._raw.od&&((od[0]??null)!==(d.odRange[0]??null)||(od[1]??null)!==(d.odRange[1]??null)))conf.push(`Pipe OD: bảng ${d.od}, trang ${f.page} ${wpsOdText(od)}`);
         if(!d.groups.length&&f.grp){d.groups=wpsPdfGroups(f.grp);if(d.groups.length)fill.push('Nhóm base metal')}
@@ -70,7 +70,7 @@ wpsPdfParse=(o=>function(items){const res=o.call(this,items);const forms=wpsForm
         d._fill=fill;d._conf=conf;if(fill.length)nFill++;
         /* tính lại ô thiếu */
         const r2=wpsPdfRow({no:d.no,rev:d.rev,proc:d.process,pqr:d.pqr,std:d.std,base:d.base,groove:d._raw.groove,fillet:d.fillet,od:d._raw.od,pos:d.pos,aws:d.aws,brand:d.brand,rem:d.remarks},d._page,d._sec);
-        d._miss=r2._miss.filter(x=>!(x.startsWith('Groove')&&d.groove[0]!=null)&&!(x.startsWith('Nhóm')&&d.groups.length));d._blank=r2._blank.filter(x=>!(x.startsWith('Pipe OD')&&d._raw.od))});
+        d._miss=r2._miss.filter(x=>!(x.startsWith('Groove')&&(d.groove[0]!=null||d.groove[1]!=null))&&!(x.startsWith('Nhóm')&&d.groups.length));d._blank=r2._blank.filter(x=>!(x.startsWith('Pipe OD')&&d._raw.od))});
       if(nFill)res.warn.push(`Ô trống / ô gộp của bảng được điền theo trang WPS chi tiết của chính WPS đó (${nFill} WPS). Ô khác nhau giữa bảng và trang chi tiết chỉ được báo, không ghi đè.`)}}
   return res})(wpsPdfParse);
 /* ghi chú nguồn: thêm phần điền từ trang chi tiết / chỗ khác nhau */

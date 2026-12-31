@@ -18,7 +18,7 @@ function wpsIssues(w,no){const d=S.wpsDb.find(x=>x.no===no),out=[];if(!d)return 
     mats.forEach(m=>{const mi=matInfo(m);if(mi&&mi.confirmed&&mi.group&&!(d.groups||[]).includes(mi.group)&&!/^SS$/i.test(mi.group))E(`${m} (${mi.group}) ngoài base metal ${d.base||''}`)})}
   const G=wpsGJ(w),th=parseThk(w.thk);
   if(!w.jointType||w.jointType==='TBC')N('Loại mối hàn chưa xác nhận');
-  if(G){const g=d.groove||[null,null];if(!th.length)N('Chưa có chiều dày để kiểm dải Groove '+rng(g));
+  if(G){const g=d.groove||[null,null];if(!th.length)N('Chưa có chiều dày để kiểm dải Groove '+rng(g));else if(!wpsGrooveCo(d))N('WPS chưa có phạm vi Groove, chưa kiểm được chiều dày');
     else{const bad=[...new Set(th.filter(t=>(g[0]!=null&&t<g[0])||(g[1]!=null&&t>g[1])))];if(bad.length)E(`Dày ${bad.join(', ')} mm ngoài dải Groove ${rng(g)} mm`)}}
   if(/Fillet/.test(w.jointType||'')&&!G&&th.length&&typeof wpsPdfRange==='function'){const f=wpsPdfRange(d.fillet||'');if(f&&(f[0]!=null||f[1]!=null)){const bad=th.filter(t=>(f[0]!=null&&t<f[0])||(f[1]!=null&&t>f[1]));if(bad.length)E(`Dày ${[...new Set(bad)].join(', ')} mm ngoài dải Fillet ${rng(f)} mm`)}}
   const od=parseFloat(w.pipeOD);if(od&&(G||!wpsOdGrooveOnly(d))){const o=d.odRange||[null,null];if((o[0]!=null&&od<o[0])||(o[1]!=null&&od>o[1]))E(`OD ống ${od} mm ngoài dải ${d.od}`)}

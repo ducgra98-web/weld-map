@@ -7,7 +7,7 @@
    bottom-left of the page box). One primitive generator is used for the
    screen overlay (SVG) and the exported PDF (pdf-lib), so both align.
    ========================================================================== */
-const APP_VERSION='2.60.0';
+const APP_VERSION='2.61.0';
 const EMBED_PDF_B64='';
 const PROPOSED=[];
 const EMBED_NAME='JEN-AEC-TP-DFS-0001_0_RADIATOR COOLER BASE DRAWING AM60-7HA.03.pdf';
@@ -105,10 +105,11 @@ function restoreSnap(s){Object.assign(S,JSON.parse(s));if(pdfDoc&&!liveSheets().
 /* Bước hoàn tác đầy đủ: snapshot() không giữ CAD, tỷ lệ CAD, khung vì nặng hoặc không sửa qua hoàn tác. Ba thao tác sau thay cả những phần đó nên lưu riêng:
    'open'  mở dự án khác: cả S cũ, PDF, tờ đang xem, file đang nối với nút Lưu
    'cfg'   xóa tất cả kèm cài đặt: S cũ, giữ CAD hiện tại
-   'sheet' xóa hẳn khung thêm n: nét CAD của tờ n */
+   'sheet' xóa hẳn khung thêm n: nét CAD của tờ n
+   'khung' đổi khung tên theo Job (v2.61): chữ khung cũ */
 let undoBusy=false;
 function undoPack(k,n){const e={k,n,s:snapshot()};
-  if(k==='sheet')e.cad=S.cad&&S.cad[n];else e.S=S;
+  if(k==='sheet')e.cad=S.cad&&S.cad[n];else if(k==='khung')e.fr=S.wmFrame?clone(S.wmFrame):null;else e.S=S;
   if(k==='open')Object.assign(e,{pdf:pdfBytes,sheet:curSheet,handle:projHandle,incPdf:projIncPdf,saved:asSaved,report:lastOpenReport});
   return e}
 function pushUndoAll(k,n){undoStack.push(undoPack(k,n));if(undoStack.length>150)undoStack.shift();
@@ -118,6 +119,7 @@ async function cadLeaveAll(){try{if(typeof cadFullOn==='function'&&cadFullOn())a
 async function undoUnpack(e){
   if(e.k==='sheet'){S.cad=S.cad||{};if(e.cad)S.cad[e.n]=e.cad;else delete S.cad[e.n];restoreSnap(e.s);
     if(cadModel){await cadModelBuild();vp1=cadModel.vp;layoutPage();cadRefresh()}return}
+  if(e.k==='khung'){S.wmFrame=e.fr;restoreSnap(e.s);await wmfRefreshAll();return}
   if(e.k==='cfg'){const c=S.cad;S=e.S;S.cad=c;return restoreSnap(e.s)}
   S=e.S;selUid=null;projHandle=e.handle;projIncPdf=e.incPdf;asSaved=e.saved;lastOpenReport=e.report;projBadge();
   if(pdfBytes!==e.pdf){if(e.pdf)await loadPdfBytes(e.pdf,S.drawing.fileName);else pdfUnload()}
@@ -227,7 +229,7 @@ function ptsText(q){q=+q||1;return q+(q>1?' points':' point')}
 /* ---------------- WPS applicability (never assigns, only checks) ---------------- */
 function parseThk(t){const n=String(t||'').replace(/,/g,' ').match(/\d+(\.\d+)?/g);return n?n.map(Number):[]}
 function matInfo(name){return S.materials.find(m=>m.name.trim().toLowerCase()===String(name||'').trim().toLowerCase())}
-function rng(a){return a[1]==null?('>= '+a[0]):(a[0]+' ~ '+a[1])}
+function rng(a){const lo=a&&a[0],hi=a&&a[1];return lo==null&&hi==null?'chưa có':hi==null?'>= '+lo:lo==null?'<= '+hi:lo+' ~ '+hi}
 function wpsCheckOne(w,no){
   const r={status:'NONE',msgs:[]};
   const d=S.wpsDb.find(x=>x.no===no);
@@ -242,6 +244,7 @@ function wpsCheckOne(w,no){
   if(d.groups[0]==='Q235B+SS'){tbc=true;r.msgs.push(P+'S04 chỉ dùng cho mối hàn Q235B với inox.')}
   const isG=/Groove|Butt/.test(w.jointType);const th=parseThk(w.thk);
   if(isG){if(!th.length){tbc=true;r.msgs.push(P+'chưa nhập chiều dày, không kiểm được phạm vi groove '+rng(d.groove)+' mm.')}
+    else if(!wpsGrooveCo(d)){tbc=true;r.msgs.push(P+'chưa có phạm vi Groove, chưa kiểm được chiều dày.')}
     else th.forEach(t=>{const lo=d.groove[0],hi=d.groove[1];if((lo!=null&&t<lo)||(hi!=null&&t>hi)){bad=true;r.msgs.push(P+`chiều dày ${t} mm ngoài phạm vi groove ${rng(d.groove)} mm.`)}})}
   if(w.jointType==='TBC'||!w.jointType){tbc=true;r.msgs.push(P+'loại mối hàn chưa xác nhận.')}
   const od=parseFloat(w.pipeOD);if(od){const o=d.odRange;if((o[0]!=null&&od<o[0])||(o[1]!=null&&od>o[1])){bad=true;r.msgs.push(P+`OD ống ${od} mm ngoài phạm vi "${d.od}".`)}}
@@ -258,6 +261,11 @@ function wpsCheck(w){
   const worst=rs.reduce((a,r)=>order[r.status]>order[a]?r.status:a,'SUPPORTED');
   return {status:worst,msgs:[].concat(...rs.map(r=>r.msgs))};
 }
+/* WPS có phạm vi Groove để kiểm: có số, hoặc WPS ghi rõ không giới hạn */
+function wpsGrooveCo(d){const g=d&&d.groove||[];return g[0]!=null||g[1]!=null||/unlimited|all\s*size|không\s*giới\s*hạn/i.test(String(d&&d.grooveTxt||''))}
+/* ô Groove để xem: số nếu đọc được, không thì đúng chữ ghi trong WPS, không có gì thì nói chưa đọc được */
+function wpsGrooveHien(d){const g=d&&d.groove||[];return g[0]!=null||g[1]!=null?rng(g):String(d&&d.grooveTxt||'').trim()||'chưa đọc được'}
+let wpsThem=()=>[]; // gán ở js/57
 function wcLabel(s){return s==='NONE'?'WPS TO BE CONFIRMED':s==='TBC'?'TO BE CONFIRMED':s}
 
 /* ---------------- point count vs BOM quantity ----------------

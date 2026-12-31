@@ -11,11 +11,11 @@ const wpsIsBase=d=>!d.user&&WPS_DB_DEFAULT.some(x=>x.no===d.no);
 function wpsDoc(d){const m=/^PDF:\s*(.+?\.pdf)\s*(?:,|$)/i.exec(String(d&&d.src||''));return m?m[1]:''}
 /** AL có nhiều WPS nhất trong một danh mục */
 function wpsMainAl(rows){const c={};(rows||[]).forEach(d=>{const a=alOf(d.no);if(a)c[a]=(c[a]||0)+1});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||''}
-const wpsLack=d=>[!d.process&&'Process',!d.std&&'Standard',(!d.groove||d.groove[0]==null&&d.groove[1]==null)&&'Groove',!(d.groups||[]).length&&'nhóm vật liệu'].filter(Boolean);
+const wpsLack=d=>[!d.process&&'Process',!d.std&&'Standard',!wpsGrooveCo(d)&&'Groove',!(d.groups||[]).length&&'nhóm vật liệu'].filter(Boolean);
 const WPS_FLD=['no','rev','process','pqr','std','base','groups','groove','fillet','od','odRange','pos','aws','brand','remarks'];
 /** bản đã đọc từ PDF trước đây còn dính chữ quanh giá trị ("FCAW W", "Mối hàn ngấu hoàn toàn ≥ 600 mm"): gỡ ra, không thêm giá trị nào */
-function wpsClean(d){const x=clone(d),cut=s=>String(s||'').replace(/^.*?(?:hoàn\s*toàn|hàn\s*góc|một\s*phần)\s*(?=[≥≤<>\d]|all|un)/i,'').trim();x.process=String(x.process||'').replace(/\s+W$/,'');
-  if(/hoàn\s*toàn|hàn\s*góc/i.test(x.fillet||''))x.fillet=cut(x.fillet);if(/hoàn\s*toàn|hàn\s*góc/i.test(x.od||'')){const r=wpsOdParse(cut(x.od));if(r[0]!=null||r[1]!=null){x.odRange=r;x.od=wpsOdText(r)}}return x}
+function wpsClean(d){const x=clone(d),cut=s=>String(s||'').replace(/^.*?(?:hoàn\s*toàn|hàn\s*góc|một\s*phần)\s*(?=[≥≤<>\d]|all|un|n\/a|not)/i,'').trim();x.process=String(x.process||'').replace(/\s+W$/,'');
+  if(/hoàn\s*toàn|hàn\s*góc/i.test(x.fillet||''))x.fillet=cut(x.fillet);if(/hoàn\s*toàn|hàn\s*góc/i.test(x.od||'')){const r=wpsOdParse(cut(x.od));if(r[0]!=null||r[1]!=null){x.odRange=r;x.od=wpsOdText(r)}}if(!(x.groups||[]).length&&x.base)x.groups=wpsPdfGroups(x.base);return x}
 const wpsSig=rows=>JSON.stringify(rows.map(wpsClean).map(d=>WPS_FLD.map(k=>d[k]==null?'':d[k])).sort((a,b)=>String(a[0]).localeCompare(b[0])));
 
 /* ---- 1) nơi nhớ trên máy: bộ đã nạp + phần đầu tệp Kho Job đã đọc ---- */
@@ -42,11 +42,11 @@ const wsCfg=()=>{let c=null;try{c=JSON.parse(localStorage.getItem('fabtools-gh')
 const wsGet=(c,p)=>fetch(c.api+'/repos/'+c.repo+'/contents/'+p.split('/').map(encodeURIComponent).join('/'),{cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github.raw+json'}});
 /** Weld Map trong Kho Job: [{id,name,job,saved,path?,data?}] — chỉ đọc */
 async function wsKjFiles(){
-  const J=new Map(),F=new Map();let err='';
+  const J=new Map(),F=new Map(),BV=[];let err='';
   const d=await new Promise(ok=>{let q;try{q=indexedDB.open('fabtools-jobs')}catch(e){return ok(null)}q.onupgradeneeded=()=>{try{q.transaction.abort()}catch(e){}};q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});
-  if(d){const all=s=>new Promise(ok=>{try{const q=d.transaction(s).objectStore(s).getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])}catch(e){ok([])}});(await all('jobs')).forEach(j=>J.set(j.id,j));(await all('files')).forEach(f=>{if(f.tool==='weld-map')F.set(f.id,f)});d.close()}
-  const c=wsCfg();if(c)try{const r=await wsGet(c,'index.json');if(r.ok){const o=await r.json(),cf=o.files||{};[...F.values()].forEach(f=>{if(!cf[f.id]&&f.remote)F.delete(f.id)});Object.values(o.jobs||{}).forEach(j=>{if(!J.has(j.id))J.set(j.id,j)});Object.values(cf).forEach(f=>{if(f.tool!=='weld-map')return;const l=F.get(f.id);if(!l||(f.saved||0)>(l.saved||0))F.set(f.id,{...f,remote:true});else l.path=l.path||f.path})}else err='Kho Job chung trả lỗi '+r.status}catch(e){err='Không nối được Kho Job chung'}
-  return {c,err,jobs:[...J.values()].filter(j=>j.id!=='__mr'),files:[...F.values()].map(f=>({id:f.id,name:f.name,job:(J.get(f.job)||{}).name||'',saved:f.saved||0,path:f.path||'jobs/'+f.job+'/weld-map/'+f.id+'.json',data:f.remote?null:f.data}))}}
+  if(d){const all=s=>new Promise(ok=>{try{const q=d.transaction(s).objectStore(s).getAll();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])}catch(e){ok([])}});(await all('jobs')).forEach(j=>J.set(j.id,j));(await all('files')).forEach(f=>{if(f.tool==='weld-map')F.set(f.id,f);else if(f.tool==='pdf'||f.tool==='stp')BV.push(f)});d.close()}
+  const c=wsCfg();if(c)try{const r=await wsGet(c,'index.json');if(r.ok){const o=await r.json(),cf=o.files||{};[...F.values()].forEach(f=>{if(!cf[f.id]&&f.remote)F.delete(f.id)});Object.values(o.jobs||{}).forEach(j=>{if(!J.has(j.id))J.set(j.id,j)});Object.values(cf).forEach(f=>{if(f.tool==='pdf'||f.tool==='stp')BV.push(f);if(f.tool!=='weld-map')return;const l=F.get(f.id);if(!l||(f.saved||0)>(l.saved||0))F.set(f.id,{...f,remote:true});else l.path=l.path||f.path})}else err='Kho Job chung trả lỗi '+r.status}catch(e){err='Không nối được Kho Job chung'}
+  return {c,err,bv:BV.map(f=>({name:f.name,job:(J.get(f.job)||{}).name||''})),jobs:[...J.values()].filter(j=>j.id!=='__mr'),files:[...F.values()].map(f=>({id:f.id,name:f.name,job:(J.get(f.job)||{}).name||'',saved:f.saved||0,path:f.path||'jobs/'+f.job+'/weld-map/'+f.id+'.json',data:f.remote?null:f.data}))}}
 /** Mọi bộ WPS có sẵn. Mỗi bộ: {al, als:[AL dùng được], jens, rows, at, files:[tên Weld Map], docs, lack, here} */
 async function wpsSets(force){
   if(WS.sets&&!force)return WS.sets;if(WS.busy)return WS.busy;
@@ -64,16 +64,18 @@ async function wpsSets(force){
     out.sort((a,b)=>a.lack/a.rows.length-b.lack/b.rows.length||b.at-a.at);
     /* JEN → AL: theo Weld Map đã làm */
     WS.jmap={};H.forEach(h=>{const a=alOf(h.job)||alOf(h.name);if(a)jensOf([h.fn,h.dno].join(' ')).forEach(n=>{(WS.jmap[n]=WS.jmap[n]||{})[a]=((WS.jmap[n]||{})[a]||0)+1})});
+    /* JEN chưa có Weld Map: theo bản vẽ, file 3D đã lưu trong Job */
+    WS.jbv={};(k.bv||[]).forEach(f=>{const a=alOf(f.job),n=jensOf(f.name);if(a&&n.length===1)(WS.jbv[n[0]]=WS.jbv[n[0]]||{})[a]=((WS.jbv[n[0]]||{})[a]||0)+1});
     WS.jobs=[...new Set(k.jobs.map(j=>alOf(j.name)).concat(out.flatMap(x=>x.als)).filter(Boolean))].sort((a,b)=>b-a);
     return WS.sets=out})().finally(()=>{WS.busy=null})}
 
 /* ---- 3) nhận Job ---- */
 async function wpsJobNow(){
   const src=[S.drawing.fileName,S.drawing.no,S.weldMap&&S.weldMap.no].join(' '),jen=(jensOf(src)[0]||'')+'';let al='',why='';
-  const set=(S.settings||{}).wpsJob;if(set&&set.al&&set.f===(S.drawing.fileName||'')){al=set.al;why='bạn chọn'}
+  const set=(S.settings||{}).wpsJob;if(set&&set.al&&set.f===(S.drawing.fileName||'')){al=set.al;why=set.vi||'bạn chọn'}
   if(!al&&(al=alOf(src)))why='theo tên bản vẽ';
   const cur=al?'':alOf(await oCurJob());
-  if(!al&&jen){const c=(WS.jmap||{})[jen]||{},k=Object.keys(c).sort((a,b)=>c[b]-c[a]);if(k.length){al=k.includes(cur)?cur:k[0];why=`theo JEN${jen} trong Kho Job`}}
+  if(!al&&jen){const c=(WS.jmap||{})[jen]||(WS.jbv||{})[jen]||{},k=Object.keys(c).sort((a,b)=>c[b]-c[a]);if(k.length){al=k.includes(cur)?cur:k[0];why=`theo JEN${jen} trong Kho Job`}}
   if(!al&&cur){al=cur;why='theo Job đang mở'}
   WS.al=al;WS.jen=jen;WS.why=why;return {al,jen,why}}
 const wpsSetsOf=al=>(WS.sets||[]).filter(x=>x.als.includes(al)).sort((a,b)=>(b.al===al)-(a.al===al));
@@ -85,7 +87,7 @@ function wpsUseSet(x,quiet){
   pushUndo();const keepNo=new Set();S.welds.forEach(w=>{if(w.wps&&!w.wpsAuto)wpsAll(w).forEach(n=>keepNo.add(n))});
   const rows=clone(x.rows).map(d=>x.base?d:{...d,user:true}),nos=new Set(rows.map(d=>wpsPdfNorm(d.no))),left=S.wpsDb.filter(d=>keepNo.has(d.no)&&!nos.has(wpsPdfNorm(d.no)));
   S.wpsDb=rows.concat(left);if(!S.wpsDb.some(d=>d.no===wpsSel))wpsSel=null;const kd=wpsDwgKind();
-  const mine=rows.filter(d=>{const k=wpsKind(d);return !k||k===kd}).map(d=>d.no),R=wpsFillBy(mine);S.settings.wpsJob={al:WS.al||x.al,f:S.drawing.fileName||''};
+  const mine=rows.filter(d=>{const k=wpsKind(d);return !k||k===kd}).map(d=>d.no),R=wpsFillBy(mine);S.settings.wpsJob={al:WS.al||x.al,f:S.drawing.fileName||'',vi:quiet&&WS.why||''};
   refreshAll();if(!wpsSel)$('bDet').innerHTML='<div class="muted" style="padding:14px">Bấm vào một WPS để xem chi tiết.</div>';
   const t=`${quiet?'Đã tự lấy':'Đang dùng'} ${rows.length} WPS của AL-${x.al}${S.welds.length?`: điền ${R.done} mối hàn (ô cam, chờ bạn xác nhận)${R.keep?`, giữ ${R.keep} mối chọn tay`:''}${R.none.length?`, ${R.none.length} mối chưa có WPS hợp lệ`:''}`:'. Mối hàn thêm sau sẽ tự có WPS'}.${left.length?` Giữ lại ${left.map(d=>d.no).join(', ')} vì mối hàn đang dùng.`:''}`;
   toast(t,R.none.length||left.length?'warn':'ok',9000);log('Bộ WPS: '+t,'OK');return {...R,left}}
@@ -165,12 +167,12 @@ wpsIsDissim=(o=>function(d){return o.apply(this,arguments)||!!d&&/\b[SQ]\s?\d{3}
 wpsAutoEval=(o=>function(w,c){const r=o.apply(this,arguments);if(!r.rows.length)return r;const G=wpsGJ(w),M0=[w.matA,w.matB].filter(Boolean),M=M0.map(m=>[m,wpsSteel(m)]).filter(x=>x[1].size&&!x[1].has('SS'));
   r.rows.forEach(x=>{const d=S.wpsDb.find(y=>y.no===x.no);if(!d)return;if(!wpsIsDissim(d)&&M0.length&&M0.every(m=>wpsIsSSmat(m))&&[...wpsSteel(d.base)].join()==='SS')x.why=x.why.filter(y=>y!=='vật liệu inox');
     if(!wpsIsDissim(d)){const B=wpsSteel([d.base].concat(d.groups||[]).join(' ; '));if(B.size)M.forEach(([m,f])=>{if(![...f].some(k=>B.has(k))&&!x.why.some(y=>y.includes(m)))x.why.push(`${m} ngoài base metal ${d.base}`)})}
-    if(G&&d.user&&(!d.groove||d.groove[0]==null&&d.groove[1]==null))x.why.push('WPS chưa ghi phạm vi chiều dày groove')});
+    if(G&&d.user&&!wpsGrooveCo(d))x.why.push('WPS chưa có phạm vi Groove trong danh mục')});
   /* SAW (hàn máy) chỉ điền khi không còn quy trình nào khác hợp lệ */
   const ok=r.rows.filter(x=>!x.why.length).map(x=>x.no),saw=n=>/^SAW$/i.test(String((S.wpsDb.find(d=>d.no===n)||{}).process||'').trim()),L=ok.some(n=>!saw(n))?ok.filter(n=>!saw(n)):ok;r.pick=L.slice(0,wpsAutoN(c||wpsAutoCfg()));return r})(wpsAutoEval);
 
 /* ---- 7) đọc trang WPS chi tiết song ngữ: chữ thừa quanh giá trị ---- */
-wpsFormParse=(o=>function(items){const cut=s=>String(s||'').replace(/^.*?(?:hoàn\s*toàn|hàn\s*góc|một\s*phần)\s*(?=[≥≤<>\d]|all|un)/i,'').trim();let AL=null;
+wpsFormParse=(o=>function(items){const cut=s=>String(s||'').replace(/^.*?(?:hoàn\s*toàn|hàn\s*góc|một\s*phần)\s*(?=[≥≤<>\d]|all|un|n\/a|not)/i,'').trim();let AL=null;
   return o.apply(this,arguments).map(f=>{f.proc=String(f.proc||'').replace(/\s+W$/,'');f.groove=cut(f.groove).replace(/\s*(?:mm\b)?\s*(?:and|&|or)\s*Plate.*$/i,'');f.fillet=cut(f.fillet);f.od=cut(f.od).replace(/\s*(?:mm\b)?\s*(?:and|&|or)\s*Plate.*$/i,'');f.odPjp=cut(f.odPjp);
     if(!f.pqr||!f.std||!f.rev){const T=wpsPdfLines(items.filter(t=>t.p===f.page)).map(l=>l.s);const g=re=>{for(const s of T){const m=re.exec(s);if(m)return m[1].trim()}return ''};
       f.pqr=f.pqr||(T.join(' ').match(/\bPQR-[A-Z0-9]+(?:-[A-Z0-9]+)*/g)||[]).filter((x,i,a)=>a.indexOf(x)===i).slice(0,4).join(' & ');f.std=f.std||g(/\b(AWS\s*D1\.\d(?:M)?(?:\s*[:\-]?\s*20\d\d)?|ASME\s*(?:Sec(?:tion)?\.?\s*)?IX(?:\s*[:\-]?\s*20\d\d)?)/i);f.rev=f.rev||g(/\bRev(?:ision)?\.?\s*(?:No\.?)?\s*(?:\/[^:0-9]{0,24})?[:.]?\s*(\d{1,2})\b/i)}
