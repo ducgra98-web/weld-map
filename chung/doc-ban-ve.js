@@ -67,7 +67,7 @@
     }
     return segs;
   }
-  /** Đọc mọi trang: chữ (vị trí, cỡ, hướng) và nét. opt.text = chỉ đọc chữ; opt.say(n, tổng). Trả {pages, doc}. */
+  /** Đọc mọi trang: chữ (vị trí, cỡ, hướng) và nét. opt.text = chỉ đọc chữ; opt.vec(chữ) = trang nào cần đọc nét; opt.say(n, tổng). Trả {pages, doc}. */
   async function readPages(name, buf, opt) {
     opt = opt || {}; const L = await pdfLib(), doc = await L.getDocument({ data: new Uint8Array(buf).slice(), isEvalSupported: false }).promise, pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
@@ -78,8 +78,8 @@
         const m = MUL(vp.transform, it.transform), ang = Math.atan2(m[1], m[0]), size = Math.hypot(m[2], m[3]) || Math.hypot(m[0], m[1]);
         items.push({ s: it.str, x: m[4], y: m[5], size: Math.round(size * 100) / 100, rot: Math.abs(Math.sin(ang)) > 0.7 ? 90 : 0, w: it.width || it.str.length * size * 0.55 });
       });
-      const segs = opt.text ? [] : await readVectors(page, vp, L.OPS), boxes = []; // boxes: vùng ảnh và tem ghi chú dán trên bản vẽ
-      if (!opt.text) { (segs.pics || []).forEach(b => { if (b[2] - b[0] < 0.6 * vp.width) boxes.push(b.map(v => +v.toFixed(1))); }); delete segs.pics; try { (await page.getAnnotations()).forEach(a => { if (!a.rect || a.subtype === 'Link' || a.subtype === 'Popup') return; const p = vp.convertToViewportRectangle(a.rect), b = [Math.min(p[0], p[2]), Math.min(p[1], p[3]), Math.max(p[0], p[2]), Math.max(p[1], p[3])]; if (b[2] - b[0] < 0.6 * vp.width) boxes.push(b.map(v => +v.toFixed(1))); }); } catch (e) { } }
+      const vec = !opt.text && (!opt.vec || opt.vec(items)), segs = vec ? await readVectors(page, vp, L.OPS) : [], boxes = []; // boxes: vùng ảnh và tem ghi chú dán trên bản vẽ
+      if (vec) { (segs.pics || []).forEach(b => { if (b[2] - b[0] < 0.6 * vp.width) boxes.push(b.map(v => +v.toFixed(1))); }); delete segs.pics; try { (await page.getAnnotations()).forEach(a => { if (!a.rect || a.subtype === 'Link' || a.subtype === 'Popup') return; const p = vp.convertToViewportRectangle(a.rect), b = [Math.min(p[0], p[2]), Math.min(p[1], p[3]), Math.max(p[0], p[2]), Math.max(p[1], p[3])]; if (b[2] - b[0] < 0.6 * vp.width) boxes.push(b.map(v => +v.toFixed(1))); }); } catch (e) { } }
       pages.push({ file: name, page: n, filePage: n, W: vp.width, H: vp.height, items, segs, boxes, scanned: items.length < 5 });
       page.cleanup();
     }
