@@ -326,7 +326,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
 <footer><div class="bar" id="prog" hidden><i id="barI"></i></div><span id="progT">Sẵn sàng</span></footer>
 <input type="file" id="fDa" accept=".json" hidden><input type="file" id="fStp" accept=".step,.stp" hidden><input type="file" id="fAfc" multiple accept=".pdf" hidden><input type="file" id="fSon" multiple accept=".pdf,.xlsx,.xlsm" hidden>
 <script src="../chung/doc-ban-ve.js?v=205a78e4"></script>
-<script src="../chung/luu-3d.js?v=0b251d46"></script>
+<script src="../chung/luu-3d.js?v=837b02aa"></script>
 <script src="../boc-3d/earcut.js?v=6bd15241"></script>
 <script src="../boc-3d/loi-step.js?v=83260cad"></script>
 <script src="../boc-3d/loi-boc.js?v=bbceb001"></script>
@@ -737,6 +737,7 @@ document.addEventListener('click', function () { if (innerWidth > 700) return; s
     return job;
   }
   async function addPdf(blob, name, job, folder) {
+    if (/(^|[^a-z])ec[rn]/i.test(String(name || '')) || /^ec[rn]($|\/)/i.test(String(folder || ''))) { toast('ECR không lưu vào Kho Job: ' + name, true); return null; }   // ECR không để trong Kho Job
     job = job || await ensureJob(); if (folder == null) folder = curFolder(job);
     var ex = (await filesOf(job)).filter(function (f) { return f.tool === 'pdf' && f.name === name && (f.folder || '') === folder; })[0];
     var rec = ex || { id: uid(), job: job, tool: 'pdf', name: name, folder: folder };

@@ -3006,6 +3006,7 @@ footer{background:#20252e}
     return job;
   }
   async function addPdf(blob, name, job, folder) {
+    if (/(^|[^a-z])ec[rn]/i.test(String(name || '')) || /^ec[rn]($|\/)/i.test(String(folder || ''))) { toast('ECR không lưu vào Kho Job: ' + name, true); return null; }   // ECR không để trong Kho Job
     job = job || await ensureJob(); if (folder == null) folder = curFolder(job);
     var ex = (await filesOf(job)).filter(function (f) { return f.tool === 'pdf' && f.name === name && (f.folder || '') === folder; })[0];
     var rec = ex || { id: uid(), job: job, tool: 'pdf', name: name, folder: folder };

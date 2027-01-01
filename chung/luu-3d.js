@@ -118,7 +118,7 @@
 
   /* ---------- lưu ---------- */
   var queue = Promise.resolve();
-  function luuAfc(file, o) { return luu(file, Object.assign({}, o, { muc: 'AFC' })); }
+  function luuAfc(file, o) { var n = String((file && file.name) || ''); if (/(^|[^a-z])ec[rn]/i.test(n)) return Promise.resolve(done({ ok: false, kieu: 'ecr', muc: 'AFC', msg: 'ECR không lưu vào Kho Job: ' + n }, o && o.im)); return luu(file, Object.assign({}, o, { muc: 'AFC' })); }
   function luu(file, o) { o = o || {}; var p = queue.then(function () { return luu1(file, o); }).catch(function (e) { return { ok: false, kieu: 'loi', msg: 'Không lưu được ' + ((file && file.name) || (o.muc === 'AFC' ? 'bản AFC' : 'file STEP')) + ' vào mục ' + (o.muc || '3D') + ': ' + ((e && e.message) || e) }; }).then(function (k) { k.muc = o.muc || '3D'; return done(k, o.im); }); queue = p; return p; }
   async function luu1(file, o) {
     var name = String(file.name || 'mo-hinh.stp').trim().replace(/[\\/:*?"<>|]+/g, '_');
